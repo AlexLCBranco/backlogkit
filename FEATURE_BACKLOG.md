@@ -2,6 +2,7 @@
 
 Planned work only, nothing built. Shipped items move to `BUILT.md` (rules: CLAUDE.md, "Feature backlog, built list and ideas").
 Specs are written here from Claude chat. Item IDs are BL-1, BL-2, ... (never reused; BL is this repo's prefix, unique across the owner's repos).
+Items are grouped in batches (`**Batch:**` line, set in Claude chat): one Claude Code session builds one batch, top batch first (rules: CLAUDE.md, "Batches").
 
 General rules for every item: one item at a time, stop and report after each (what changed in one or two lines, test
 results in one line). Everything automatable is tested automatically; no manual checklists.
