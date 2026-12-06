@@ -670,11 +670,16 @@ test.describe('mocked GitHub', () => {
     await rows.nth(2).locator('summary').click();
 
     // A drag that starts on an item selects without opening it; a click on empty space clears.
+    // Measured again: the clicks above may have scrolled the page (BL-26's box sits above the lanes).
+    await next.scrollIntoViewIfNeeded();
     const first = (await rows.nth(0).boundingBox())!;
-    await drag({ x: first.x + 200, y: first.y + first.height / 2 }, { x: first.x + 220, y: third.y + 4 });
+    const thirdNow = (await rows.nth(2).boundingBox())!;
+    const laneNow = (await next.boundingBox())!;
+    await drag({ x: first.x + 200, y: first.y + first.height / 2 }, { x: first.x + 220, y: thirdNow.y + 4 });
     await expect(page.getByTestId('selection-count')).toHaveText('3 selected');
     await expect(rows.nth(0)).not.toHaveAttribute('open');
-    await page.mouse.click(lane.x + 4, lane.y + 4);
+    await page.mouse.click(laneNow.x + 4, laneNow.y + 4);
+    await page.evaluate(() => scrollTo(0, 0)); // the chip drag below uses the first measurements
     await expect(page.getByTestId('selection-bar')).toHaveCount(0);
 
     // Chips and the number strip never start a marquee.
