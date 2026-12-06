@@ -2,10 +2,10 @@
 
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 New entries name their backlog ID (see CLAUDE.md, "Feature backlog, built list and ideas").
-Suite time: last ~0.5 min (2026-12-05) · longest ~0.8 min (2026-11-21)
+Suite time: last ~0.8 min (2026-12-05) · longest ~0.8 min (2026-11-21)
 
 ## 2026-12-05
-- BL-30 — What each session did, next to its project (v1.28.0) (took 4 min, suite 0.5 min)
+- BL-30 — What each session did, next to its project (v1.28.0) (took 4 min, suite 0.8 min)
   "Sessions to run" has a second part, "Last sessions": each project's newest report from its REPORTS.md in the last 7 days (date, batch, IDs, first line); click it to read the whole report, a shipped ID opens its card, and items still planned say "Still to build: …".
 - BL-28 — Choose which batch runs next (v1.26.0) (took 3 min, suite 0.5 min)
   As owner, each batch heading in "Will be built next" has "Run this next", ▲ and ▼; headings now say their place ("Next session", "2nd", "3rd"…), the copy texts and "Sessions to run" follow the new order, and moving a batch above what it waits for says so in plain words.

@@ -2,6 +2,29 @@
 
 Claude Code's end-of-run reports, newest first (rules: CLAUDE.md, "Feature backlog, built list and ideas").
 
+## 2026-12-05 — Batch C: BL-29, BL-30
+
+**Built**
+- BL-29 — A batch that is too big or in two places says so, with a one-click fix (v1.27.0). A batch with more than
+  four items says "Too big for one chat: Batch A has 5 items. One chat should build 2 to 4." with "Split in two"; a
+  batch whose items are apart in the file says "Batch B is in two places" with "Put together". Shown on the batch
+  heading in "Will be built next" and on its "Sessions to run" row; same message + Undo as BL-27 (move "batch-fix").
+  Locked, the warning says to press "Owner" to fix it.
+- BL-30 — What each session did, next to its project (v1.28.0). Each repo's REPORTS.md is read with its other lists
+  (newest 3 reports kept). "Sessions to run" has a second part, "Last sessions": each project's newest report from the
+  last 7 days (project, "today"/day, "Batch A", the IDs, the first line); clicking opens the whole report as plain
+  text. A shipped ID opens its card (the search for that code); IDs still planned say "Still to build: AL-1".
+- Both were blocked on BL-25, BL-26, BL-27; all had shipped (v1.23.0, v1.24.0, v1.25.0), so both unblocked.
+- Choices made where the specs were silent: blocked items count toward a batch's size (they keep their letter); the
+  split's new letter is the first free one, as BL-27's "New batch"; splitting a batch that is also in two places puts
+  it together too; "Still to build" only checks the IDs in the report's heading; a report's first line skips a bare
+  label like "Built" and joins it with the line after.
+
+**Blocked:** none. **Ideas added:** none.
+**Still waiting:** no batches left; Ready is empty.
+**Test by hand:** one real "Split in two" or "Put together" and its Undo on the live site, as owner (the tests mock
+GitHub; a real move writes to a real repo, so it isn't run automatically).
+
 ## 2026-12-05 — Batch B: BL-27, BL-28
 
 **Built**
