@@ -9,7 +9,7 @@ import type { Data, Estimate, Project } from './types';
 import { sortProjects, type SortKey } from './sort';
 import { asksOwner, blockedIds, codeIndex, stuckCardId, waitRef, type CodeIndex } from './waits';
 import { estimateTotal, formatDuration } from '../lib/lists.mjs';
-import { ordinal } from '../lib/moves.mjs';
+import { batchProblems, ordinal, type BatchProblem } from '../lib/moves.mjs';
 
 /** What a batch needs of an item. */
 export interface BatchMember {
@@ -100,6 +100,8 @@ export interface SessionRow {
   unblocks: string[];
   /** The IDs in the batch (for clearing a "Started" tick when they are all gone). */
   ids: string[];
+  /** BL-29: too big for one chat, or in two places in the file; undefined when fine. */
+  problem?: BatchProblem;
 }
 export interface WaitingProject {
   repo: string;
@@ -181,6 +183,7 @@ export function sessionsPlan(data: Data, sort: SortKey, selected: string[] = [])
       time: aboutTime(top.open),
       unblocks,
       ids: top.items.map((i) => i.id).filter((x): x is string => !!x),
+      ...(top.letter && batchProblems(ready).has(top.letter) ? { problem: batchProblems(ready).get(top.letter) } : {}),
     });
   }
   return { rows, waiting };

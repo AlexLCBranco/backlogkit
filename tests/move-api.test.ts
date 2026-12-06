@@ -286,6 +286,27 @@ describe('/api/move (BL-11)', () => {
     expect((await r.json()).error).toBe('Batch A is already first.');
   });
 
+  it('batch-fix: one commit splitting / putting together a batch, Undo restores (BL-29)', async () => {
+    const item = (id: string, l: string) => `### ${id} — Title ${id}\n**In short:** ${id} in plain words.\n**Batch:** ${l}\nText.\n`;
+    const FILE = ['## Ready\n', item('DM-1', 'B'), item('DM-2', 'A'), item('DM-3', 'B'), item('DM-4', 'B'), item('DM-5', 'B'), item('DM-6', 'B')].join('\n');
+    const gh = fakeGithub({ demo: { 'FEATURE_BACKLOG.md': FILE } });
+    vi.stubGlobal('fetch', gh.fetchImpl);
+    const { POST } = await import('../api/move');
+    expect((await POST(post({ action: 'batch-fix', repo: 'demo', batch: 'B', fix: 'together' }, 'wrong'))).status).toBe(401);
+    const body = await (await POST(post({ action: 'batch-fix', repo: 'demo', batch: 'B', fix: 'together' }))).json();
+    expect(body.message).toBe('Batch B is in one place again.');
+    expect(body.updates[0].planned[0].items.map((i: { id: string }) => i.id)).toEqual(['DM-1', 'DM-3', 'DM-4', 'DM-5', 'DM-6', 'DM-2']);
+    expect(gh.log('demo')).toEqual(['backlogkit: Batch B put together', 'init']);
+    const split = await (await POST(post({ action: 'batch-fix', repo: 'demo', batch: 'B', fix: 'split' }))).json();
+    expect(split.message).toBe('Batch B is split in two: Batch B has DM-1, DM-3, DM-4; Batch C has DM-5, DM-6.');
+    await POST(post({ action: 'undo', ...split.undo }));
+    await POST(post({ action: 'undo', ...body.undo }));
+    expect(gh.file('demo', 'FEATURE_BACKLOG.md')).toBe(FILE);
+    const r = await POST(post({ action: 'batch-fix', repo: 'demo', batch: 'A', fix: 'together' }));
+    expect(r.status).toBe(409);
+    expect((await r.json()).error).toBe('Batch A is already in one place.');
+  });
+
   it('/api/projects says whether moves are on', async () => {
     const { mockGithub, projectsJson } = await import('./fixtures');
     vi.stubGlobal('fetch', mockGithub({ repos: [], files: {}, projectsJson: projectsJson([]) }).fetchImpl);

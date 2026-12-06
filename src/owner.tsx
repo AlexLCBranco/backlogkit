@@ -12,6 +12,7 @@ export type MoveRequest =
   | { action: 'idea' | 'ready' | 'answer' | 'reason'; repo: string; id: string; from?: 'unassigned'; answer?: string; why?: string }
   | { action: 'batch'; repo: string; id: string; batch: string }
   | { action: 'batch-order'; repo: string; batch: string; to: 'top' | 'up' | 'down' }
+  | { action: 'batch-fix'; repo: string; batch: string; fix: 'split' | 'together' }
   | ({ action: 'undo' } & UndoRef);
 /** BL-27: the one plain sentence after a batch move, with its Undo (none after an Undo, or after a refusal). */
 export interface Notice { text: string; undo: UndoRef | null; error: boolean }
@@ -104,7 +105,7 @@ export function useOwnerState(data: Data | null, setData: (f: (d: Data | null) =
         save(null);
         setPassword(null);
       }
-      const told = req.action === 'batch' || req.action === 'batch-order' || req.action === 'undo';
+      const told = req.action === 'batch' || req.action === 'batch-order' || req.action === 'batch-fix' || req.action === 'undo';
       if (!r.ok) {
         const error = r.body.error ?? `HTTP ${r.status}`;
         if (told) setNotice({ text: error, undo: null, error: true });

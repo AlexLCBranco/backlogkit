@@ -14,3 +14,7 @@ export function nextLetter(items: { batch: string | null }[], skip?: unknown): s
 export function setBatch(a: { backlog: string | null; id: string; batch: string }): { backlog: string; letter: string | null; message: string }
 export function ordinal(n: number): string
 export function orderBatch(a: { backlog: string | null; batch: string; to: 'top' | 'up' | 'down' }): { backlog: string; message: string; warnings: string[] }
+export const MAX_BATCH: number
+export interface BatchProblem { count: number; tooBig: boolean; split: boolean }
+export function batchProblems(items: { batch: string | null }[]): Map<string, BatchProblem>
+export function fixBatch(a: { backlog: string | null; batch: string; fix: 'split' | 'together' }): { backlog: string; message: string; letter: string | null }

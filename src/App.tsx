@@ -12,6 +12,8 @@ import { BUILD_INFO } from './build-info';
 import { CopyButton, CopyMessage } from './CopyButton';
 import { BATCH_HELP, batchChoices, batchesOf, batchName, batchPlaces, batchRef, projectBatchLine, type Batch } from './batches';
 import { BatchMenu, dropBatch, dragged, setDragged } from './BatchMenu';
+import { BatchWarnings } from './BatchWarnings';
+import { batchProblems } from '../lib/moves.mjs';
 import { CodeBox } from './CodeBox';
 import { OrderPage } from './OrderPage';
 import { SessionsToRun } from './SessionsToRun';
@@ -487,7 +489,9 @@ function NextLane({ items, all }: { items: BoardItem[]; all: BoardItem[] }) {
   return (
     <>
       {repos.map((repo) => {
-        const batches = batchesOf(all.filter((i) => i.repo === repo && i.section === 'ready'));
+        const readyAll = all.filter((i) => i.repo === repo && i.section === 'ready');
+        const batches = batchesOf(readyAll);
+        const problems = batchProblems(readyAll);
         const places = batchPlaces(batches);
         const runs = batches.filter((b) => b.open.length);
         return (
@@ -529,6 +533,7 @@ function NextLane({ items, all }: { items: BoardItem[]; all: BoardItem[] }) {
                     <CopyMessage text={b.message} repo={repo} />
                     <BatchOrder repo={repo} b={b} first={runs[0] === b} last={runs.at(-1) === b} />
                   </div>
+                  {b.letter && <BatchWarnings repo={repo} letter={b.letter} problem={problems.get(b.letter)} />}
                   {list.map((i) => (
                     <ItemDetails key={i.key} item={i} first={false} drag />
                   ))}

@@ -2,7 +2,7 @@
 // runs the real text edit, lib/moves.mjs).
 import { expect, test, type Page } from '@playwright/test';
 import { BATCH_FILES, batchData, orderFile } from '../tests/batch-fixtures';
-import { orderBatch, setBatch } from '../lib/moves.mjs';
+import { fixBatch, orderBatch, setBatch } from '../lib/moves.mjs';
 
 const live = !!process.env.LIVE_URL;
 
@@ -28,7 +28,12 @@ async function ownerSite(page: Page, repo = 'alpha', files: Record<string, Recor
       return r.fulfill({ json: { ok: true, message: 'Undone: the backlog is back as it was.', updates: [await alphaUpdate()] } });
     }
     try {
-      const out = body.action === 'batch-order' ? orderBatch({ backlog, batch: body.batch, to: body.to }) : { warnings: [], ...setBatch({ backlog, id: body.id, batch: body.batch }) };
+      const out =
+        body.action === 'batch-order'
+          ? orderBatch({ backlog, batch: body.batch, to: body.to })
+          : body.action === 'batch-fix'
+            ? { warnings: [], ...fixBatch({ backlog, batch: body.batch, fix: body.fix }) }
+            : { warnings: [], ...setBatch({ backlog, id: body.id, batch: body.batch }) };
       history.push(backlog);
       backlog = out.backlog;
       const message = [out.message, ...out.warnings].join('\n');
@@ -174,5 +179,61 @@ test.describe('choose which batch runs next (BL-28)', () => {
     await expect(page.getByTestId('batch-head')).toHaveCount(4);
     await expect(page.getByTestId('run-next')).toHaveCount(0);
     await expect(page.getByTestId('batch-up')).toHaveCount(0);
+  });
+});
+
+// BL-29: a batch too big for one chat, or in two places, says so with the button that fixes it.
+const fixItem = (id: string, l: string) => `### ${id} — Title ${id}\n**In short:** ${id} in plain words.\n**Batch:** ${l}\nText.\n`;
+const FIX_FILES = {
+  ...BATCH_FILES,
+  alpha: {
+    'FEATURE_BACKLOG.md': [
+      '## Ready\n',
+      ...['AL-1', 'AL-2', 'AL-3', 'AL-4', 'AL-5'].map((id) => fixItem(id, 'A')),
+      fixItem('AL-6', 'B'),
+      fixItem('AL-7', 'C'),
+      fixItem('AL-8', 'B'),
+    ].join('\n'),
+  },
+};
+
+test.describe('batch warnings (BL-29)', () => {
+  test.skip(live, 'local only');
+
+  test('"Too big for one chat": Split in two fixes it, on the heading and the Sessions row; Undo brings it back', async ({ page }) => {
+    const { sent } = await ownerSite(page, 'alpha', FIX_FILES);
+    await page.goto('/');
+    const head = page.getByTestId('lane-next').locator('[data-testid="next-project"][data-repo="alpha"] [data-testid="batch"][data-batch="A"]');
+    await expect(head.getByTestId('warn-too-big')).toHaveText(/Too big for one chat: Batch A has 5 items\. One chat should build 2 to 4\./);
+    const row = page.locator('[data-testid="session-row"][data-repo="alpha"]');
+    await expect(row.getByTestId('warn-too-big')).toBeVisible();
+    await row.getByTestId('fix-split').click();
+    await expect(page.getByTestId('notice')).toContainText('Batch A is split in two: Batch A has AL-1, AL-2, AL-3; Batch D has AL-4, AL-5.');
+    expect(sent.at(-1)).toEqual({ action: 'batch-fix', repo: 'alpha', batch: 'A', fix: 'split' });
+    await expect(page.getByTestId('warn-too-big')).toHaveCount(0);
+    await expect.poll(() => alphaBatches(page)).toEqual(['A: AL-1 AL-2 AL-3', 'D: AL-4 AL-5', 'B: AL-6 AL-8', 'C: AL-7']);
+    await page.getByTestId('undo').click();
+    await expect(head.getByTestId('warn-too-big')).toBeVisible();
+  });
+
+  test('"Batch B is in two places": Put together fixes it; Undo brings it back', async ({ page }) => {
+    await ownerSite(page, 'alpha', FIX_FILES);
+    await page.goto('/');
+    const b = page.getByTestId('lane-next').locator('[data-testid="next-project"][data-repo="alpha"] [data-testid="batch"][data-batch="B"]');
+    await expect(b.getByTestId('warn-split')).toHaveText(/Batch B is in two places: its items are not next to each other in the list\./);
+    await b.getByTestId('fix-together').click();
+    await expect(page.getByTestId('notice')).toContainText('Batch B is in one place again.');
+    await expect(page.getByTestId('warn-split')).toHaveCount(0);
+    await page.getByTestId('undo').click();
+    await expect(b.getByTestId('warn-split')).toBeVisible();
+  });
+
+  test('locked: the warning shows and says how to fix it, with no button', async ({ page }) => {
+    await page.route('**/api/projects', async (r) => r.fulfill({ json: { ...(await batchData(FIX_FILES)), canMove: true } }));
+    await page.goto('/');
+    const head = page.getByTestId('lane-next').locator('[data-testid="next-project"][data-repo="alpha"] [data-testid="batch"][data-batch="A"]');
+    await expect(head.getByTestId('warn-too-big')).toBeVisible();
+    await expect(head.getByTestId('batch-warnings')).toContainText('Press “Owner” at the top to fix it with one click.');
+    await expect(page.getByTestId('fix-split')).toHaveCount(0);
   });
 });

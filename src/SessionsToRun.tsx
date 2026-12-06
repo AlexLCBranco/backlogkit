@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ProjectLabel } from './App';
 import { CopyMessage } from './CopyButton';
+import { BatchWarnings } from './BatchWarnings';
 import { loadStarted, pruneStarted, saveStarted, sessionsPlan, startedText, type SessionRow, type Started } from './batches';
 import type { SortKey } from './sort';
 import type { Data } from './types';
@@ -16,30 +17,33 @@ function Row({ row, started, toggle }: { row: SessionRow; started: Started[strin
         <input type="checkbox" checked={!!started} onChange={toggle} data-testid="started" aria-label={`Started ${row.repo} ${row.label}`} />
         {started ? <span data-testid="started-at">{startedText(started.at)}</span> : 'Started'}
       </label>
-      <details className="session-main">
-        <summary>
-          <ProjectLabel repo={row.repo} /> <b className="session-label">{row.label}</b>{' '}
-          <span className="muted">{plural(row.items.length, 'item')}:</span> <span className="session-ids" data-testid="session-ids">{row.items.map((i) => i.id ?? '—').join(', ')}</span>
-          {row.time && (
-            <span className="badge estimate" data-testid="session-time" title="Added up from the items' estimates (a guess)">
-              {row.time}
-            </span>
-          )}
-          {row.unblocks.length > 0 && (
-            <span className="session-unblocks" data-testid="session-unblocks" title="When this batch is built, these can be built too">
-              Unblocks: {row.unblocks.join(', ')}
-            </span>
-          )}
-        </summary>
-        <ul className="session-items">
-          {row.items.map((i) => (
-            <li key={i.id ?? i.text} data-testid="session-item">
-              {i.id && <span className="id">{i.id}</span>} {i.text}
-            </li>
-          ))}
-        </ul>
-        {row.skips.length > 0 && <p className="muted session-skips">The chat skips {row.skips.join(', ')}: stuck, see “Stuck – needs you”.</p>}
-      </details>
+      <div className="session-main">
+        <details>
+          <summary>
+            <ProjectLabel repo={row.repo} /> <b className="session-label">{row.label}</b>{' '}
+            <span className="muted">{plural(row.items.length, 'item')}:</span> <span className="session-ids" data-testid="session-ids">{row.items.map((i) => i.id ?? '—').join(', ')}</span>
+            {row.time && (
+              <span className="badge estimate" data-testid="session-time" title="Added up from the items' estimates (a guess)">
+                {row.time}
+              </span>
+            )}
+            {row.unblocks.length > 0 && (
+              <span className="session-unblocks" data-testid="session-unblocks" title="When this batch is built, these can be built too">
+                Unblocks: {row.unblocks.join(', ')}
+              </span>
+            )}
+          </summary>
+          <ul className="session-items">
+            {row.items.map((i) => (
+              <li key={i.id ?? i.text} data-testid="session-item">
+                {i.id && <span className="id">{i.id}</span>} {i.text}
+              </li>
+            ))}
+          </ul>
+          {row.skips.length > 0 && <p className="muted session-skips">The chat skips {row.skips.join(', ')}: stuck, see “Stuck – needs you”.</p>}
+        </details>
+        {row.letter && <BatchWarnings repo={row.repo} letter={row.letter} problem={row.problem} />}
+      </div>
       <CopyMessage text={row.message} repo={row.repo} />
     </li>
   );

@@ -9,18 +9,6 @@ results in one line). Everything automatable is tested automatically; no manual 
 
 ## Ready
 
-### BL-29 — A batch that is too big or in two places says so, with a one-click fix
-**In short:** A batch with more than four items, or whose items are not together in the file, shows a plain warning and a button that fixes it.
-**Batch:** C
-**What:** owner (2026-12-05). The batch rule is 2 to 4 items per batch, together in the file.
-- More than four items: the heading shows "Too big for one chat" and a "Split in two" button (owner only): the first half keeps the letter, the second half gets the next free letter and sits right after it. Uses BL-27's move code.
-- Items of one letter that are not next to each other in the file: "Batch B is in two places" and a "Put together" button: the later items move up to sit after the batch's first group.
-- Both show in "Will be built next" and on the "Sessions to run" row (BL-26), and use the same message + Undo as BL-27.
-- No warning based on time: the owner has set no time limit for a session. (Estimate totals are shown by BL-26.)
-Blocked: waits for backlogkit BL-25, backlogkit BL-26, backlogkit BL-27
-**Tests:** unit: a five-item batch splits 3 + 2 with the right letters and places; a batch in two places is put together; nothing else in the file changes. e2e: both warnings show on fixture batches, each button fixes it and the warning is gone, Undo brings it back.
-**Estimate:** build ~25–40 min · suite ~1 min
-
 ### BL-30 — What each session did, next to its project
 **In short:** Each project shows its last sessions with the report Claude Code wrote (what was built, what was blocked, what you should look at), without opening GitHub.
 **Batch:** C

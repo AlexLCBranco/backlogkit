@@ -9,6 +9,8 @@
 //   { action: "batch", repo, id: "XX-n", batch }          → the Ready item's batch: a letter, "new" or "none" (BL-27)
 //   { action: "batch-order", repo, batch, to }            → a Ready batch (letter, or the ID of a no-letter item) moved
 //                                                           as one block: "top", "up" or "down" (BL-28)
+//   { action: "batch-fix", repo, batch, fix }             → Batch <letter> split in two ("split") or put in one place
+//                                                           ("together") (BL-29)
 //   { action: "undo", repo, before, after }               → FEATURE_BACKLOG.md back as it was at commit `before`, only
 //                                                           when it is still exactly as the move at `after` left it
 // Batch moves answer `undo` ({ repo, before, after }): what the page sends back when the owner presses Undo.
@@ -19,7 +21,7 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { FILES, SELF, UNASSIGNED } from '../lib/github.mjs';
 import { makeWriter, type Head } from '../lib/github-write.mjs';
-import { ID_RE, MoveError, answerBlocked, cutIdea, heldToReady, ideaToHeld, orderBatch, setBatch, setWhy } from '../lib/moves.mjs';
+import { ID_RE, MoveError, answerBlocked, cutIdea, fixBatch, heldToReady, ideaToHeld, orderBatch, setBatch, setWhy } from '../lib/moves.mjs';
 import { counts, parseBacklog, parseIdeas } from '../lib/lists.mjs';
 import { movesEnabled } from '../lib/moves-env.mjs';
 
@@ -39,7 +41,7 @@ export function passwordOk(given: string | null): boolean {
 const reply = (status: number, body: object) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
 
 export interface MoveRequest {
-  action: 'check' | 'idea' | 'ready' | 'answer' | 'reason' | 'batch' | 'batch-order' | 'undo';
+  action: 'check' | 'idea' | 'ready' | 'answer' | 'reason' | 'batch' | 'batch-order' | 'batch-fix' | 'undo';
   repo?: string;
   id?: string;
   from?: 'unassigned';
@@ -47,6 +49,7 @@ export interface MoveRequest {
   why?: string;
   batch?: string;
   to?: 'top' | 'up' | 'down';
+  fix?: 'split' | 'together';
   before?: string;
   after?: string;
 }
@@ -72,7 +75,7 @@ async function withRetry<T>(fn: () => Promise<T>): Promise<T> {
 
 export async function move(req: MoveRequest, { token, fetchImpl = fetch, now = () => new Date() }: { token: string; fetchImpl?: typeof fetch; now?: () => Date }): Promise<MoveAnswer> {
   const { action, id, from } = req;
-  if (!['idea', 'ready', 'answer', 'reason', 'batch', 'batch-order', 'undo'].includes(action)) throw new MoveError('Unknown action');
+  if (!['idea', 'ready', 'answer', 'reason', 'batch', 'batch-order', 'batch-fix', 'undo'].includes(action)) throw new MoveError('Unknown action');
   const repo = action === 'reason' && from === 'unassigned' ? SELF : req.repo;
   if (!repo || !REPO_RE.test(repo)) throw new MoveError('No valid repo given');
   const gh = makeWriter({ token, fetchImpl });
@@ -106,6 +109,18 @@ export async function move(req: MoveRequest, { token, fetchImpl = fetch, now = (
       const after = await gh.commit(repo, head, { [FILES.backlog]: out.backlog }, `backlogkit: ${/^[A-Za-z]$/.test(batch) ? `Batch ${batch.toUpperCase()}` : batch} ${to}`);
       const message = [out.message, ...out.warnings].join('\n');
       return { ok: true, message, warnings: out.warnings, updates: [projectUpdate(repo, out.backlog, ideas)], undo: { repo, before: head.sha, after } };
+    });
+  }
+
+  if (action === 'batch-fix') {
+    const batch = String(req.batch ?? '');
+    const fix = req.fix as 'split' | 'together';
+    return withRetry(async () => {
+      const head = await gh.head(repo);
+      const [backlog, ideas] = await Promise.all([gh.file(repo, FILES.backlog, head.sha), gh.file(repo, FILES.ideas, head.sha)]);
+      const out = fixBatch({ backlog, batch, fix });
+      const after = await gh.commit(repo, head, { [FILES.backlog]: out.backlog }, `backlogkit: Batch ${batch.toUpperCase()} ${fix === 'split' ? 'split in two' : 'put together'}`);
+      return { ok: true, message: out.message, updates: [projectUpdate(repo, out.backlog, ideas)], undo: { repo, before: head.sha, after } };
     });
   }
 
