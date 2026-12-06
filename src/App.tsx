@@ -13,6 +13,7 @@ import { CopyButton, CopyMessage } from './CopyButton';
 import { BATCH_HELP, batchesOf, batchName, projectBatchLine } from './batches';
 import { CodeBox } from './CodeBox';
 import { OrderPage } from './OrderPage';
+import { SessionsToRun } from './SessionsToRun';
 import { codePrefixes, lookupCode, parseCode } from './code';
 import { checkRow, codeIndex, readyText, stuckCardId, stuckGroups, stuckSummary, unstickText } from './waits';
 import { MoveButton, OwnerContext, OwnerControl, useOwner, useOwnerState } from './owner';
@@ -534,6 +535,7 @@ export function Home({ data, q, selected: valid, sort, now }: { data: Data; q: s
       <SelectionStyle store={selection} />
       <SelectionBar store={selection} text={copyText} />
       {code && <CodeBox query={code} hits={codeHits} />}
+      {!searching && <SessionsToRun data={data} sort={sort} selected={valid} />}
       <NumberStrip counts={counts} unblock={unblock} />
       <div className="board">
         <Lane k="stuck" count={counts.stuck} note={unblock && <span className="unblock-count" data-testid="lane-unblock">: {unblock}</span>}>

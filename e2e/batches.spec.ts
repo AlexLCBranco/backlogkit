@@ -59,3 +59,68 @@ test.describe('batches (BL-25)', () => {
     await expect(row('AL-6').getByTestId('batch-tag')).toHaveCount(0);
   });
 });
+
+test.describe('Sessions to run (BL-26)', () => {
+  test.skip(live, 'local only');
+
+  test('rows, copy, "Nothing to run yet", and the Started tick (kept on reload, gone with its batch)', async ({ page, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    const data = await batchData();
+    let served = data;
+    await page.route('**/api/projects', (r) => r.fulfill({ json: served }));
+    await page.goto('/');
+    const box = page.getByTestId('sessions');
+    await expect(box.locator('h2')).toHaveText('Sessions to run 1');
+    // It sits above the lanes.
+    const y = async (id: string) => (await page.getByTestId(id).boundingBox())!.y;
+    expect(await y('sessions')).toBeLessThan(await y('lane-stuck'));
+
+    const row = box.getByTestId('session-row');
+    await expect(row).toHaveCount(1);
+    await expect(row).toContainText('alpha');
+    await expect(row).toContainText('Batch A');
+    await expect(row.getByTestId('session-ids')).toHaveText('AL-1, AL-2');
+    await expect(row.getByTestId('session-time')).toHaveText('about 30–40 min');
+    await expect(row.getByTestId('session-unblocks')).toHaveText('Unblocks: beta BE-2');
+    await expect(row.getByTestId('session-item').first()).toBeHidden();
+    await row.locator('summary').click();
+    await expect(row.getByTestId('session-item')).toHaveText(['AL-1 First of A in plain words.', 'AL-2 Second of A in plain words.']);
+
+    await row.getByTestId('copy-message').click();
+    expect(await clipboard(page)).toBe('Build the backlog.');
+
+    const waiting = box.getByTestId('sessions-waiting');
+    await expect(waiting.getByTestId('waiting-project')).toHaveCount(2);
+    await expect(waiting.locator('[data-repo="beta"]').getByTestId('waiting-reason')).toHaveText([
+      'BE-1 waits for alpha AL-4 → run alpha Batch B first',
+      'BE-2 waits for alpha AL-1 → run alpha Batch A first',
+    ]);
+    await expect(waiting.locator('[data-repo="gamma"]').getByTestId('waiting-reason')).toHaveText('GA-1 needs your answer' + 'Go to it in Stuck');
+    await expect(waiting.locator('[data-repo="delta"]')).toHaveCount(0);
+
+    // Started: greyed, says when, survives a reload.
+    await row.getByTestId('started').check();
+    await expect(row).toHaveClass(/is-started/);
+    expect(Number(await row.evaluate((e) => getComputedStyle(e).opacity))).toBeLessThan(1);
+    await expect(row.getByTestId('started-at')).toHaveText(/^Started \d\d:\d\d$/);
+    await page.reload();
+    await expect(page.getByTestId('session-row')).toHaveClass(/is-started/);
+
+    // Batch A built: AL-1 and AL-2 leave the backlog, so the tick is gone; Batch B is next.
+    served = structuredClone(data);
+    served.projects.find((p) => p.repo === 'alpha')!.planned[0]!.items.splice(0, 2);
+    await page.reload();
+    await expect(page.getByTestId('session-row')).toContainText('Batch B');
+    await expect(page.getByTestId('session-row')).not.toHaveClass(/is-started/);
+    expect(await page.evaluate(() => localStorage.getItem('backlogkit.sessions.started'))).toBe('{}');
+  });
+
+  test('with nothing planned anywhere the block says "Nothing to build."', async ({ page }) => {
+    const data = await batchData();
+    for (const p of data.projects) p.planned = [];
+    await page.route('**/api/projects', (r) => r.fulfill({ json: data }));
+    await page.goto('/');
+    await expect(page.getByTestId('sessions-empty')).toHaveText('Nothing to build.');
+    await expect(page.getByTestId('sessions-waiting')).toHaveCount(0);
+  });
+});

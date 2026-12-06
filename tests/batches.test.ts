@@ -1,6 +1,7 @@
 // BL-25: batches, the way Claude Code reads them (each repo's CLAUDE.md, "Batches").
 import { beforeAll, describe, expect, it } from 'vitest';
-import { batchesOf, batchMessage, batchName, projectBatchLine, readyMembers, sessionsLeft } from '../src/batches';
+import { batchesOf, batchMessage, batchName, projectBatchLine, pruneStarted, readyMembers, sessionsLeft, sessionsPlan, startedText, waitReason } from '../src/batches';
+import { codeIndex } from '../src/waits';
 import { boardItems } from '../src/board';
 import { buildOrder } from '../src/order';
 import type { Data, Project } from '../src/types';
@@ -62,5 +63,72 @@ describe('batches of a project (BL-25)', () => {
   it('a no-letter item at the top copies "Build the backlog."', () => {
     expect(batchMessage(null, 'X-2', true)).toBe('Build the backlog.');
     expect(batchMessage(null, 'X-2', false)).toBe('Build X-2.');
+  });
+});
+
+describe('Sessions to run (BL-26)', () => {
+  it('one row per project with a top batch: label, items, time, copy text and what it unblocks', () => {
+    const { rows } = sessionsPlan(data, 'name-asc');
+    expect(rows).toEqual([
+      {
+        key: 'alpha:A',
+        repo: 'alpha',
+        letter: 'A',
+        label: 'Batch A',
+        items: [
+          { id: 'AL-1', text: 'First of A in plain words.' },
+          { id: 'AL-2', text: 'Second of A in plain words.' },
+        ],
+        skips: [],
+        message: 'Build the backlog.',
+        time: 'about 30–40 min',
+        unblocks: ['beta BE-2'],
+        ids: ['AL-1', 'AL-2'],
+      },
+    ]);
+  });
+
+  it('"Nothing to run yet": what unblocks each stuck project, in plain words', () => {
+    const { waiting } = sessionsPlan(data, 'name-asc');
+    expect(waiting).toEqual([
+      {
+        repo: 'beta',
+        reasons: [
+          { id: 'BE-1', text: 'waits for alpha AL-4 → run alpha Batch B first', stuckCard: null },
+          { id: 'BE-2', text: 'waits for alpha AL-1 → run alpha Batch A first', stuckCard: null },
+        ],
+      },
+      { repo: 'gamma', reasons: [{ id: 'GA-1', text: 'needs your answer', stuckCard: 'stuck-gamma-GA-1' }] },
+    ]); // delta has nothing planned: not listed
+  });
+
+  it('rows follow the page sort and the chosen projects; no time unless every item has an estimate', () => {
+    const extra: Data = structuredClone(data);
+    const gamma = extra.projects.find((p) => p.repo === 'gamma')!;
+    gamma.planned[0]!.items.push({ ...gamma.planned[0]!.items[0]!, id: 'GA-2', title: 'Open', short: null, blocked: false, blockedNote: null, batch: 'B', estimate: null });
+    expect(sessionsPlan(extra, 'name-desc').rows.map((r) => [r.repo, r.label, r.message, r.time])).toEqual([
+      ['gamma', 'Batch B', 'Build the backlog.', null],
+      ['alpha', 'Batch A', 'Build the backlog.', 'about 30–40 min'],
+    ]);
+    expect(sessionsPlan(extra, 'name-asc', ['gamma']).rows.map((r) => r.repo)).toEqual(['gamma']);
+    expect(sessionsPlan(extra, 'name-asc', ['gamma']).waiting).toEqual([]);
+  });
+
+  it('other reasons: Held, an idea, nowhere, everything shipped', () => {
+    const index = codeIndex(data);
+    const r = (blockedText: string) => waitReason(data, index, 'beta', { id: 'BE-9', blockedText }).text;
+    expect(r('waits for AL-6')).toBe('waits for alpha AL-6 → give it your OK first');
+    expect(r('waits for ZZ-1')).toBe('waits for ZZ-1, which is in no project');
+    expect(r('waits for AL-5')).toBe('waits for alpha AL-5 → run alpha AL-5 first');
+  });
+
+  it('a "Started" tick stays while any of its items is planned, and clears when they are all gone', () => {
+    const tick = { at: '2026-12-05T21:00:00Z', repo: 'alpha', ids: ['AL-1', 'AL-2'] };
+    expect(pruneStarted({ 'alpha:A': tick }, data)).toEqual({ 'alpha:A': tick });
+    const gone: Data = structuredClone(data);
+    gone.projects.find((p) => p.repo === 'alpha')!.planned[0]!.items.splice(0, 2);
+    expect(pruneStarted({ 'alpha:A': tick }, gone)).toEqual({});
+    expect(startedText('2026-12-05T21:40:00', new Date('2026-12-05T23:00:00'))).toBe('Started 21:40');
+    expect(startedText('2026-12-04T21:40:00', new Date('2026-12-05T23:00:00'))).toBe('Started 4 Dec, 21:40');
   });
 });

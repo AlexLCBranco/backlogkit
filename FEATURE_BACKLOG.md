@@ -9,17 +9,6 @@ results in one line). Everything automatable is tested automatically; no manual 
 
 ## Ready
 
-### BL-26 — "Sessions to run": one list of the Claude Code chats to open next
-**In short:** The top of the home page lists the chats to open next, one row per project's next batch, saying what it builds, with a button that copies what to type and a tick to mark the ones you already started.
-**Batch:** A
-**What:** owner (2026-12-05): backlogkit is "the way of controlling these batches". Uses BL-25's batches (build BL-25 first; same batch).
-- A "Sessions to run" block above the lanes on the home page. One row per project that has a top batch: project name, "Batch A", how many items, their IDs, and the copy button from BL-25 (`Build the backlog.`). Opening a row shows each item's "In short" sentence. Where every item of the batch has an `**Estimate:**` line the row shows the total ("about 40 min"); otherwise no time is shown.
-- Rows follow the page's project sort. A row whose batch, once built, unblocks items somewhere else says so: "Unblocks: gauntlet GT-14" (from `waits.ts`).
-- Under the rows, "Nothing to run yet": projects whose Ready items are all blocked, each with the reason in plain words and what unblocks it ("waits for footykit FK-87 → run footykit Batch E first"; a question to the owner → "needs your answer", linking to its Stuck card).
-- "Started" tick on each row: the site cannot see a running Claude Code chat, so the owner ticks the row when he opens the chat. A ticked row is greyed and says "Started <time>". Kept in this browser only (same storage pattern as the page's other choices). It clears by itself when none of that batch's items is in the backlog any more, and the owner can untick it.
-- Projects with nothing planned are not listed. With no rows at all the block says "Nothing to build."
-**Tests:** unit: for fixture projects (one with batches A and B, one fully blocked on the first project's batch B, one blocked by a question, one with no plan) the rows, their order, the "Unblocks" text and the "Nothing to run yet" reasons are right. e2e: the block shows the rows; copy copies "Build the backlog."; ticking "Started" greys the row and survives a reload; when the fixture's batch is gone from the backlog the tick is gone too.
-
 ### BL-27 — Change an item's batch on the site
 **In short:** Click an item's batch tag, pick another batch, a new batch or "built alone", and it is saved to the repo at once, with an Undo.
 **Batch:** B

@@ -5,7 +5,10 @@
 //   - Blocked items keep their letter but are skipped.
 // Pure functions; the page is in App.tsx (SessionsToRun, the "Will be built next" lane). The site only shows batches:
 // it never writes a letter.
-import type { Estimate, Project } from './types';
+import type { Data, Estimate, Project } from './types';
+import { sortProjects, type SortKey } from './sort';
+import { asksOwner, blockedIds, codeIndex, stuckCardId, waitRef, type CodeIndex } from './waits';
+import { estimateTotal, formatDuration } from '../lib/lists.mjs';
 
 /** What a batch needs of an item. */
 export interface BatchMember {
@@ -71,4 +74,159 @@ export function readyMembers(p: Project): (BatchMember & { short: string | null;
     .filter((s) => s.kind === 'ready')
     .flatMap((s) => s.items)
     .map((i, n) => ({ key: `${p.repo}:ready:${n}`, id: i.id, batch: i.batch ?? null, blocked: i.blocked, short: i.short, title: i.title, estimate: i.estimate, blockedText: i.blockedNote?.text ?? null }));
+}
+
+// ---- BL-26: "Sessions to run" ----
+
+export interface SessionItem {
+  id: string | null;
+  text: string;
+}
+export interface SessionRow {
+  /** Where the "Started" tick is kept: "<repo>:<letter>" or "<repo>:<first ID>". */
+  key: string;
+  repo: string;
+  letter: string | null;
+  /** "Batch A", or "No batch yet · <ID>". */
+  label: string;
+  items: SessionItem[];
+  /** Blocked items of this batch that the chat will skip. */
+  skips: string[];
+  message: string;
+  /** "about 40 min" when every item has a readable estimate; else null. */
+  time: string | null;
+  /** "gauntlet GT-14": items anywhere that can be built once this batch is built. */
+  unblocks: string[];
+  /** The IDs in the batch (for clearing a "Started" tick when they are all gone). */
+  ids: string[];
+}
+export interface WaitingProject {
+  repo: string;
+  reasons: { id: string | null; text: string; stuckCard: string | null }[];
+}
+export interface SessionsPlan {
+  rows: SessionRow[];
+  waiting: WaitingProject[];
+}
+
+/** "about 40 min" from the build estimates; null unless every item has a readable one. */
+export function aboutTime(items: { estimate: Estimate | null }[]): string | null {
+  if (!items.length || items.some((i) => !i.estimate?.ok)) return null;
+  return formatDuration(estimateTotal(items).build)!.replace('~', 'about ');
+}
+
+/** Where an ID is planned, with its batch letter when it is in a Ready section. */
+function plannedAt(data: Data, id: string, prefer: string): { repo: string; section: 'ready' | 'held'; batch: string | null } | null {
+  const found: { repo: string; section: 'ready' | 'held'; batch: string | null }[] = [];
+  for (const p of data.projects)
+    for (const s of p.planned)
+      if (s.kind !== 'other') for (const i of s.items) if (i.id === id) found.push({ repo: p.repo, section: s.kind, batch: s.kind === 'ready' ? (i.batch ?? null) : null });
+  return found.find((f) => f.repo === prefer) ?? found[0] ?? null;
+}
+
+/** One plain sentence on why a blocked Ready item waits, and what to do about it. */
+export function waitReason(data: Data, index: CodeIndex, repo: string, item: { id: string | null; blockedText: string | null }): { text: string; stuckCard: string | null } {
+  const card = item.id ? stuckCardId(repo, item.id) : null;
+  const ids = blockedIds(item.blockedText, item.id);
+  if (asksOwner(item.blockedText) || !ids.length) return { text: 'needs your answer', stuckCard: card };
+  const refs = ids.map((id) => waitRef(id, repo, index));
+  const open = refs.filter((r) => r.state !== 'shipped');
+  if (!open.length) return { text: 'everything it waited for is built: press Unstick', stuckCard: card };
+  const parts = open.map((r) => {
+    if (r.state === 'planned') {
+      const at = plannedAt(data, r.id, r.repo ?? repo);
+      if (at?.section === 'held') return `waits for ${at.repo} ${r.id} → give it your OK first`;
+      if (at) return `waits for ${at.repo} ${r.id} → run ${at.repo} ${at.batch ? `Batch ${at.batch}` : r.id} first`;
+    }
+    if (r.state === 'idea') return `waits for ${r.id}, an idea that is not planned yet`;
+    return `waits for ${r.id}, which is in no project`;
+  });
+  return { text: parts.join('; '), stuckCard: null };
+}
+
+/** BL-26: the chats to open next (one row per project's top batch) and the projects whose Ready items are all stuck. */
+export function sessionsPlan(data: Data, sort: SortKey, selected: string[] = []): SessionsPlan {
+  const index = codeIndex(data);
+  const rows: SessionRow[] = [];
+  const waiting: WaitingProject[] = [];
+  const projects = sortProjects(data.projects, sort).filter((p) => !selected.length || selected.includes(p.repo));
+  // Every blocked planned item anywhere, for "Unblocks".
+  const stuck = data.projects.flatMap((p) => p.planned.filter((s) => s.kind !== 'other').flatMap((s) => s.items.filter((i) => i.blocked).map((i) => ({ repo: p.repo, i }))));
+  for (const p of projects) {
+    const ready = readyMembers(p);
+    if (!ready.length) continue;
+    const top = batchesOf(ready).find((b) => b.top);
+    if (!top) {
+      waiting.push({ repo: p.repo, reasons: ready.map((i) => ({ id: i.id, ...waitReason(data, index, p.repo, i) })) });
+      continue;
+    }
+    const ids = top.open.map((i) => i.id).filter((x): x is string => !!x);
+    const inBatch = new Set(ids);
+    const unblocks = stuck
+      .filter(({ i }) => !(i.id && inBatch.has(i.id)) && !asksOwner(i.blockedNote?.text))
+      .filter(({ i }) => {
+        const named = blockedIds(i.blockedNote?.text, i.id);
+        return named.some((x) => inBatch.has(x)) && named.every((x) => inBatch.has(x) || (index.get(x)?.built.length ?? 0) > 0);
+      })
+      .map(({ repo, i }) => `${repo} ${i.id ?? i.title}`);
+    rows.push({
+      key: `${p.repo}:${top.letter ?? top.items[0]!.id ?? top.items[0]!.key}`,
+      repo: p.repo,
+      letter: top.letter,
+      label: top.letter ? `Batch ${top.letter}` : `No batch yet · ${top.items[0]!.id ?? top.items[0]!.title}`,
+      items: top.open.map((i) => ({ id: i.id, text: i.short ?? i.title })),
+      skips: top.items.filter((i) => i.blocked).map((i) => i.id ?? i.title),
+      message: top.message,
+      time: aboutTime(top.open),
+      unblocks,
+      ids: top.items.map((i) => i.id).filter((x): x is string => !!x),
+    });
+  }
+  return { rows, waiting };
+}
+
+// ---- BL-26: the "Started" tick, kept in this browser only ----
+
+export const STARTED_STORAGE_KEY = 'backlogkit.sessions.started';
+export interface StartedTick {
+  at: string;
+  repo: string;
+  ids: string[];
+}
+export type Started = Record<string, StartedTick>;
+
+/** Drops ticks whose batch is gone: none of its IDs is in that repo's plan any more. */
+export function pruneStarted(started: Started, data: Data): Started {
+  const out: Started = {};
+  for (const [k, t] of Object.entries(started)) {
+    const p = data.projects.find((x) => x.repo === t.repo);
+    const planned = new Set(p?.planned.flatMap((s) => s.items.map((i) => i.id)) ?? []);
+    if (t.ids.some((id) => planned.has(id))) out[k] = t;
+  }
+  return out;
+}
+
+export function loadStarted(): Started {
+  try {
+    const v: unknown = JSON.parse(localStorage.getItem(STARTED_STORAGE_KEY) ?? '{}');
+    return v && typeof v === 'object' && !Array.isArray(v) ? (v as Started) : {};
+  } catch {
+    return {};
+  }
+}
+
+export function saveStarted(s: Started) {
+  try {
+    localStorage.setItem(STARTED_STORAGE_KEY, JSON.stringify(s));
+  } catch {
+    // storage blocked: the tick lasts until the page is reloaded
+  }
+}
+
+/** "Started 22:40" today; "Started 4 Dec, 22:40" on another day. */
+export function startedText(at: string, now: Date = new Date()): string {
+  const d = new Date(at);
+  const time = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  const sameDay = d.toDateString() === now.toDateString();
+  return `Started ${sameDay ? time : `${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}, ${time}`}`;
 }
