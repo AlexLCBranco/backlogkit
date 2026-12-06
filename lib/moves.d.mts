@@ -12,3 +12,5 @@ export function setWhy(ideasText: string | null, ideaId: string, why: string): {
 export const LETTERS: string
 export function nextLetter(items: { batch: string | null }[], skip?: unknown): string | null
 export function setBatch(a: { backlog: string | null; id: string; batch: string }): { backlog: string; letter: string | null; message: string }
+export function ordinal(n: number): string
+export function orderBatch(a: { backlog: string | null; batch: string; to: 'top' | 'up' | 'down' }): { backlog: string; message: string; warnings: string[] }

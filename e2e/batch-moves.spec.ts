@@ -1,20 +1,20 @@
-// BL-27: changing an item's batch from the site, against the built site with GitHub and /api/move mocked (the mock
+// BL-27 / BL-28: changing an item's batch and the batches' order from the site, against the built site with GitHub and /api/move mocked (the mock
 // runs the real text edit, lib/moves.mjs).
 import { expect, test, type Page } from '@playwright/test';
-import { BATCH_FILES, batchData } from '../tests/batch-fixtures';
-import { setBatch } from '../lib/moves.mjs';
+import { BATCH_FILES, batchData, orderFile } from '../tests/batch-fixtures';
+import { orderBatch, setBatch } from '../lib/moves.mjs';
 
 const live = !!process.env.LIVE_URL;
 
-/** The site with moves on and the owner unlocked; GitHub's alpha backlog changes with every move. */
-async function ownerSite(page: Page) {
-  let backlog = BATCH_FILES.alpha['FEATURE_BACKLOG.md'];
+/** The site with moves on and the owner unlocked; GitHub's backlog of `repo` changes with every move. */
+async function ownerSite(page: Page, repo = 'alpha', files: Record<string, Record<string, string>> = BATCH_FILES) {
+  let backlog = files[repo]!['FEATURE_BACKLOG.md']!;
   const history: string[] = [];
   const sent: Record<string, unknown>[] = [];
-  const data = async () => ({ ...(await batchData({ ...BATCH_FILES, alpha: { 'FEATURE_BACKLOG.md': backlog } })), canMove: true });
+  const data = async () => ({ ...(await batchData({ ...files, [repo]: { 'FEATURE_BACKLOG.md': backlog } })), canMove: true });
   const alphaUpdate = async () => {
-    const p = (await data()).projects.find((x) => x.repo === 'alpha')!;
-    return { repo: 'alpha', planned: p.planned, ideas: p.ideas, counts: p.counts };
+    const p = (await data()).projects.find((x) => x.repo === repo)!;
+    return { repo, planned: p.planned, ideas: p.ideas, counts: p.counts };
   };
   await page.addInitScript(() => localStorage.setItem('backlogkit.owner', 'pw-e2e'));
   await page.route('**/api/projects', async (r) => r.fulfill({ json: await data() }));
@@ -28,10 +28,11 @@ async function ownerSite(page: Page) {
       return r.fulfill({ json: { ok: true, message: 'Undone: the backlog is back as it was.', updates: [await alphaUpdate()] } });
     }
     try {
-      const out = setBatch({ backlog, id: body.id, batch: body.batch });
+      const out = body.action === 'batch-order' ? orderBatch({ backlog, batch: body.batch, to: body.to }) : { warnings: [], ...setBatch({ backlog, id: body.id, batch: body.batch }) };
       history.push(backlog);
       backlog = out.backlog;
-      return r.fulfill({ json: { ok: true, message: out.message, updates: [await alphaUpdate()], undo: { repo: 'alpha', before: `c${history.length - 1}`, after: `c${history.length}` } } });
+      const message = [out.message, ...out.warnings].join('\n');
+      return r.fulfill({ json: { ok: true, message, updates: [await alphaUpdate()], undo: { repo, before: `c${history.length - 1}`, after: `c${history.length}` } } });
     } catch (e) {
       return r.fulfill({ status: 409, json: { error: (e as Error).message } });
     }
@@ -114,5 +115,64 @@ test.describe('change an item\'s batch (BL-27)', () => {
     await page.getByTestId('owner').click(); // lock
     await expect(row('AL-5').getByTestId('batch-menu-button')).toHaveCount(0);
     await expect(row('AL-5').getByTestId('batch-tag')).toHaveText('Batch B');
+  });
+});
+
+test.describe('choose which batch runs next (BL-28)', () => {
+  test.skip(live, 'local only');
+  const FILES = { demo: { 'FEATURE_BACKLOG.md': orderFile(['DM-1', 'DM-2', 'DM-3', 'DM-4', 'DM-7', 'DM-5']) } };
+  const heads = (page: Page) =>
+    page
+      .getByTestId('lane-next')
+      .locator('[data-testid="batch-head"]')
+      .evaluateAll((els) => els.map((e) => `${e.querySelector('.batch-name')!.textContent} | ${e.querySelector('[data-testid="batch-place"]')!.textContent}`));
+
+  test('"Run this next" puts a batch first; its copy text and the Sessions row follow; Undo restores', async ({ page, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    const { sent } = await ownerSite(page, 'demo', FILES);
+    await page.goto('/');
+    await expect.poll(() => heads(page)).toEqual(['Batch A · 2 items | Next session', 'Batch B · 1 item | 2nd', 'Batch C · 1 item | 3rd', 'No batch yet · built alone | 4th']);
+    const head = (letter: string) => page.getByTestId('lane-next').locator(`[data-testid="batch"][data-batch="${letter}"] [data-testid="batch-head"]`);
+    await expect(head('A').getByTestId('run-next')).toHaveCount(0); // already first
+    await expect(head('A').getByTestId('batch-up')).toBeDisabled();
+    await expect(page.getByTestId('lane-next').locator('[data-testid="batch"][data-batch=""] [data-testid="batch-down"]')).toBeDisabled();
+
+    await head('C').getByTestId('run-next').click();
+    await expect(page.getByTestId('notice')).toContainText('Batch C runs next.');
+    expect(sent).toEqual([{ action: 'batch-order', repo: 'demo', batch: 'C', to: 'top' }]);
+    await expect.poll(() => heads(page)).toEqual(['Batch C · 1 item | Next session', 'Batch A · 2 items | 2nd', 'Batch B · 1 item | 3rd', 'No batch yet · built alone | 4th']);
+    await head('C').getByTestId('copy-message').click();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('Build the backlog.');
+    await head('A').getByTestId('copy-message').click();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('Build Batch A.');
+    await expect(page.getByTestId('session-row')).toContainText('Batch C');
+    await expect(page.getByTestId('session-row').getByTestId('session-ids')).toHaveText('DM-7');
+
+    await page.getByTestId('undo').click();
+    await expect(page.getByTestId('notice')).toContainText('Undone');
+    await expect.poll(() => heads(page)).toEqual(['Batch A · 2 items | Next session', 'Batch B · 1 item | 2nd', 'Batch C · 1 item | 3rd', 'No batch yet · built alone | 4th']);
+    await expect(page.getByTestId('session-row')).toContainText('Batch A');
+  });
+
+  test('moving a batch above what it waits for warns in plain words; the move still happens; ▼ moves one place', async ({ page }) => {
+    const { sent } = await ownerSite(page, 'demo', FILES);
+    await page.goto('/');
+    const head = (letter: string) => page.getByTestId('lane-next').locator(`[data-testid="batch"][data-batch="${letter}"] [data-testid="batch-head"]`);
+    await head('B').getByTestId('batch-up').click();
+    await expect(page.getByTestId('notice')).toHaveText(/Batch B runs next\.\s*DM-3 waits for DM-1 \(Batch A\)\. It will be skipped if Batch B runs first\./);
+    await expect.poll(() => heads(page)).toEqual(['Batch B · 1 item | Next session', 'Batch A · 2 items | 2nd', 'Batch C · 1 item | 3rd', 'No batch yet · built alone | 4th']);
+    await head('C').getByTestId('batch-down').click();
+    await expect(page.getByTestId('notice')).toContainText('Batch C is now 4th.');
+    await expect.poll(() => heads(page)).toEqual(['Batch B · 1 item | Next session', 'Batch A · 2 items | 2nd', 'No batch yet · built alone | 3rd', 'Batch C · 1 item | 4th']);
+    expect(sent).toEqual([{ action: 'batch-order', repo: 'demo', batch: 'B', to: 'up' }, { action: 'batch-order', repo: 'demo', batch: 'C', to: 'down' }]);
+  });
+
+  test('locked: no order buttons', async ({ page }) => {
+    await ownerSite(page, 'demo', FILES);
+    await page.addInitScript(() => localStorage.removeItem('backlogkit.owner'));
+    await page.goto('/');
+    await expect(page.getByTestId('batch-head')).toHaveCount(4);
+    await expect(page.getByTestId('run-next')).toHaveCount(0);
+    await expect(page.getByTestId('batch-up')).toHaveCount(0);
   });
 });

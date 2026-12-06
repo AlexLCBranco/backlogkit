@@ -268,6 +268,24 @@ describe('/api/move (BL-11)', () => {
     expect((await POST(post({ action: 'undo', repo: 'demo', before: '../x', after: 'y' }))).status).toBe(409);
   });
 
+  it('batch-order: one commit moving the batch, the waits warning in the message, Undo restores (BL-28)', async () => {
+    const { orderFile } = await import('./batch-fixtures');
+    const FILE = orderFile(['DM-1', 'DM-2', 'DM-3', 'DM-4', 'DM-7', 'DM-5']);
+    const gh = fakeGithub({ demo: { 'FEATURE_BACKLOG.md': FILE } });
+    vi.stubGlobal('fetch', gh.fetchImpl);
+    const { POST } = await import('../api/move');
+    expect((await POST(post({ action: 'batch-order', repo: 'demo', batch: 'B', to: 'up' }, 'wrong'))).status).toBe(401);
+    const body = await (await POST(post({ action: 'batch-order', repo: 'demo', batch: 'B', to: 'up' }))).json();
+    expect(body.message).toBe('Batch B runs next.\nDM-3 waits for DM-1 (Batch A). It will be skipped if Batch B runs first.');
+    expect(gh.file('demo', 'FEATURE_BACKLOG.md')).toBe(orderFile(['DM-3', 'DM-4', 'DM-1', 'DM-2', 'DM-7', 'DM-5']));
+    expect(gh.log('demo')).toEqual(['backlogkit: Batch B up', 'init']);
+    await POST(post({ action: 'undo', ...body.undo }));
+    expect(gh.file('demo', 'FEATURE_BACKLOG.md')).toBe(FILE);
+    const r = await POST(post({ action: 'batch-order', repo: 'demo', batch: 'A', to: 'up' }));
+    expect(r.status).toBe(409);
+    expect((await r.json()).error).toBe('Batch A is already first.');
+  });
+
   it('/api/projects says whether moves are on', async () => {
     const { mockGithub, projectsJson } = await import('./fixtures');
     vi.stubGlobal('fetch', mockGithub({ repos: [], files: {}, projectsJson: projectsJson([]) }).fetchImpl);

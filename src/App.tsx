@@ -10,7 +10,7 @@ import type { Data, Estimate, Idea, Project } from './types';
 import { SiteVersion } from './SiteVersion';
 import { BUILD_INFO } from './build-info';
 import { CopyButton, CopyMessage } from './CopyButton';
-import { BATCH_HELP, batchChoices, batchesOf, batchName, projectBatchLine } from './batches';
+import { BATCH_HELP, batchChoices, batchesOf, batchName, batchPlaces, batchRef, projectBatchLine, type Batch } from './batches';
 import { BatchMenu, dropBatch, dragged, setDragged } from './BatchMenu';
 import { CodeBox } from './CodeBox';
 import { OrderPage } from './OrderPage';
@@ -488,6 +488,8 @@ function NextLane({ items, all }: { items: BoardItem[]; all: BoardItem[] }) {
     <>
       {repos.map((repo) => {
         const batches = batchesOf(all.filter((i) => i.repo === repo && i.section === 'ready'));
+        const places = batchPlaces(batches);
+        const runs = batches.filter((b) => b.open.length);
         return (
           <div key={repo} className="next-project" data-testid="next-project" data-repo={repo}>
             <h3 className="next-project-head">
@@ -523,8 +525,9 @@ function NextLane({ items, all }: { items: BoardItem[]; all: BoardItem[] }) {
                 >
                   <div className="batch-head" data-testid="batch-head">
                     <span className="batch-name">{batchName(b)}</span>
-                    <span className="batch-when">{b.top ? 'Next session' : 'Later session'}</span>
+                    <span className="batch-when" data-testid="batch-place">{places.get(b.key)}</span>
                     <CopyMessage text={b.message} repo={repo} />
+                    <BatchOrder repo={repo} b={b} first={runs[0] === b} last={runs.at(-1) === b} />
                   </div>
                   {list.map((i) => (
                     <ItemDetails key={i.key} item={i} first={false} drag />
@@ -536,6 +539,35 @@ function NextLane({ items, all }: { items: BoardItem[]; all: BoardItem[] }) {
         );
       })}
     </>
+  );
+}
+
+/** BL-28 (owner only): "Run this next", ▲ and ▼ on a batch heading; saved to the repo, with a message and Undo. */
+function BatchOrder({ repo, b, first, last }: { repo: string; b: Batch; first: boolean; last: boolean }) {
+  const o = useOwner();
+  const [busy, setBusy] = useState(false);
+  const ref = batchRef(b);
+  if (!o.unlocked || !ref) return null;
+  const name = b.letter ? `Batch ${b.letter}` : ref;
+  const go = async (to: 'top' | 'up' | 'down') => {
+    setBusy(true);
+    await o.move({ action: 'batch-order', repo, batch: ref, to });
+    setBusy(false);
+  };
+  return (
+    <span className="batch-order" data-no-marquee>
+      {!first && (
+        <button type="button" className="move run-next" data-testid="run-next" disabled={busy} title={`Make ${name} the batch the next chat builds`} onClick={() => void go('top')}>
+          Run this next
+        </button>
+      )}
+      <button type="button" className="move arrow" data-testid="batch-up" disabled={busy || first} aria-label={`Move ${name} up: it runs one chat sooner`} title={first ? `${name} already runs first` : `Move ${name} up: it runs one chat sooner`} onClick={() => void go('up')}>
+        ▲
+      </button>
+      <button type="button" className="move arrow" data-testid="batch-down" disabled={busy || last} aria-label={`Move ${name} down: it runs one chat later`} title={last ? `${name} already runs last` : `Move ${name} down: it runs one chat later`} onClick={() => void go('down')}>
+        ▼
+      </button>
+    </span>
   );
 }
 

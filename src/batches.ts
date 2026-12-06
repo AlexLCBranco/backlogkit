@@ -9,6 +9,7 @@ import type { Data, Estimate, Project } from './types';
 import { sortProjects, type SortKey } from './sort';
 import { asksOwner, blockedIds, codeIndex, stuckCardId, waitRef, type CodeIndex } from './waits';
 import { estimateTotal, formatDuration } from '../lib/lists.mjs';
+import { ordinal } from '../lib/moves.mjs';
 
 /** What a batch needs of an item. */
 export interface BatchMember {
@@ -245,3 +246,17 @@ export function batchChoices(p: Project | undefined): BatchChoice[] {
     .filter((b) => b.letter)
     .map((b) => ({ letter: b.letter!, items: b.items.map((i) => ({ id: i.id, title: i.title })) }));
 }
+
+// ---- BL-28: the order batches run in ----
+
+/**
+ * Each batch's place in the order the chats run: the batches a chat would build (with an item that is not blocked),
+ * in file order. → key → "Next session", "2nd", "3rd"...; batches whose items are all blocked get none.
+ */
+export function batchPlaces(batches: Batch[]): Map<string, string> {
+  const out = new Map<string, string>();
+  batches.filter((b) => b.open.length).forEach((b, n) => out.set(b.key, n === 0 ? 'Next session' : ordinal(n + 1)));
+  return out;
+}
+/** What the server needs to name a batch: its letter, or the ID of its only item. */
+export const batchRef = (b: Batch): string | null => b.letter ?? b.items[0]?.id ?? null;

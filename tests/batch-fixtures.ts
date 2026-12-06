@@ -63,3 +63,16 @@ export const MOVE_FILE = [
   '',
   moveItem('DM-6'),
 ].join('\n');
+
+/** BL-28: Ready's items, one text each (A: DM-1 DM-2; B: DM-3 (waits for DM-1) DM-4; C: DM-7; DM-5 alone). */
+export const ORDER_ITEMS = {
+  'DM-1': moveItem('DM-1', '**Batch:** A'),
+  'DM-2': moveItem('DM-2', '**Batch:** A'),
+  'DM-3': moveItem('DM-3', '**Batch:** B', 'Blocked: waits for DM-1'),
+  'DM-4': moveItem('DM-4', '**Batch:** B'),
+  'DM-7': moveItem('DM-7', '**Batch:** C'),
+  'DM-5': moveItem('DM-5'),
+};
+/** The backlog with Ready's items in the order `ids`. */
+export const orderFile = (ids: (keyof typeof ORDER_ITEMS)[]) =>
+  ['# Feature backlog — demo', '', '## Ready', '', ...ids.map((id) => ORDER_ITEMS[id]), '', '## Held', '', moveItem('DM-6')].join('\n');

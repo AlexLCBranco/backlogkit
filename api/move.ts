@@ -7,6 +7,8 @@
 //   { action: "reason", id: "U-n", why, from: "unassigned" } → the same in UNASSIGNED_IDEAS.md here
 //   { action: "answer", repo, id: "XX-n", answer }        → its Blocked note → "**Answered (date):** … → answer" (BL-16)
 //   { action: "batch", repo, id: "XX-n", batch }          → the Ready item's batch: a letter, "new" or "none" (BL-27)
+//   { action: "batch-order", repo, batch, to }            → a Ready batch (letter, or the ID of a no-letter item) moved
+//                                                           as one block: "top", "up" or "down" (BL-28)
 //   { action: "undo", repo, before, after }               → FEATURE_BACKLOG.md back as it was at commit `before`, only
 //                                                           when it is still exactly as the move at `after` left it
 // Batch moves answer `undo` ({ repo, before, after }): what the page sends back when the owner presses Undo.
@@ -17,7 +19,7 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { FILES, SELF, UNASSIGNED } from '../lib/github.mjs';
 import { makeWriter, type Head } from '../lib/github-write.mjs';
-import { ID_RE, MoveError, answerBlocked, cutIdea, heldToReady, ideaToHeld, setBatch, setWhy } from '../lib/moves.mjs';
+import { ID_RE, MoveError, answerBlocked, cutIdea, heldToReady, ideaToHeld, orderBatch, setBatch, setWhy } from '../lib/moves.mjs';
 import { counts, parseBacklog, parseIdeas } from '../lib/lists.mjs';
 import { movesEnabled } from '../lib/moves-env.mjs';
 
@@ -37,13 +39,14 @@ export function passwordOk(given: string | null): boolean {
 const reply = (status: number, body: object) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
 
 export interface MoveRequest {
-  action: 'check' | 'idea' | 'ready' | 'answer' | 'reason' | 'batch' | 'undo';
+  action: 'check' | 'idea' | 'ready' | 'answer' | 'reason' | 'batch' | 'batch-order' | 'undo';
   repo?: string;
   id?: string;
   from?: 'unassigned';
   answer?: string;
   why?: string;
   batch?: string;
+  to?: 'top' | 'up' | 'down';
   before?: string;
   after?: string;
 }
@@ -52,7 +55,7 @@ export interface UndoRef { repo: string; before: string; after: string }
 const SHA_RE = /^[0-9A-Za-z]{1,64}$/;
 export const MAX_ANSWER = 2000;
 export interface RepoUpdate { repo: string; planned?: ReturnType<typeof parseBacklog>; ideas?: ReturnType<typeof parseIdeas>; counts?: ReturnType<typeof counts> }
-export interface MoveAnswer { ok: true; message: string; newId?: string; updates: RepoUpdate[]; unassigned?: ReturnType<typeof parseIdeas>; undo?: UndoRef }
+export interface MoveAnswer { ok: true; message: string; newId?: string; updates: RepoUpdate[]; unassigned?: ReturnType<typeof parseIdeas>; undo?: UndoRef; warnings?: string[] }
 export const CHANGED_MEANWHILE = 'FEATURE_BACKLOG.md changed on GitHub since then, so nothing was undone. Reload the page to see it as it is now.';
 
 /** Reads, edits and commits; when the branch moved meanwhile (GitHub answers 409/422) it starts again from a fresh read. */
@@ -69,7 +72,7 @@ async function withRetry<T>(fn: () => Promise<T>): Promise<T> {
 
 export async function move(req: MoveRequest, { token, fetchImpl = fetch, now = () => new Date() }: { token: string; fetchImpl?: typeof fetch; now?: () => Date }): Promise<MoveAnswer> {
   const { action, id, from } = req;
-  if (!['idea', 'ready', 'answer', 'reason', 'batch', 'undo'].includes(action)) throw new MoveError('Unknown action');
+  if (!['idea', 'ready', 'answer', 'reason', 'batch', 'batch-order', 'undo'].includes(action)) throw new MoveError('Unknown action');
   const repo = action === 'reason' && from === 'unassigned' ? SELF : req.repo;
   if (!repo || !REPO_RE.test(repo)) throw new MoveError('No valid repo given');
   const gh = makeWriter({ token, fetchImpl });
@@ -90,6 +93,19 @@ export async function move(req: MoveRequest, { token, fetchImpl = fetch, now = (
       if (old === null) throw new MoveError('The old FEATURE_BACKLOG.md could not be read, so nothing was undone.');
       await gh.commit(repo, head, { [FILES.backlog]: old }, 'backlogkit: undo');
       return { ok: true, message: 'Undone: the backlog is back as it was.', updates: [projectUpdate(repo, old, ideas)] };
+    });
+  }
+
+  if (action === 'batch-order') {
+    const batch = String(req.batch ?? '');
+    const to = req.to as 'top' | 'up' | 'down';
+    return withRetry(async () => {
+      const head = await gh.head(repo);
+      const [backlog, ideas] = await Promise.all([gh.file(repo, FILES.backlog, head.sha), gh.file(repo, FILES.ideas, head.sha)]);
+      const out = orderBatch({ backlog, batch, to });
+      const after = await gh.commit(repo, head, { [FILES.backlog]: out.backlog }, `backlogkit: ${/^[A-Za-z]$/.test(batch) ? `Batch ${batch.toUpperCase()}` : batch} ${to}`);
+      const message = [out.message, ...out.warnings].join('\n');
+      return { ok: true, message, warnings: out.warnings, updates: [projectUpdate(repo, out.backlog, ideas)], undo: { repo, before: head.sha, after } };
     });
   }
 

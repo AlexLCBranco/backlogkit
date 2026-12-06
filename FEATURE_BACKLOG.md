@@ -9,18 +9,6 @@ results in one line). Everything automatable is tested automatically; no manual 
 
 ## Ready
 
-### BL-28 — Choose which batch runs next
-**In short:** Each batch gets "Run this next" and up / down arrows; the order is saved to the repo, so the next Claude Code chat builds the batch you chose.
-**Batch:** B
-**What:** owner (2026-12-05). The build order of a project's batches is their order in the file, and "build the backlog" builds the top one.
-- On each batch heading in "Will be built next" (owner only): "Run this next" (moves the batch to the top of Ready), ▲ and ▼ (one place). New move `{ action: "batch-order", repo, batch, to: "top" | "up" | "down" }`: moves the batch's items as one block; a no-letter item moves as a batch of its own. Letters never change: a letter is the batch's name, not its place.
-- Because letters no longer tell the order, each heading also says its place: "Next session", then "2nd", "3rd"... (replaces BL-25's "Later session").
-- If the batch moved up has an item that waits for an item in a batch now below it, the message warns in plain words: "FK-88 waits for FK-87 (Batch E). It will be skipped if Batch F runs first." The move still happens.
-- Same message + Undo and no-reload update as BL-27. The "Sessions to run" rows (BL-26) and their copied text follow the new order.
-Blocked: waits for backlogkit BL-25, backlogkit BL-26
-**Tests:** unit: top / up / down on a file with batches A, B, C and a no-letter item move whole blocks and change nothing else; up on the first and down on the last are refused in plain words. e2e: "Run this next" on Batch C puts it first with "Next session", its copy button now copies "Build the backlog." and the old first batch copies "Build Batch A."; the waits warning shows for the fixture's dependent item; Undo restores the order.
-**Estimate:** build ~30–45 min · suite ~1 min
-
 ### BL-29 — A batch that is too big or in two places says so, with a one-click fix
 **In short:** A batch with more than four items, or whose items are not together in the file, shows a plain warning and a button that fixes it.
 **Batch:** C

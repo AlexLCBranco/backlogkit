@@ -25,7 +25,7 @@ test.describe('batches (BL-25)', () => {
     await expect(heads.nth(0)).toContainText('Batch A · 2 items');
     await expect(heads.nth(0)).toContainText('Next session');
     await expect(heads.nth(1)).toContainText('Batch B · 1 item');
-    await expect(heads.nth(1)).toContainText('Later session');
+    await expect(heads.nth(1)).toContainText('2nd');
     await expect(heads.nth(2)).toContainText('No batch yet · built alone');
     // Items sit under their batch, in file order.
     const ids = (n: number) => alpha.getByTestId('batch').nth(n).locator('summary .id').allTextContents();
