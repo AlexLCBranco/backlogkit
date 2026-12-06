@@ -622,6 +622,7 @@ test.describe('mocked GitHub', () => {
     const next = page.getByTestId('lane-next');
     const rows = next.getByTestId('board-item');
     await expect(rows).toHaveCount(4);
+    await next.scrollIntoViewIfNeeded(); // the boxes above it (BL-26, BL-37's health line) can push it below the window
     const lane = (await next.boundingBox())!;
     const third = (await rows.nth(2).boundingBox())!;
     const drag = async (from: { x: number; y: number }, to: { x: number; y: number }, mod?: 'Shift' | 'Control') => {
@@ -657,7 +658,7 @@ test.describe('mocked GitHub', () => {
     await expect(page.getByTestId('selection-count')).toHaveText('4 selected');
     await page.getByTestId('copy-selection').click();
     await expect.poll(clipboard).toBe(want.replace('continued\n', 'continued\n\n### DM-3 — Later thing\nHeld text.\n'));
-    await page.evaluate(() => scrollTo(0, 0)); // back to where the boxes above were measured
+    await next.scrollIntoViewIfNeeded(); // back to where the boxes above were measured
 
     // Esc clears.
     await page.keyboard.press('Escape');
