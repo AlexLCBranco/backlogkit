@@ -100,9 +100,10 @@ describe('loadAll: UNASSIGNED_IDEAS.md (BL-7)', () => {
     expect(d.unassigned).toMatchObject({ file: true, ideas: [{ id: 'U-1', title: 'A thing for no repo (2026-11-18)', text: 'A thing for no repo' }] });
     expect(calls.some((c) => /backlogkit\/contents\/UNASSIGNED_IDEAS\.md\?ref=main/.test(c.url))).toBe(true);
   });
-  it('an unknown reason tag is listed in problems (BL-17)', async () => {
+  it('an unknown reason tag is kept on the idea for the page to show with its fix, not as a problem line (BL-17, BL-32)', async () => {
     const { d } = await load({ repos, files: { ...files, backlogkit: { 'UNASSIGNED_IDEAS.md': '- U-1 — A [why: someday]\n- U-2 — B [why: later]\n' } }, projectsJson: projectsJson(entries) });
-    expect(d.problems).toEqual(['Unknown idea reason tags (shown under "No reason yet"): UNASSIGNED_IDEAS.md U-1: [why: someday]']);
+    expect(d.problems).toEqual([]);
+    expect(d.unassigned.ideas.map((i) => [i.id, i.why, i.badWhy])).toEqual([['U-1', null, 'someday'], ['U-2', 'later', null]]);
   });
   it('a missing file has no ideas and no problem', async () => {
     const { d } = await load({ repos, files, projectsJson: projectsJson(entries) });

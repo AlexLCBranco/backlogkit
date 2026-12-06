@@ -61,6 +61,8 @@ const SHA_RE = /^[0-9A-Za-z]{1,64}$/;
 export const MAX_ANSWER = 2000;
 export interface RepoUpdate { repo: string; planned?: ReturnType<typeof parseBacklog>; ideas?: ReturnType<typeof parseIdeas>; counts?: ReturnType<typeof counts> }
 export interface MoveAnswer { ok: true; message: string; newId?: string; updates: RepoUpdate[]; unassigned?: ReturnType<typeof parseIdeas>; undo?: UndoRef; warnings?: string[] }
+/** The reason names the page shows (src/board.ts, WHY_GROUPS), for the message after a reason is set. */
+const WHY_LABELS: Record<string, string> = { decision: 'Needs your decision', waiting: 'Waiting on something', paywall: 'Paywall', 'too-big': 'Too big, needs splitting', later: 'Not important yet', never: 'Maybe never' };
 export const CHANGED_MEANWHILE = 'FEATURE_BACKLOG.md changed on GitHub since then, so nothing was undone. Reload the page to see it as it is now.';
 
 /** Reads, edits and commits; when the branch moved meanwhile (GitHub answers 409/422) it starts again from a fresh read. */
@@ -90,14 +92,29 @@ export async function move(req: MoveRequest, { token, fetchImpl = fetch, now = (
   if (action === 'undo') {
     const { before, after } = req;
     if (!before || !after || !SHA_RE.test(before) || !SHA_RE.test(after)) throw new MoveError('Nothing to undo');
+    // The files a move can change (BL-32: a reason edits IDEAS.md, or UNASSIGNED_IDEAS.md here). Each one the move
+    // changed goes back, but only while it is still as the move left it.
+    const paths = [FILES.backlog, FILES.ideas, ...(repo === SELF ? [UNASSIGNED] : [])];
     return withRetry(async () => {
       const head = await gh.head(repo);
-      const [now, left, ideas] = await Promise.all([gh.file(repo, FILES.backlog, head.sha), gh.file(repo, FILES.backlog, after), gh.file(repo, FILES.ideas, head.sha)]);
-      if (now === null || now !== left) throw new MoveError(CHANGED_MEANWHILE);
-      const old = await gh.file(repo, FILES.backlog, before);
-      if (old === null) throw new MoveError('The old FEATURE_BACKLOG.md could not be read, so nothing was undone.');
-      await gh.commit(repo, head, { [FILES.backlog]: old }, 'backlogkit: undo');
-      return { ok: true, message: 'Undone: the backlog is back as it was.', updates: [projectUpdate(repo, old, ideas)] };
+      const read = (sha: string) => Promise.all(paths.map((p) => gh.file(repo, p, sha)));
+      const [now, left, old] = await Promise.all([read(head.sha), read(after), read(before)]);
+      let changed = paths.map((_, n) => n).filter((n) => left[n] !== old[n]);
+      if (!changed.length) changed = [0]; // nothing differs: the backlog, as before BL-32
+      for (const n of changed) {
+        if (now[n] === null || now[n] !== left[n]) throw new MoveError(n === 0 ? CHANGED_MEANWHILE : `${paths[n]} changed on GitHub since then, so nothing was undone. Reload the page to see it as it is now.`);
+        if (old[n] === null) throw new MoveError(`The old ${paths[n]} could not be read, so nothing was undone.`);
+      }
+      const files = Object.fromEntries(changed.map((n) => [paths[n]!, old[n]!]));
+      await gh.commit(repo, head, files, 'backlogkit: undo');
+      const after_ = paths.map((_, n) => (changed.includes(n) ? old[n]! : now[n]!));
+      const answer: MoveAnswer = {
+        ok: true,
+        message: changed.includes(0) ? 'Undone: the backlog is back as it was.' : 'Undone: the idea is back as it was.',
+        updates: [projectUpdate(repo, after_[0] ?? null, after_[1] ?? null)],
+      };
+      if (repo === SELF && changed.includes(2)) answer.unassigned = parseIdeas(after_[2] ?? '');
+      return answer;
     });
   }
 
@@ -149,9 +166,13 @@ export async function move(req: MoveRequest, { token, fetchImpl = fetch, now = (
       const text = await gh.file(repo, path, head.sha);
       if (text === null) throw new MoveError(`${repo} has no ${path}`);
       const out = setWhy(text, id, why);
-      if (out.changed) await gh.commit(repo, head, { [path]: out.ideas }, `backlogkit: reason ${id} ${why}`);
+      const after = out.changed ? await gh.commit(repo, head, { [path]: out.ideas }, `backlogkit: reason ${id} ${why}`) : null;
       const list = parseIdeas(out.ideas);
-      const answer: MoveAnswer = { ok: true, message: `${id}: reason ${why}`, updates: unassigned ? [] : [{ repo, ideas: list }] };
+      // BL-32: one plain sentence, with Undo when something changed.
+      const label = WHY_LABELS[why];
+      const message = why === 'none' ? `${id} has no reason now.` : label ? `${id} now has the reason “${label}”.` : `${id}: reason ${why}`;
+      const answer: MoveAnswer = { ok: true, message, updates: unassigned ? [] : [{ repo, ideas: list }] };
+      if (after) answer.undo = { repo, before: head.sha, after };
       if (unassigned) answer.unassigned = list;
       return answer;
     });

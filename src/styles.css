@@ -365,3 +365,5 @@ button.batch-menu-button:hover:not(:disabled) { border-color: var(--accent); col
 a.id-link { color: var(--accent); text-decoration: none; }
 a.id-link:hover { text-decoration: underline; }
 .tag.again-tag { margin-left: 6px; font-size: 11.5px; padding: 0 6px; color: var(--ok, #7fd19b); border-color: #2f5a3d; }
+.reason-warnings p { margin: 2px 0; }
+.reason-warnings select.reason { margin-left: 6px; }

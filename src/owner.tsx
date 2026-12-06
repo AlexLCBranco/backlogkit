@@ -105,7 +105,7 @@ export function useOwnerState(data: Data | null, setData: (f: (d: Data | null) =
         save(null);
         setPassword(null);
       }
-      const told = req.action === 'batch' || req.action === 'batch-order' || req.action === 'batch-fix' || req.action === 'undo';
+      const told = req.action === 'batch' || req.action === 'batch-order' || req.action === 'batch-fix' || req.action === 'reason' || req.action === 'undo';
       if (!r.ok) {
         const error = r.body.error ?? `HTTP ${r.status}`;
         if (told) setNotice({ text: error, undo: null, error: true });

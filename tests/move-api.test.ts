@@ -216,6 +216,34 @@ describe('/api/move (BL-11)', () => {
     expect(gh.log('demo')).toHaveLength(2);
   });
 
+  it('reason: a plain sentence and an Undo that puts IDEAS.md / UNASSIGNED_IDEAS.md back exactly (BL-32)', async () => {
+    const bad = IDEAS.replace('Dark mode toggle (2026-11-01)', 'Dark mode toggle (2026-11-01) [why: undefined]');
+    const un = '# U\n\n- U-1 — Orphan (2026-11-18) [why: someday]\n';
+    const gh = fakeGithub({ demo: { ...demo(), 'IDEAS.md': bad }, backlogkit: { 'UNASSIGNED_IDEAS.md': un } });
+    vi.stubGlobal('fetch', gh.fetchImpl);
+    const { POST } = await import('../api/move');
+    const a = await (await POST(post({ action: 'reason', repo: 'demo', id: 'I-1', why: 'paywall' }))).json();
+    expect(a.message).toBe('I-1 now has the reason “Paywall”.');
+    expect(a.updates[0].ideas[0]).toMatchObject({ id: 'I-1', why: 'paywall', badWhy: null });
+    expect(a.undo).toMatchObject({ repo: 'demo' });
+    const backlog = gh.file('demo', 'FEATURE_BACKLOG.md');
+    const u = await (await POST(post({ action: 'undo', ...a.undo }))).json();
+    expect(u.message).toBe('Undone: the idea is back as it was.');
+    expect(gh.file('demo', 'IDEAS.md')).toBe(bad);
+    expect(gh.file('demo', 'FEATURE_BACKLOG.md')).toBe(backlog);
+    expect(u.updates[0].ideas[0]).toMatchObject({ id: 'I-1', why: null, badWhy: 'undefined' });
+    expect(gh.log('demo')).toEqual(['backlogkit: undo', 'backlogkit: reason I-1 paywall', 'init']);
+
+    const b = await (await POST(post({ action: 'reason', id: 'U-1', why: 'none', from: 'unassigned' }))).json();
+    expect(b.message).toBe('U-1 has no reason now.');
+    await POST(post({ action: 'undo', ...b.undo }));
+    expect(gh.file('backlogkit', 'UNASSIGNED_IDEAS.md')).toBe(un);
+    // Already set: no commit, so no Undo.
+    await POST(post({ action: 'reason', repo: 'demo', id: 'I-1', why: 'later' }));
+    const c = await (await POST(post({ action: 'reason', repo: 'demo', id: 'I-1', why: 'later' }))).json();
+    expect(c.undo).toBeUndefined();
+  });
+
   it('batch: one commit setting the letter; Undo puts the file back exactly; wrong password refused (BL-27)', async () => {
     const { MOVE_FILE: FILE } = await import('./batch-fixtures');
     const gh = fakeGithub({ demo: { 'FEATURE_BACKLOG.md': FILE } });

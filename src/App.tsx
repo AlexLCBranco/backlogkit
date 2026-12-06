@@ -767,7 +767,7 @@ function UnassignedMove({ idea, targets }: { idea: Idea; targets: string[] }) {
 }
 
 /** The owner's reason dropdown (BL-17): one commit setting the idea's [why: …] tag; "No reason yet" removes it. */
-function ReasonSelect({ bi }: { bi: BoardIdea }) {
+function ReasonSelect({ bi, pick = false }: { bi: BoardIdea; pick?: boolean }) {
   const o = useOwner();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -779,7 +779,7 @@ function ReasonSelect({ bi }: { bi: BoardIdea }) {
         className="reason"
         aria-label={`Reason for ${id}`}
         data-testid="reason"
-        value={bi.idea.why ?? 'none'}
+        value={pick ? '' : (bi.idea.why ?? 'none')}
         disabled={busy}
         onChange={async (e) => {
           const why = e.target.value;
@@ -790,6 +790,11 @@ function ReasonSelect({ bi }: { bi: BoardIdea }) {
           setErr(error);
         }}
       >
+        {pick && (
+          <option value="" disabled>
+            pick a reason…
+          </option>
+        )}
         {WHY_GROUPS.map((g) => (
           <option key={g.key} value={g.key} title={g.hint}>{g.label}</option>
         ))}
@@ -864,6 +869,43 @@ export function IdeasPage({ data, group, selected, sort }: { data: Data; group?:
   );
 }
 
+/**
+ * BL-32: an idea whose reason tag the site doesn't know, one line each in plain words, with the reason picker that
+ * fixes it (owner; locked, it says how). Picking saves at once; the line goes when the new lists come back.
+ */
+export function ReasonWarnings({ data, sort }: { data: Data; sort: SortKey }) {
+  const o = useOwner();
+  const bad: BoardIdea[] = [
+    ...data.projects.flatMap((p) => p.ideas.filter((i) => i.badWhy).map((idea, n) => ({ key: `${p.repo}:bad:${n}`, repo: p.repo, idea }))),
+    ...data.unassigned.ideas.filter((i) => i.badWhy).map((idea, n) => ({ key: `unassigned:bad:${n}`, repo: null, idea })),
+  ];
+  if (!bad.length) return null;
+  const how = !o.canMove ? 'Fix it in that IDEAS.md: owner moves are off on this site.' : !o.unlocked ? 'Press “Owner” at the top to fix it with one click.' : null;
+  return (
+    <div className="warning banner reason-warnings" role="alert" data-testid="reason-warnings" data-no-marquee>
+      {bad.map((bi) => {
+        const name = bi.idea.id ?? bi.idea.text;
+        const where = bi.repo ?? 'Unassigned idea';
+        return (
+          <p key={bi.key} className="reason-warning" data-testid="reason-warning">
+            ⚠ {where}{' '}
+            {bi.idea.id ? (
+              <NavLink className="id" testId="reason-warning-id" to={{ page: 'board', p: [], q: bi.repo ? `${bi.repo} ${bi.idea.id}` : bi.idea.id, sort }}>
+                {bi.idea.id}
+              </NavLink>
+            ) : (
+              <span>“{name}”</span>
+            )}{' '}
+            has a reason the site doesn't know ("{bi.idea.badWhy}").{o.unlocked && ' Pick one: '}
+            <ReasonSelect bi={bi} pick />
+          </p>
+        );
+      })}
+      {how && <p className="muted reason-warning-how" data-testid="reason-warning-how">{how}</p>}
+    </div>
+  );
+}
+
 export function Notices({ data }: { data: Data }) {
   return (
     <>
@@ -898,6 +940,7 @@ export function View({ data, nav, go, now }: { data: Data; nav: Nav; go: (n: Nav
     );
   return (
     <GoContext.Provider value={go}>
+      <ReasonWarnings data={data} sort={nav.sort} />
       <PageRows nav={nav} repos={repos} go={go} />
       {page}
     </GoContext.Provider>

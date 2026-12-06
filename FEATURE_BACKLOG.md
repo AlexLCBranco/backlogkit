@@ -9,19 +9,6 @@ results in one line). Everything automatable is tested automatically; no manual 
 
 ## Ready
 
-### BL-32 — The list-format warning in plain words, with its fix
-**In short:** The yellow warning on top of the home page says in everyday words what is wrong and has a button that fixes it.
-**Batch:** A
-Today it says: `Unknown idea reason tags (shown under "No reason yet"): bettracker I-4: [why: undefined]` and has no
-fix. That breaks two rules in CLAUDE.md ("A 5-year-old must understand it"; "A warning always comes with the
-button that fixes it").
-- One line per idea: `bettracker I-4 has a reason the site doesn't know ("undefined"). Pick one:` followed by the
-  same reason picker the Ideas page has (as owner; locked, it says to press "Owner" to fix it).
-- Picking a reason saves at once (the existing "reason" move), the line goes away without a reload, and the usual
-  message with Undo shows at the bottom.
-- The idea's ID opens its card (the search for that code).
-**Estimate:** build ~5–10 min · suite ~1 min
-
 ### BL-36 — The copy button names the exact batch, so a wrong one stops the session
 **In short:** The button you paste into Claude Code now says which batch and items the site expects, and Claude Code stops if it sees something else.
 **Batch:** A

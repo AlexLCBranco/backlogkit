@@ -755,3 +755,56 @@ test('live: moves are protected: no password, or a wrong one, writes nothing (BL
   const wrong = await request.post('/api/move', { data: body, headers: { 'x-owner-password': 'not-the-password' } });
   expect([401, 503]).toContain(wrong.status());
 });
+
+test.describe('unknown reason warning (BL-32)', () => {
+  test.skip(live, 'local only');
+  const IDEAS_BAD = '# Ideas\n\n- I-4 — Odds alerts (2026-11-21) [why: undefined]\n- I-5 — Fine one [why: later]\n';
+  const load = async () => {
+    const { fetchImpl } = mockGithub({
+      repos: [{ name: 'bettracker' }],
+      files: { bettracker: { 'FEATURE_BACKLOG.md': '## Ready\n', 'IDEAS.md': IDEAS_BAD } },
+      projectsJson: projectsJson([{ repo: 'bettracker', description: null, url: null, status: 'active', devices: null }]),
+    });
+    return { ...(await loadAll({ token: 'e2e-secret-token-value', fetchImpl })), canMove: true };
+  };
+
+  test('locked: one plain line per idea, how to fix it, and the ID opens its card', async ({ page }) => {
+    const data = await load();
+    await page.route('**/api/projects', (r) => r.fulfill({ json: data }));
+    await page.goto('/');
+    const box = page.getByTestId('reason-warnings');
+    await expect(box.getByTestId('reason-warning')).toHaveText(['⚠ bettracker I-4 has a reason the site doesn\'t know ("undefined").']);
+    await expect(box.getByTestId('reason-warning-how')).toHaveText('Press “Owner” at the top to fix it with one click.');
+    await expect(page.getByText('Unknown idea reason tags')).toHaveCount(0);
+    await box.getByTestId('reason-warning-id').click();
+    await expect(page).toHaveURL(/q=bettracker(\+|%20)I-4/);
+    await expect(page.getByTestId('code-box')).toBeVisible();
+  });
+
+  test('owner: pick a reason, it is saved at once, the line goes away, and the message has Undo', async ({ page }) => {
+    const data = await load();
+    let ideas = IDEAS_BAD;
+    const sent: unknown[] = [];
+    await page.route('**/api/projects', (r) => r.fulfill({ json: data }));
+    await page.route('**/api/move', async (r) => {
+      const body = r.request().postDataJSON();
+      if (body.action === 'check') return r.fulfill({ json: { ok: true } });
+      sent.push(body);
+      ideas = setWhy(ideas, body.id, body.why).ideas;
+      return r.fulfill({ json: { ok: true, message: 'I-4 now has the reason “Paywall”.', undo: { repo: 'bettracker', before: 'a1', after: 'b2' }, updates: [{ repo: 'bettracker', ideas: parseIdeas(ideas) }] } });
+    });
+    await page.addInitScript(() => localStorage.setItem('backlogkit.owner', 'pw'));
+    await page.goto('/');
+    const line = page.getByTestId('reason-warning');
+    await expect(line).toContainText('bettracker I-4 has a reason the site doesn\'t know ("undefined"). Pick one:');
+    await expect(page.getByTestId('reason-warning-how')).toHaveCount(0);
+    const pick = line.getByLabel('Reason for I-4');
+    await expect(pick).toHaveValue('');
+    await pick.selectOption({ label: 'Paywall' });
+    await expect(page.getByTestId('reason-warnings')).toHaveCount(0);
+    await expect(page.getByTestId('notice')).toContainText('I-4 now has the reason “Paywall”.');
+    await expect(page.getByTestId('undo')).toBeVisible();
+    expect(sent).toEqual([{ action: 'reason', repo: 'bettracker', id: 'I-4', why: 'paywall' }]);
+    expect(ideas).toContain('Odds alerts (2026-11-21) [why: paywall]');
+  });
+});

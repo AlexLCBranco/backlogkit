@@ -5,6 +5,8 @@ New entries name their backlog ID (see CLAUDE.md, "Feature backlog, built list a
 Suite time: last ~0.8 min (2026-12-05) · longest ~0.8 min (2026-11-21)
 
 ## 2026-12-06
+- BL-32 — The list-format warning in plain words, with its fix (v1.30.0) (took 4 min)
+  The yellow warning now says "bettracker I-4 has a reason the site doesn't know ("undefined"). Pick one:" with the reason picker (as owner); picking saves at once, the line goes away, and the message at the bottom has Undo. The ID opens its card.
 - BL-31 — "Sessions to run" counts items that are ready to go again (v1.29.0) (took 5 min)
   An item whose wait is over ("Ready to go again") now counts in its batch: its project's next session, the batch headings, "Sessions to run" and the batch arrows all follow it, and it shows inside its batch with a green "ready to go again" tag.
 
