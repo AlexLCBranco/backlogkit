@@ -37,3 +37,5 @@ export function makeGithub(opts?: { token?: string; fetchImpl?: typeof fetch }):
 export function compareProjects(a: LoadedProject, b: LoadedProject): number
 export function parseProjectsJson(text: string): Array<{ repo: string; description?: string | null; url?: string | null; status?: string | null; devices?: string[] | null }>
 export function loadAll(opts?: { token?: string; fetchImpl?: typeof fetch; now?: () => Date }): Promise<Loaded>
+export const REPORTS: string
+export const REPORTS_KEPT: number

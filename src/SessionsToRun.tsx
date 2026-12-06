@@ -1,10 +1,12 @@
 // BL-26: "Sessions to run" on top of the home page: the Claude Code chats to open next, one row per project's top
-// batch, then the projects whose planned items are all stuck. Logic: batches.ts.
+// batch, then the projects whose planned items are all stuck, then (BL-30) "Last sessions": what each project's last
+// chat reported in its REPORTS.md. Logic: batches.ts.
 import { useEffect, useMemo, useState } from 'react';
-import { ProjectLabel } from './App';
+import { NavLink, ProjectLabel } from './App';
 import { CopyMessage } from './CopyButton';
 import { BatchWarnings } from './BatchWarnings';
-import { loadStarted, pruneStarted, saveStarted, sessionsPlan, startedText, type SessionRow, type Started } from './batches';
+import { lastSessions, loadStarted, pruneStarted, REPORT_DAYS, saveStarted, sessionsPlan, startedText, type SessionReport, type SessionRow, type Started } from './batches';
+import { plainReportLine } from '../lib/lists.mjs';
 import type { SortKey } from './sort';
 import type { Data } from './types';
 
@@ -46,6 +48,75 @@ function Row({ row, started, toggle }: { row: SessionRow; started: Started[strin
       </div>
       <CopyMessage text={row.message} repo={row.repo} />
     </li>
+  );
+}
+
+/** "today", "yesterday", else "Thu 3 Dec". */
+export function reportDay(date: string, now: Date = new Date()): string {
+  const [y, m, d] = date.split('-').map(Number) as [number, number, number];
+  const day = new Date(y, m - 1, d);
+  const diff = Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime() - day.getTime()) / 86_400_000);
+  if (diff === 0) return 'today';
+  if (diff === 1) return 'yesterday';
+  return day.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+}
+
+function ReportRow({ r, sort }: { r: SessionReport; sort: SortKey }) {
+  return (
+    <li data-testid="report-row" data-repo={r.repo}>
+      <details className="report">
+        <summary>
+          <ProjectLabel repo={r.repo} /> <span className="muted report-day" title={r.date}>{reportDay(r.date)}</span>
+          {r.batch && <b className="session-label">Batch {r.batch}</b>}
+          {r.ids.length > 0 && (
+            <span className="session-ids" data-testid="report-ids">
+              {r.ids.map((x, n) => (
+                <span key={x.id}>
+                  {n > 0 && ', '}
+                  {x.built ? (
+                    <NavLink to={{ page: 'board', p: [], q: x.id, sort }} className="id-link" testId="report-id-link">
+                      {x.id}
+                    </NavLink>
+                  ) : (
+                    x.id
+                  )}
+                </span>
+              ))}
+            </span>
+          )}
+          {r.still.length > 0 && (
+            <span className="report-still" data-testid="report-still" title="These are still in the project's plan: the chat left them, or they are stuck">
+              Still to build: {r.still.join(', ')}
+            </span>
+          )}
+          <span className="muted report-first" data-testid="report-first">{r.first ?? r.heading}</span>
+        </summary>
+        <div className="report-text" data-testid="report-text">
+          {r.text.split('\n').map((l) => plainReportLine(l)).join('\n') || 'This report has no text under its heading.'}
+        </div>
+      </details>
+    </li>
+  );
+}
+
+function LastSessions({ data, sort, selected }: { data: Data; sort: SortKey; selected: string[] }) {
+  const list = useMemo(() => lastSessions(data, sort, selected), [data, sort, selected]);
+  return (
+    <div className="last-sessions" data-testid="last-sessions">
+      <h3>
+        Last sessions <span className="muted count">{list.length}</span>
+      </h3>
+      <p className="muted sessions-help">ⓘ What each project's last Claude Code chat said it did, from the last {REPORT_DAYS} days. Click a row to read the whole report.</p>
+      {list.length ? (
+        <ul className="report-list">
+          {list.map((r) => (
+            <ReportRow key={r.key} r={r} sort={sort} />
+          ))}
+        </ul>
+      ) : (
+        <p className="muted empty" data-testid="last-sessions-empty">No chat wrote a report in the last {REPORT_DAYS} days.</p>
+      )}
+    </div>
   );
 }
 
@@ -110,6 +181,7 @@ export function SessionsToRun({ data, sort, selected }: { data: Data; sort: Sort
           </ul>
         </div>
       )}
+      <LastSessions data={data} sort={sort} selected={selected} />
     </section>
   );
 }

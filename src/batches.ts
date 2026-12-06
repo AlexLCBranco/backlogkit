@@ -263,3 +263,49 @@ export function batchPlaces(batches: Batch[]): Map<string, string> {
 }
 /** What the server needs to name a batch: its letter, or the ID of its only item. */
 export const batchRef = (b: Batch): string | null => b.letter ?? b.items[0]?.id ?? null;
+
+// ---- BL-30: "Last sessions": what each project's last Claude Code chat reported (REPORTS.md) ----
+
+/** How far back "Last sessions" looks: today and the 6 days before. */
+export const REPORT_DAYS = 7;
+
+export interface SessionReport {
+  key: string;
+  repo: string;
+  date: string;
+  /** "Batch A" when the heading names it, else null. */
+  batch: string | null;
+  /** The IDs in the heading, each with whether it has shipped (then it links to its card). */
+  ids: { id: string; built: boolean }[];
+  /** IDs in the heading that are still in that project's plan: left over, or stuck. */
+  still: string[];
+  first: string | null;
+  heading: string;
+  text: string;
+}
+
+const dayOf = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+/** BL-30: the newest report of each project from the last 7 days, newest first (same day: in project order). */
+export function lastSessions(data: Data, sort: SortKey, selected: string[] = [], now: Date = new Date()): SessionReport[] {
+  const from = dayOf(new Date(now.getFullYear(), now.getMonth(), now.getDate() - (REPORT_DAYS - 1)));
+  const out: SessionReport[] = [];
+  for (const p of sortProjects(data.projects, sort).filter((x) => !selected.length || selected.includes(x.repo))) {
+    const r = (p.reports ?? [])[0];
+    if (!r || r.date < from) continue;
+    const planned = new Set(p.planned.flatMap((s) => s.items.map((i) => i.id)));
+    const built = new Set(p.built.flatMap((d) => d.items.map((i) => i.id)));
+    out.push({
+      key: `${p.repo}:${r.date}:${r.heading}`,
+      repo: p.repo,
+      date: r.date,
+      batch: r.batch,
+      ids: r.ids.map((id) => ({ id, built: built.has(id) })),
+      still: r.ids.filter((id) => planned.has(id)),
+      first: r.first,
+      heading: r.heading,
+      text: r.text,
+    });
+  }
+  return out.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+}

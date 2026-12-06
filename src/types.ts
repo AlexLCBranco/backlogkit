@@ -1,7 +1,7 @@
 // What /api/projects answers (lib/github.mjs: loadAll).
-import type { BuiltDay, Counts, Idea, Section, SuiteRecord } from '../lib/lists.mjs';
+import type { BuiltDay, Counts, Idea, Report, Section, SuiteRecord } from '../lib/lists.mjs';
 
-export type { Why, BlockedNote, BuiltDay, BuiltItem, Counts, Duration, Estimate, Idea, PlannedItem, Section, SuiteRecord } from '../lib/lists.mjs';
+export type { Report, Why, BlockedNote, BuiltDay, BuiltItem, Counts, Duration, Estimate, Idea, PlannedItem, Section, SuiteRecord } from '../lib/lists.mjs';
 
 export interface Project {
   repo: string;
@@ -23,6 +23,8 @@ export interface Project {
   latestBuiltDate: string | null;
   /** BUILT.md header's measured suite times (BL-8). */
   suite: SuiteRecord | null;
+  /** BL-30: REPORTS.md's newest reports (none when the repo has no such file). */
+  reports: Report[];
   counts: Counts;
 }
 

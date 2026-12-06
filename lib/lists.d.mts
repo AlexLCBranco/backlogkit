@@ -35,3 +35,6 @@ export function builtSummary(days: BuiltDay[], text?: string): { latestVersion: 
 export function counts(sections: Section[], ideas: Idea[]): Counts
 export function itemMarkdown(item: { id: string | null; title: string; heading?: string; body: string }, level?: number): string
 export function backlogMarkdown(sections: Section[]): string
+export interface Report { date: string; heading: string; batch: string | null; ids: string[]; first: string | null; text: string }
+export function parseReports(text: string | null | undefined): Report[]
+export function plainReportLine(line: string): string
