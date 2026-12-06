@@ -2,6 +2,30 @@
 
 Claude Code's end-of-run reports, newest first (rules: CLAUDE.md, "Feature backlog, built list and ideas").
 
+## 2026-12-05 — Batch A: BL-25, BL-26
+
+**Built**
+- BL-25 — Batches shown wherever planned items show (v1.23.0). "Will be built next" groups each project under batch
+  headings ("Batch A · 2 items"); the next chat's batch says "Next session" in blue, the others "Later session", a
+  Ready item with no letter is "No batch yet · built alone" in amber. Each heading has a button showing and copying
+  what to type ("Build the backlog.", "Build Batch B.", "Build AL-5."). Project line: "4 items · 3 sessions". Stuck
+  cards from Ready and Build order rows show "Batch B" (Ready items with no letter: "No batch yet"; Held: nothing).
+- BL-26 — "Sessions to run" (v1.24.0). A box above the lanes: one row per project's next batch with its IDs, "about
+  30–40 min" (only when every item has an estimate), "Unblocks: beta BE-2", the copy button, and a "Started" tick kept
+  in this browser that clears itself once the batch has left the backlog. "Nothing to run yet" lists fully stuck
+  projects with the reason ("waits for alpha AL-4 → run alpha Batch B first", "needs your answer" + a link to the card).
+- Choices made where the specs were silent: batch headings count only the items that are not stuck; "Unblocks" lists
+  only items for which this batch is the last thing missing (no questions); the Sessions box follows the project chips
+  and hides while searching; a no-letter item that is first in Ready copies "Build the backlog.".
+
+**Tests:** 244 unit + 39 e2e pass (3 live-only skipped), build OK, full check 0.8 min. New: batch parsing, grouping,
+top batch, messages, sessions rows / reasons / ticks; e2e for headings, copy, tags, Started (reload and clearing).
+
+**Blocked:** none in Batch A. **Still waiting:** Batch B (BL-27, BL-28) and Batch C (BL-29, BL-30): one new chat each,
+Batch B first. **Ideas added:** none.
+
+**Test by hand:** nothing; it is all covered by tests.
+
 ## 2026-11-24 — BL-24
 
 **Built**

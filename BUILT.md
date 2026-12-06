@@ -2,13 +2,15 @@
 
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 New entries name their backlog ID (see CLAUDE.md, "Feature backlog, built list and ideas").
-Suite time: last ~0.7 min (2026-11-24) · longest ~0.8 min (2026-11-21)
+Suite time: last ~0.8 min (2026-12-05) · longest ~0.8 min (2026-11-21)
 
 ## 2026-12-05
-- BL-26 — "Sessions to run": one list of the Claude Code chats to open next (v1.24.0) (took 2 min, suite 0.7 min)
+- BL-26 — "Sessions to run": one list of the Claude Code chats to open next (v1.24.0) (took 2 min, suite 0.8 min)
   A "Sessions to run" box on top of the home page has one row per project's next batch (its IDs, "about 30–40 min", what it unblocks, and a button that copies "Build the backlog."), a "Started" tick kept in this browser, and "Nothing to run yet" saying what each fully stuck project waits for.
-- BL-25 — Batches shown wherever planned items show (v1.23.0) (took 8 min, suite 0.7 min)
+- BL-25 — Batches shown wherever planned items show (v1.23.0) (took 8 min, suite 0.8 min)
   "Will be built next" puts each project's items under batch headings ("Batch A · 2 items"), the one the next chat builds marked "Next session" in blue, a missing letter in amber, each with a button that copies what to type ("Build the backlog.", "Build Batch B."); stuck items and the Build order page show their batch too.
+### Internal
+- e2e: the marquee test measures the page again after it scrolls, since the new Sessions box sits above the lanes
 
 ## 2026-11-24
 - Stuck: an item that only waits for other items goes back in the plan by itself; one that asks you something waits for your answer (v1.22.0)
