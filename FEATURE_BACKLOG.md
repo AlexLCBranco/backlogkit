@@ -9,25 +9,4 @@ results in one line). Everything automatable is tested automatically; no manual 
 
 ## Ready
 
-### BL-39 — Search answers "is it planned or built?" in one line per feature
-**In short:** Typing a few words about a feature shows, at the top, one plain line per match saying if it is built, planned or only an idea, and says so clearly when nothing matches.
-**Batch:** C
-Why: the owner's main use of the site is checking whether a feature he wants is planned and whether it is built.
-Today a word search filters the five home lanes and he has to scan them; only an exact code gets an answer box (BL-20).
-- A big search box sits on top of the home page, above "Your turn". It is the same search as "Go anywhere"
-  (Ctrl+K still works and what is typed shows in both). Matching stays as it is today.
-- While searching words, an "Answer" box shows above the lanes with one line per matching item: project, the item's
-  one-sentence summary (or title), then its state in bold, in these words:
-  - built: `Built 21 Nov (v0.87.0)`
-  - under Ready, not blocked: `Planned · Batch A, next session` (or `2nd session`, `3rd`…, or `no batch`)
-  - under Ready, blocked: `Planned · waiting for FK-76` / `Planned · needs your answer`
-  - under Held: `Waiting for your OK`
-  - an idea: `Idea only, not planned (paywall)` with its reason in plain words, or `(no reason yet)`;
-    an unassigned idea: `Idea only, no project yet`
-- Order: planned, waiting for OK, built (newest first), ideas. At most 8 lines, then "and 12 more below".
-  Clicking a line opens that item's card.
-- Nothing matches: one line, `Nothing matches "dark mode". It is not planned, built or in the ideas of any project.`
-- An exact code keeps BL-20's box and gets no second answer box. The lanes below stay filtered as today.
-**Estimate:** build ~15–20 min · suite ~1 min
-
 ## Held (needs the owner's "go"; never built from "build the backlog")

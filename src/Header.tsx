@@ -90,12 +90,13 @@ function GoAnywhere({ nav, data, repos, go }: { nav: Nav; data: Data | null; rep
     const key = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
+        setQ(nav.q); // BL-39: one search: what is typed in the big box shows here too
         setOpen(true);
       }
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
-  }, []);
+  }, [nav.q]);
   const entries = useMemo(() => (open ? searchEntries(nav, data, repos) : []), [open, nav, data, repos]);
   const found = useMemo(() => (q.trim() ? searchFind(entries, q, nav) : searchFind(entries, '', nav)), [entries, q, nav]);
   const close = () => {
@@ -111,7 +112,7 @@ function GoAnywhere({ nav, data, repos, go }: { nav: Nav; data: Data | null; rep
   };
   return (
     <>
-      <button type="button" className="nv-go-btn" onClick={() => setOpen(true)} aria-label="Go anywhere (Ctrl+K)" title="Go anywhere: a page, a project, an item’s ID, or search everything (Ctrl+K)" data-testid="go-anywhere">
+      <button type="button" className="nv-go-btn" onClick={() => (setQ(nav.q), setOpen(true))} aria-label="Go anywhere (Ctrl+K)" title="Go anywhere: a page, a project, an item’s ID, or search everything (Ctrl+K)" data-testid="go-anywhere">
         <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
           <circle cx="6.8" cy="6.8" r="4.6" fill="none" stroke="currentColor" strokeWidth="1.8" />
           <path d="M10.3 10.3l3.9 3.9" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />

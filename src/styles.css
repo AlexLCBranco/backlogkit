@@ -373,3 +373,22 @@ a.id-link:hover { text-decoration: underline; }
 .health-row { margin: 3px 0; color: var(--text); }
 .health-row select.reason, .health-row .copy-msg, .health-row .move { margin-left: 6px; }
 .health-how { margin: 4px 0 0; }
+
+/* BL-39: the big search box on top of Home, and the one-line answers while searching words. */
+.big-search { display: flex; align-items: center; gap: 8px; margin: 0 0 14px; padding: 0 6px 0 14px; height: 48px; border-radius: 10px; border: 1px solid #34466e; background: var(--panel); color: var(--muted); }
+.big-search:focus-within { border-color: var(--accent); }
+.big-search input { flex: 1; min-width: 0; height: 100%; border: 0; outline: none; background: transparent; color: var(--text); font: inherit; font-size: 17px; }
+.big-search input::placeholder { color: var(--muted); }
+.big-search input::-webkit-search-cancel-button { display: none; } /* one × only: the site's own */
+.answer-box { background: var(--panel); border: 1px solid var(--accent); border-radius: 8px; padding: 6px 14px 10px; margin: 0 0 14px; }
+.answer-box h2 { margin: 6px 0 4px; font-size: 16px; }
+.answer-none { margin: 4px 0; font-size: 15px; }
+.answer-lines { list-style: none; margin: 0; padding: 0; }
+.answer-lines li { border-top: 1px solid var(--line); }
+.answer-lines li:first-child { border-top: none; }
+.answer-link { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px; width: 100%; padding: 7px 0; color: var(--text); text-decoration: none; font: inherit; font-size: 15px; text-align: left; background: none; border: 0; cursor: pointer; }
+a.answer-link:hover .answer-text, button.answer-link:hover .answer-text { text-decoration: underline; }
+.answer-text { min-width: 0; }
+.answer-text::after { content: ' ·'; color: var(--muted); }
+.answer-state { flex: none; }
+.answer-more { margin: 6px 0 0; font-size: 13.5px; }

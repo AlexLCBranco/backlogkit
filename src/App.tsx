@@ -20,6 +20,7 @@ import { LastSessions, YourTurn } from './SessionsToRun';
 import { ListHealth } from './ListHealth';
 import { ReasonSelect } from './ReasonSelect';
 import { codePrefixes, lookupCode, parseCode } from './code';
+import { ANSWER_MAX, answerLines, moreText, nothingText, type AnswerLine } from './answer';
 import { checkRow, codeIndex, readyText, stuckCardId, stuckGroup, stuckGroups, stuckSummary, unstickText } from './waits';
 import { MoveButton, NoticeBar, OwnerContext, OwnerControl, useOwner, useOwnerState } from './owner';
 import { saveSort, sortProjects, type SortKey } from './sort';
@@ -100,7 +101,7 @@ export function EstimateTotal({ items, label = 'Estimated' }: { items: { estimat
 }
 
 /** Internal navigation: links keep their address (open in a new tab works) but move through the app's history. */
-const GoContext = createContext<(n: Nav) => void>(() => {});
+const GoContext = createContext<(n: Nav, replace?: boolean) => void>(() => {});
 /** The page's data, for parts deep in the page that need another item's project (BL-27: the batch menu). */
 export const DataContext = createContext<Data | null>(null);
 export function NavLink({ to, className, children, testId }: { to: Nav; className?: string; children: ReactNode; testId?: string }) {
@@ -597,6 +598,82 @@ function BatchOrder({ repo, b, first, last, ready }: { repo: string; b: Batch; f
   );
 }
 
+/**
+ * BL-39: the big search box on top of Home. It is the site's one search (the address's ?q=, the same as "Go anywhere"
+ * → "Search everything"): typing here changes the results at once.
+ */
+function SearchBox({ q, selected, sort }: { q: string; selected: string[]; sort: SortKey }) {
+  const go = useContext(GoContext);
+  const set = (text: string, replace: boolean) => go({ page: 'board', p: selected, q: text, sort }, replace);
+  return (
+    <div className="big-search" data-testid="big-search" data-no-marquee>
+      <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true">
+        <circle cx="6.8" cy="6.8" r="4.6" fill="none" stroke="currentColor" strokeWidth="1.8" />
+        <path d="M10.3 10.3l3.9 3.9" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+      </svg>
+      <input
+        type="search"
+        aria-label="Search"
+        placeholder="Is it planned or built? Type a few words, like “dark mode”, or a code like BL-4"
+        value={q}
+        spellCheck={false}
+        autoComplete="off"
+        onChange={(e) => set(e.target.value, true)}
+        data-testid="search"
+      />
+      {q && (
+        <button type="button" className="nv-search-clear" aria-label="Leave the search" title="Leave the search" onClick={() => set('', false)} data-testid="search-clear">
+          ×
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** BL-39: while searching words, one line per matching item: project, what it is, and its state in bold. */
+function AnswerBox({ q, lines, sort }: { q: string; lines: AnswerLine[]; sort: SortKey }) {
+  const shown = lines.slice(0, ANSWER_MAX);
+  const open = (l: AnswerLine) => {
+    const el = l.selectKey ? document.querySelector<HTMLElement>(`[data-select-key="${CSS.escape(l.selectKey)}"]`) : null;
+    if (el instanceof HTMLDetailsElement) el.open = true;
+    el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  };
+  return (
+    <section className="answer-box" data-testid="answer-box" data-no-marquee aria-label="Is it planned or built?">
+      {!lines.length ? (
+        <p className="answer-none" data-testid="answer-none">{nothingText(q)}</p>
+      ) : (
+        <>
+          <h2>
+            Answer <span className="muted count">{lines.length}</span>
+          </h2>
+          <ul className="answer-lines">
+            {shown.map((l) => {
+              const inner = (
+                <>
+                  <ProjectLabel repo={l.repo} /> <span className="answer-text">{l.text}</span> <b className="answer-state" data-testid="answer-state">{l.state}</b>
+                </>
+              );
+              return (
+                <li key={l.key} data-testid="answer-line">
+                  {l.code ? (
+                    <NavLink to={{ page: 'board', p: [], q: l.code, sort }} className="answer-link">{inner}</NavLink>
+                  ) : l.selectKey ? (
+                    <button type="button" className="answer-link" onClick={() => open(l)}>{inner}</button>
+                  ) : (
+                    <span className="answer-link">{inner}</span>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+          {lines.length > shown.length && <p className="muted answer-more" data-testid="answer-more">{moreText(lines.length - shown.length)}</p>}
+        </>
+      )}
+    </section>
+  );
+}
+
 const grouped = (list: BoardItem[]) => list.map((i, n) => <BoardLine key={i.key} item={i} first={n > 0 && list[n - 1]!.repo !== i.repo} />);
 
 /**
@@ -647,7 +724,8 @@ export function Home({ data, q, selected: valid, sort, now }: { data: Data; q: s
       <SelectionStyle store={selection} />
       <SelectionBar store={selection} text={copyText} />
       <ListHealth data={data} sort={sort} />
-      {code && <CodeBox query={code} hits={codeHits} />}
+      <SearchBox q={q} selected={valid} sort={sort} />
+      {code ? <CodeBox query={code} hits={codeHits} /> : searching && <AnswerBox q={q} lines={answerLines(visible, visibleIdeas, items)} sort={sort} />}
       {!searching && <YourTurn data={data} sort={sort} selected={valid} answers={grouped(answers)} answerCount={answers.length} />}
       <NumberStrip counts={counts} answers={answers.length} unblock={unblock} fresh={!searching && fresh.length > 0} />
       {!searching && <LastSessions data={data} sort={sort} selected={valid} />}

@@ -5,6 +5,8 @@ New entries name their backlog ID (see CLAUDE.md, "Feature backlog, built list a
 Suite time: last ~1.0 min (2026-12-06) · longest ~1.0 min (2026-12-06)
 
 ## 2026-12-06
+- BL-39 — Search answers "is it planned or built?" in one line per feature (v1.37.0) (took 7 min, suite 0.6 min)
+  A big search box sits on top of the home page (the same search as Ctrl+K); typing a few words shows an "Answer" box with one line per match, such as "demo · First thing · Planned · Batch A, next session" or "Built 21 Nov (v0.87.0)" or "Idea only, not planned (paywall)", and says "Nothing matches …" when nothing does; a click opens the item's card.
 - BL-35 — "Last sessions": one short line per project, below the numbers (v1.36.0) (took 1 min, suite 1.0 min)
   "Last sessions" is its own box right under the big numbers, with one line per project that never wraps: project, day, batch and IDs (or the report's heading, cut at a word, when it names neither); clicking a row still opens the whole report.
 - BL-34 — Number strip: red only for what needs you, nothing said twice (v1.35.0) (took 2 min, suite 1.0 min)

@@ -1,6 +1,6 @@
 // BL-19: the page rows under the pinned header (NAV_PATTERN.md §2), scrolling away with the page: What (which
-// projects) as chips, never a <select>, and How (Projects' order) as small switches. A search shows its words here,
-// editable, with a button to leave it. A page without a What or a How skips that row.
+// projects) as chips, never a <select>, and How (Projects' order) as small switches. A page without a What or a How
+// skips that row. (BL-39: the search's words are in the big search box on top of Home, not here.)
 import type { ReactNode } from 'react';
 import { hasProjects, resolveProjects, shownPlace, type Nav } from './nav';
 import type { SortKey } from './sort';
@@ -50,7 +50,6 @@ function SortRow({ sort, onSort }: { sort: SortKey; onSort: (s: SortKey) => void
 
 export function PageRows({ nav, repos, go }: { nav: Nav; repos: string[]; go: (n: Nav, replace?: boolean) => void }) {
   const place = shownPlace(nav);
-  const q = nav.q.trim();
   const chosen = resolveProjects(nav.p, repos);
   const choose = (p: string[]) => go({ ...nav, page: place, p });
   return (
@@ -75,18 +74,6 @@ export function PageRows({ nav, repos, go }: { nav: Nav; repos: string[]; go: (n
         )}
         {place === 'projects' && <SortRow sort={nav.sort} onSort={(sort) => go({ ...nav, sort })} />}
       </div>
-      {q && (
-        <div className="nv-prows-line">
-          <Row label="Search" tip="Showing only what matches these words">
-            <span className="nv-search">
-              <input type="search" aria-label="Search" value={nav.q} onChange={(e) => go({ ...nav, q: e.target.value }, true)} data-testid="search" />
-              <button type="button" className="nv-search-clear" aria-label="Leave the search" title="Leave the search" onClick={() => go({ ...nav, q: '' })} data-testid="search-clear">
-                ×
-              </button>
-            </span>
-          </Row>
-        </div>
-      )}
     </div>
   );
 }

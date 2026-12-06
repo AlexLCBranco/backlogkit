@@ -245,6 +245,37 @@ test.describe('mocked GitHub', () => {
     await expect.poll(() => heads(page)).toEqual(ALL_HEADS);
   });
 
+  test('the big search box answers "is it planned or built?" in one line per match; it is the same search as Ctrl+K (BL-39)', async ({ page }) => {
+    await page.goto('/');
+    const box = page.getByTestId('big-search').getByRole('searchbox', { name: 'Search' });
+    await expect(box).toBeVisible();
+    // On top: above "Your turn", and big.
+    expect((await box.boundingBox())!.y).toBeLessThan((await page.getByTestId('your-turn').boundingBox())!.y);
+    expect((await page.getByTestId('big-search').boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await page.screenshot({ path: 'test-results/screens/bl39-home.png', fullPage: true }); // for the build report
+    await box.fill('thing');
+    const answer = page.getByTestId('answer-box');
+    await expect(answer.getByTestId('answer-line').first()).toHaveText('demo First thing Planned · no batch');
+    await expect(answer.getByTestId('answer-state').first()).toHaveCSS('font-weight', '700');
+    expect((await answer.boundingBox())!.y).toBeLessThan((await page.getByTestId('lane-stuck').boundingBox())!.y);
+    await page.screenshot({ path: 'test-results/screens/bl39-search.png' });
+    // Ctrl+K shows what was typed; "Search everything" from there fills the big box.
+    await page.keyboard.press('Control+k');
+    await expect(page.getByTestId('go-input')).toHaveValue('thing');
+    await page.getByTestId('go-input').fill('nothing like this');
+    await page.getByTestId('go-item').filter({ hasText: 'Search everything for “nothing like this”' }).click();
+    await expect(box).toHaveValue('nothing like this');
+    await expect(answer.getByTestId('answer-none')).toHaveText('Nothing matches "nothing like this". It is not planned, built or in the ideas of any project.');
+    // A line opens its card.
+    await box.fill('thing');
+    await answer.getByTestId('answer-line').first().click();
+    await expect(page.getByTestId('code-box')).toContainText('First thing');
+    await expect(page.getByTestId('answer-box')).toHaveCount(0); // an exact code: its own box only
+    await page.getByTestId('search-clear').click();
+    await expect(box).toHaveValue('');
+    await expect(page.getByTestId('answer-box')).toHaveCount(0);
+  });
+
   test('searching a code explains it in a box at the top; an unknown code says so (BL-20)', async ({ page }) => {
     await page.goto('/');
     await expect(page.getByTestId('lane-done')).toBeVisible();

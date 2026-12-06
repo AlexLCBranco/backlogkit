@@ -11,6 +11,8 @@ import { SEEN_STORAGE_KEY, doneKey, loadSeen, markSeen, newCutoff, newDone, save
 import type { Data } from '../src/types';
 import { BACKLOG, BUILT, IDEAS, mockGithub, projectsJson } from './fixtures';
 import { SCREENSHOT_FILES, waitData } from './wait-fixtures';
+import { batchData } from './batch-fixtures';
+import { answerLines, shortDate } from '../src/answer';
 
 let data: Data;
 beforeAll(async () => {
@@ -278,6 +280,79 @@ describe('search (BL-14: everything)', () => {
     cleanup();
     show('#/ideas?q=orphan');
     expect(within(lane('ideas')).getAllByTestId('idea').map((i) => i.textContent)).toEqual(['Unassigned U-1 Orphan gadget']);
+  });
+});
+
+describe('search answers "is it planned or built?" (BL-39)', () => {
+  const answer = () => within(screen.getByTestId('answer-box')).queryAllByTestId('answer-line').map((l) => l.textContent);
+  it('a big search box sits on top of Home, above "Your turn", empty until you type', () => {
+    show('#/');
+    const box = screen.getByTestId('big-search');
+    expect((within(box).getByRole('searchbox', { name: 'Search' }) as HTMLInputElement).value).toBe('');
+    expect(box.compareDocumentPosition(screen.getByTestId('your-turn')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByTestId('answer-box')).toBeNull();
+    expect(screen.queryByTestId('search-clear')).toBeNull();
+  });
+  it('typing words shows one line per match: project, summary, state in bold; planned, waiting for OK, built (newest first), ideas', () => {
+    show('#/');
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search' }), { target: { value: 'thing' } });
+    expect(address()).toBe('#/?q=thing');
+    expect(answer()).toEqual([
+      'demo First thing Planned · no batch',
+      'demo Stuck thing Planned · needs your answer',
+      'demo Later thing Waiting for your OK',
+      'demo Newest thing Built 17 Nov (v1.3.0)',
+      'demo Older thing Built 15 Nov (v1.1.0)',
+      'demo Something long that wraps Idea only, not planned (no reason yet)',
+    ]);
+    expect(within(screen.getByTestId('answer-box')).getAllByTestId('answer-state')[0]!.tagName).toBe('B');
+    // The lanes below stay filtered as today.
+    expect(lines('next')).toEqual(['demo | First thing* | DM-1']);
+  });
+  it('more than 8: the first 8, then "and 4 more below"; an unassigned idea says it has no project yet', () => {
+    show('#/?q=o');
+    expect(answer()).toHaveLength(8);
+    expect(screen.getByTestId('answer-more').textContent).toBe('and 4 more below');
+    const all = boardItems(data, 'name-asc', null);
+    const every = answerLines(all.filter((i) => matches(i, 'o')), boardIdeas(data, 'name-asc').filter((i) => ideaMatches(i, 'o')), all);
+    expect(every.map((l) => l.state).slice(-3)).toEqual(['Idea only, no project yet', 'Idea only, not planned (no reason yet)', 'Idea only, not planned (no reason yet)']);
+  });
+  it('clicking a line opens that item’s card (its code, with its project)', () => {
+    show('#/?q=thing');
+    fireEvent.click(within(screen.getByTestId('answer-box')).getAllByTestId('answer-line')[0]!.querySelector('a')!);
+    expect(address()).toBe('#/?q=demo%20DM-1');
+    expect(screen.getByTestId('code-box').textContent).toContain('First thing');
+  });
+  it('nothing matches: one plain line', () => {
+    show('#/?q=dark%20matter');
+    expect(screen.getByTestId('answer-none').textContent).toBe('Nothing matches "dark matter". It is not planned, built or in the ideas of any project.');
+    expect(answer()).toEqual([]);
+  });
+  it('an exact code keeps its code box and gets no answer box', () => {
+    show('#/?q=DM-5');
+    expect(screen.getByTestId('code-box')).toBeTruthy();
+    expect(screen.queryByTestId('answer-box')).toBeNull();
+  });
+  it('batches: "Batch A, next session", "Batch B, 2nd session", "no batch"; blocked: "waiting for AL-4" or "needs your answer"', async () => {
+    const d = await batchData();
+    const all = boardItems(d, 'name-asc', null);
+    const states = Object.fromEntries(answerLines(all, [], all).map((l) => [l.code, l.state]));
+    expect(states).toMatchObject({
+      'alpha AL-1': 'Planned · Batch A, next session',
+      'alpha AL-4': 'Planned · Batch B, 2nd session',
+      'alpha AL-5': 'Planned · no batch',
+      'alpha AL-3': 'Planned · needs your answer',
+      'beta BE-1': 'Planned · waiting for AL-4',
+      'alpha AL-6': 'Waiting for your OK',
+    });
+  });
+  it('an idea with a reason says it in plain words; dates read "21 Nov"', () => {
+    const idea = { ...boardIdeas(data, 'name-asc').find((i) => i.repo === 'demo')! };
+    idea.idea = { ...idea.idea, why: 'paywall' };
+    expect(answerLines([], [idea], [])[0]!.state).toBe('Idea only, not planned (paywall)');
+    idea.idea = { ...idea.idea, why: 'too-big' };
+    expect(answerLines([], [idea], [])[0]!.state).toBe('Idea only, not planned (too big, needs splitting)');
+    expect(shortDate('2026-11-21')).toBe('21 Nov');
   });
 });
 
