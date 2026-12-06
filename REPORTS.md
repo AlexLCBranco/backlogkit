@@ -2,6 +2,28 @@
 
 Claude Code's end-of-run reports, newest first (rules: CLAUDE.md, "Feature backlog, built list and ideas").
 
+## 2026-12-06 — Batch C: BL-33, BL-34, BL-35, BL-39
+
+**Built**
+- BL-33 — "Your turn" on top (v1.34.0). Two parts: "Answer these (n)" (every stuck item that asks you something,
+  with its Answer button) and "Run these (n)" (the sessions to run). Empty parts say "No questions for you." /
+  "Nothing to run yet.". Stuck is renamed "Waiting", is no longer red, and keeps "Ready to go again" and "Still waiting".
+- BL-34 — Number strip (v1.35.0). First tile "Needs your answer" (red only above 0, goes to Your turn), then "Waiting"
+  (plain, with "3 ready to go again · 3 still waiting" under it; the Waiting heading no longer repeats it). Done is a
+  plain tile; its number is green only while something is new.
+- BL-35 — "Last sessions" (v1.36.0): its own box under the numbers, one line per project that never wraps (project,
+  day, batch, IDs; a heading with neither is shown cut at a word, at most 60 characters). No report text in the row.
+- BL-39 — Search answers (v1.37.0). A big search box on top of Home, the same search as Ctrl+K (what is typed shows in
+  both; the old small search row under the chips is gone). Words show an "Answer" box: one line per match with its
+  state in bold (Built 21 Nov (v0.87.0) / Planned · Batch A, next session / Planned · waiting for FK-76 / Planned ·
+  needs your answer / Waiting for your OK / Idea only, not planned (paywall) / Idea only, no project yet), at most 8
+  then "and N more below", or "Nothing matches …". A click opens the item's card. An exact code keeps BL-20's box only.
+  My reading of the spec: an item with no batch letter says just "Planned · no batch" (no session number).
+
+**Blocked:** none. **Ideas added:** none.
+**Still waiting:** no batches left under Ready.
+**Test by hand:** nothing (all automated; screenshots in test-results/screens/bl39-*.png).
+
 ## 2026-12-06 — Batch B: BL-37, BL-38
 
 **Built**

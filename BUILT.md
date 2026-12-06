@@ -2,16 +2,16 @@
 
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 New entries name their backlog ID (see CLAUDE.md, "Feature backlog, built list and ideas").
-Suite time: last ~1.0 min (2026-12-06) · longest ~1.0 min (2026-12-06)
+Suite time: last ~0.9 min (2026-12-06) · longest ~1.0 min (2026-12-06)
 
 ## 2026-12-06
-- BL-39 — Search answers "is it planned or built?" in one line per feature (v1.37.0) (took 7 min, suite 0.6 min)
+- BL-39 — Search answers "is it planned or built?" in one line per feature (v1.37.0) (took 7 min, suite 0.9 min)
   A big search box sits on top of the home page (the same search as Ctrl+K); typing a few words shows an "Answer" box with one line per match, such as "demo · First thing · Planned · Batch A, next session" or "Built 21 Nov (v0.87.0)" or "Idea only, not planned (paywall)", and says "Nothing matches …" when nothing does; a click opens the item's card.
-- BL-35 — "Last sessions": one short line per project, below the numbers (v1.36.0) (took 1 min, suite 1.0 min)
+- BL-35 — "Last sessions": one short line per project, below the numbers (v1.36.0) (took 1 min, suite 0.9 min)
   "Last sessions" is its own box right under the big numbers, with one line per project that never wraps: project, day, batch and IDs (or the report's heading, cut at a word, when it names neither); clicking a row still opens the whole report.
-- BL-34 — Number strip: red only for what needs you, nothing said twice (v1.35.0) (took 2 min, suite 1.0 min)
+- BL-34 — Number strip: red only for what needs you, nothing said twice (v1.35.0) (took 2 min, suite 0.9 min)
   The big numbers now start with "Needs your answer" (red only when above 0, a click goes to "Your turn"), then "Waiting" in a plain colour with "3 ready to go again · 3 still waiting" under it; the Waiting heading no longer repeats that line, and "Done" is a plain tile whose number is green only while something is new.
-- BL-33 — "Your turn": one box on top with only what waits for you (v1.34.0) (took 5 min, suite 1.0 min)
+- BL-33 — "Your turn": one box on top with only what waits for you (v1.34.0) (took 5 min, suite 0.9 min)
   The home page starts with "Your turn": "Answer these" lists every item that asks you something, with its Answer button, then "Run these" lists the chats to open. The Stuck section below is now called "Waiting", is no longer red, and keeps only "Ready to go again" and "Still waiting".
 - BL-38 — Daily check of every real repo's lists (v1.33.0) (took 5 min, suite 1.0 min)
   Nothing changes on screen: the daily all-built run now checks every project's real lists with the home page's rules (and for items with no ID or title); it still writes ALL_BUILT.md and ALL_BACKLOG.md, then fails with each problem listed in plain words in its summary.
