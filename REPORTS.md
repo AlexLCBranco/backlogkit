@@ -2,6 +2,27 @@
 
 Claude Code's end-of-run reports, newest first (rules: CLAUDE.md, "Feature backlog, built list and ideas").
 
+## 2026-12-06 — Batch A: BL-31, BL-32, BL-36
+
+**Built**
+- BL-31 — "Sessions to run" counts items that are ready to go again (v1.29.0). An item whose Blocked line only names
+  items that have all shipped now counts in its batch everywhere: top batch, "Next session / 2nd / 3rd", "Sessions
+  to run" rows and their items, sessions left, copy texts, and the ▲ ▼ batch arrows (the page tells the server which
+  items are ready again). It shows inside its batch with a green "ready to go again" tag and stays in Stuck too.
+- BL-32 — The list-format warning in plain words, with its fix (v1.30.0). One line per idea: "bettracker I-4 has a
+  reason the site doesn't know ("undefined"). Pick one:" with the reason picker; locked it says to press "Owner".
+  Picking saves at once, the line goes, and the message at the bottom has Undo. The ID opens its card.
+  Setting a reason anywhere (Ideas page too) now shows that message with Undo; Undo now also puts IDEAS.md /
+  UNASSIGNED_IDEAS.md back.
+- BL-36 — The copy button names the exact batch (v1.31.0). Buttons keep their short label; the copied text adds
+  "backlogkit says the top batch is Batch A: GT-14. If you read a different top batch or different items on main,
+  build nothing and tell me the difference." CLAUDE.md's "Batches" has the new line. The Build order page has no
+  copy-message button, so nothing changed there.
+
+**Blocked:** none. **Ideas added:** none.
+**Still waiting:** Batch B (BL-37, BL-38), Batch C (BL-33, BL-34, BL-35, BL-39).
+**Test by hand:** one real reason pick + Undo from the warning on the live site, as owner (the tests mock GitHub).
+
 ## 2026-12-05 — Batch C: BL-29, BL-30
 
 **Built**

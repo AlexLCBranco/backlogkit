@@ -2,7 +2,7 @@
 
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 New entries name their backlog ID (see CLAUDE.md, "Feature backlog, built list and ideas").
-Suite time: last ~0.8 min (2026-12-05) · longest ~0.8 min (2026-11-21)
+Suite time: last ~1.0 min (2026-12-06) · longest ~1.0 min (2026-12-06)
 
 ## 2026-12-06
 - BL-36 — The copy button names the exact batch, so a wrong one stops the session (v1.31.0) (took 3 min)
