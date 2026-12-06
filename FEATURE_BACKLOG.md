@@ -37,9 +37,52 @@ button that fixes it").
 - The idea's ID opens its card (the search for that code).
 **Estimate:** build ~5–10 min · suite ~1 min
 
+### BL-36 — The copy button names the exact batch, so a wrong one stops the session
+**In short:** The button you paste into Claude Code now says which batch and items the site expects, and Claude Code stops if it sees something else.
+**Batch:** A
+Why: the site (code) and Claude Code (reading CLAUDE.md) each work out the top batch. When they disagree (BL-31),
+the owner only finds out after the wrong thing is built.
+- Every button that copies "Build the backlog." (Sessions to run, batch headings, Build order page) copies instead:
+  `Build the backlog. backlogkit says the top batch is Batch A: GT-14, GT-21. If you read a different top batch or
+  different items on main, build nothing and tell me the difference.`
+  The IDs are the ones the session will build (BL-31's rule: ready-to-go-again items in, still-blocked items out).
+  An item with no batch: `... says the next item is BD-1 (no batch). ...`.
+- Buttons for a batch that is not the top one ("Build Batch C.") get the same ending with that batch's IDs.
+- The button's label on the page stays short ("Build the backlog." / "Build Batch C."); only the copied text is long.
+- No change is needed in the other repos: the pasted text carries the instruction itself.
+- Add one line to "Batches" in this repo's CLAUDE.md saying what the copied text is and that it must name the IDs.
+**Estimate:** build ~10 min · suite ~1 min
+
+### BL-37 — "Lists: no problems": a health line on top of the home page
+**In short:** The top of the home page says in one line whether every project's lists are fine, and when they are not, shows each problem with its fix.
+**Batch:** B
+- On every load the site checks each repo's lists it already reads (no extra GitHub requests): an ID that is both
+  planned and built; an ID that appears twice in one file; an ID without that repo's prefix; a Ready item without an
+  `**In short:**` line; an idea with a reason tag the site doesn't know (BL-32's line moves here).
+  Use the same rules as `scripts/check-lists.mjs`, from one shared place in `lib/`, not a second copy.
+- No problems: one small green line, "Lists: no problems". Problems: a red line "Lists: 2 problems" with one row per
+  problem under it, in plain words with real names ("gauntlet GT-14 is in the plan and in the built list.").
+- Every row has its fix. One click where it is safe: planned and built → "Take it out of the plan" (cuts it from
+  that repo's backlog, with the usual message and Undo); unknown reason → the reason picker. Otherwise "Copy fix",
+  which copies one sentence to paste in that project's Claude Code chat.
+- Batch warnings (BL-29) stay where they are; the health line does not repeat them.
+**Estimate:** build ~20–25 min · suite ~1 min
+
+### BL-38 — Daily check of every real repo's lists
+**In short:** Nothing changes on screen: once a day every project's real lists are checked, and the check fails loudly when one has a problem.
+**Batch:** B
+Why: the tests use made-up lists, so a problem that only exists in a real repo (like gauntlet's on 2026-12-05)
+is never seen by them.
+- The daily `all-built` workflow, after it has read every repo, runs BL-37's checks on the real lists and also
+  fails if the parser throws or returns an item with no ID or no title.
+- On a problem the workflow run fails and its summary lists each problem in the same plain words as BL-37.
+  `ALL_BUILT.md` and `ALL_BACKLOG.md` are still written first, as today.
+- Unit tests cover the check with one good and one bad set of lists.
+**Estimate:** build ~10 min · suite ~1 min
+
 ### BL-33 — "Your turn": one box on top with only what waits for you
 **In short:** The home page starts with one box, "Your turn", that has just two lists: questions to answer and sessions to run.
-**Batch:** B
+**Batch:** C
 - "Your turn" replaces the "Sessions to run" box on top of the home page. Two parts, in this order:
   1. "Answer these (n)": every stuck item that asks the owner something ("Needs your answer" today), each with its
      project, its sentence, the question and the Answer button, working as in Stuck today.
@@ -52,7 +95,7 @@ button that fixes it").
 
 ### BL-34 — Number strip: red only for what needs you, nothing said twice
 **In short:** The big numbers on the home page show in red only what waits for your answer, and "Done" stops being a big green box.
-**Batch:** B
+**Batch:** C
 - First tile: "Needs your answer" with the number of questions; red only when it is above 0. Clicking goes to "Your turn".
 - Second tile: "Waiting" with the number of items ready to go again plus still waiting, plain colour, with the
   line "3 ready to go again · 3 still waiting" under it. Clicking goes to the "Waiting" section.
@@ -63,7 +106,7 @@ button that fixes it").
 
 ### BL-35 — "Last sessions": one short line per project, below the numbers
 **In short:** What each project's last session did is one short line each, under the big numbers instead of on top of the page.
-**Batch:** B
+**Batch:** C
 - "Last sessions" becomes its own box right under the number strip.
 - Each row is one line that never wraps or cuts mid-sentence: project, day ("today" / "Thu 3 Dec"), batch, the IDs.
   No report text in the row. A report whose heading has no batch or IDs shows its heading text instead (at most 60
