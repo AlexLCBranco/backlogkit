@@ -9,3 +9,6 @@ export const ALREADY_ANSWERED: string
 export function answerBlocked(a: { backlog: string | null; id: string; answer: string; date: string }): { backlog: string; question: string }
 export const REASONS: string[]
 export function setWhy(ideasText: string | null, ideaId: string, why: string): { ideas: string; changed: boolean }
+export const LETTERS: string
+export function nextLetter(items: { batch: string | null }[], skip?: unknown): string | null
+export function setBatch(a: { backlog: string | null; id: string; batch: string }): { backlog: string; letter: string | null; message: string }

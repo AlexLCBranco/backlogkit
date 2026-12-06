@@ -230,3 +230,18 @@ export function startedText(at: string, now: Date = new Date()): string {
   const sameDay = d.toDateString() === now.toDateString();
   return `Started ${sameDay ? time : `${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}, ${time}`}`;
 }
+
+// ---- BL-27: the batches an item can be moved to ----
+
+export interface BatchChoice {
+  letter: string;
+  items: { id: string | null; title: string }[];
+}
+
+/** A project's lettered batches under Ready (blocked items too), in file order, for the batch menu. */
+export function batchChoices(p: Project | undefined): BatchChoice[] {
+  if (!p) return [];
+  return batchesOf(readyMembers(p))
+    .filter((b) => b.letter)
+    .map((b) => ({ letter: b.letter!, items: b.items.map((i) => ({ id: i.id, title: i.title })) }));
+}

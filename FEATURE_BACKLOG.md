@@ -9,19 +9,6 @@ results in one line). Everything automatable is tested automatically; no manual 
 
 ## Ready
 
-### BL-27 — Change an item's batch on the site
-**In short:** Click an item's batch tag, pick another batch, a new batch or "built alone", and it is saved to the repo at once, with an Undo.
-**Batch:** B
-**What:** owner (2026-12-05). Owner only, same lock and write path as the Held → Ready move (`api/move.ts`, `lib/moves.mjs`, BL-11).
-- A menu on the batch tag of every "## Ready" item (home page and Build order page): the project's batches, each as "Batch A · 2 items" with its items' titles underneath in small text so the right one is easy to pick; "New batch"; "Built alone (no batch)".
-- Dragging an item's card onto another batch's heading in "Will be built next" does the same as picking it in the menu. The menu is the keyboard way.
-- New move `{ action: "batch", repo, id, batch: "<letter>" | "new" | "none" }`. In the file it sets, replaces or removes the `**Batch:** <letter>` line right under the item's `**In short:**` line, and moves the item's whole text so batches stay together: into an existing batch → after that batch's last item; "new" → the next letter (A–Z) not used under Ready, at the bottom of Ready; "none" → at the bottom of Ready with no line. Nothing else in the item changes. "## Held" items cannot get a batch (plain refusal).
-- After the save the page updates without a reload and a message says what happened in plain words with an Undo: "FK-84 is now in Batch B. Undo". Undo puts the file back exactly as it was; if the file changed on GitHub meanwhile it says so and changes nothing.
-- Refusals are plain sentences, as today (`MoveError`).
-Blocked: waits for backlogkit BL-25
-**Tests:** unit (`tests/` for moves): into an existing batch, new batch, none, on a file with batches A, B and a no-letter item: the line and the item's place are right and every other byte is unchanged; a Held item is refused; the next free letter skips used ones. API test: wrong password refused; a 409 from GitHub retries from a fresh read. e2e (mocked API): pick a batch in the menu, the card moves under that heading and the message shows; Undo puts it back; a drag onto a heading sends the same request.
-**Estimate:** build ~40–60 min · suite ~1 min
-
 ### BL-28 — Choose which batch runs next
 **In short:** Each batch gets "Run this next" and up / down arrows; the order is saved to the repo, so the next Claude Code chat builds the batch you chose.
 **Batch:** B

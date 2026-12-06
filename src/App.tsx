@@ -10,13 +10,14 @@ import type { Data, Estimate, Idea, Project } from './types';
 import { SiteVersion } from './SiteVersion';
 import { BUILD_INFO } from './build-info';
 import { CopyButton, CopyMessage } from './CopyButton';
-import { BATCH_HELP, batchesOf, batchName, projectBatchLine } from './batches';
+import { BATCH_HELP, batchChoices, batchesOf, batchName, projectBatchLine } from './batches';
+import { BatchMenu, dropBatch, dragged, setDragged } from './BatchMenu';
 import { CodeBox } from './CodeBox';
 import { OrderPage } from './OrderPage';
 import { SessionsToRun } from './SessionsToRun';
 import { codePrefixes, lookupCode, parseCode } from './code';
 import { checkRow, codeIndex, readyText, stuckCardId, stuckGroups, stuckSummary, unstickText } from './waits';
-import { MoveButton, OwnerContext, OwnerControl, useOwner, useOwnerState } from './owner';
+import { MoveButton, NoticeBar, OwnerContext, OwnerControl, useOwner, useOwnerState } from './owner';
 import { saveSort, sortProjects, type SortKey } from './sort';
 import { estimateTotal, formatDuration, ideaMarkdown } from '../lib/lists.mjs';
 import {
@@ -97,6 +98,8 @@ export function EstimateTotal({ items, label = 'Estimated' }: { items: { estimat
 
 /** Internal navigation: links keep their address (open in a new tab works) but move through the app's history. */
 const GoContext = createContext<(n: Nav) => void>(() => {});
+/** The page's data, for parts deep in the page that need another item's project (BL-27: the batch menu). */
+export const DataContext = createContext<Data | null>(null);
 export function NavLink({ to, className, children, testId }: { to: Nav; className?: string; children: ReactNode; testId?: string }) {
   const go = useContext(GoContext);
   return (
@@ -285,10 +288,31 @@ function BoardLine({ item, first }: { item: BoardItem; first: boolean }) {
   return <ItemDetails item={item} first={first} />;
 }
 
-function ItemDetails({ item, first }: { item: BoardItem; first: boolean }) {
+function ItemDetails({ item, first, drag = false }: { item: BoardItem; first: boolean; drag?: boolean }) {
   const label = `Copy ${item.id ?? item.title}`;
+  const o = useOwner();
+  const data = useContext(DataContext);
+  const canDrag = drag && o.unlocked && !!item.id;
+  const stuckTag = item.lane === 'stuck' && item.batch && (
+    <span className="tag batch-tag" data-testid="batch-tag" title={`This item is in Batch ${item.batch}: that batch is short of it until it is unstuck`}>
+      Batch {item.batch}
+    </span>
+  );
   return (
-    <details className={`bitem${first ? ' group-start' : ''}`} data-testid="board-item" data-repo={item.repo} data-select-key={item.key}>
+    <details
+      className={`bitem${first ? ' group-start' : ''}`}
+      data-testid="board-item"
+      data-repo={item.repo}
+      data-select-key={item.key}
+      draggable={canDrag || undefined}
+      title={canDrag ? 'Drag onto another batch to move it there' : undefined}
+      onDragStart={canDrag ? (e) => {
+        setDragged({ repo: item.repo, id: item.id!, batch: item.batch ?? null });
+        e.dataTransfer.setData('text/plain', item.id!);
+        e.dataTransfer.effectAllowed = 'move';
+      } : undefined}
+      onDragEnd={canDrag ? () => setDragged(null) : undefined}
+    >
       <summary>
         <ProjectLabel repo={item.repo} />
         <span className="title">
@@ -298,10 +322,12 @@ function ItemDetails({ item, first }: { item: BoardItem; first: boolean }) {
               no summary yet
             </span>
           )}
-          {item.lane === 'stuck' && item.batch && (
-            <span className="tag batch-tag" data-testid="batch-tag" title={`This item is in Batch ${item.batch}: that batch is short of it until it is unstuck`}>
-              Batch {item.batch}
-            </span>
+          {item.section === 'ready' && item.id ? (
+            <BatchMenu repo={item.repo} id={item.id} current={item.batch ?? null} choices={batchChoices(data?.projects.find((p) => p.repo === item.repo))}>
+              {stuckTag}
+            </BatchMenu>
+          ) : (
+            stuckTag
           )}
           {item.lane === 'stuck' && !item.waits && item.blockedNote && (
             <span className="blocked-note" data-testid="blocked-note">
@@ -454,6 +480,8 @@ function DoneGroup({ repo, items }: { repo: string; items: BoardItem[] }) {
  * right while a search or filter hides some items.
  */
 function NextLane({ items, all }: { items: BoardItem[]; all: BoardItem[] }) {
+  const o = useOwner();
+  const [over, setOver] = useState<string | null>(null);
   const repos = [...new Set(items.map((i) => i.repo))];
   const shown = new Set(items.map((i) => i.key));
   return (
@@ -469,14 +497,37 @@ function NextLane({ items, all }: { items: BoardItem[]; all: BoardItem[] }) {
               const list = b.open.filter((i) => shown.has(i.key));
               if (!list.length) return null;
               return (
-                <div key={b.key} className={`batch${b.top ? ' batch-top' : ''}${b.letter ? '' : ' batch-none'}`} data-testid="batch" data-batch={b.letter ?? ''}>
+                <div
+                  key={b.key}
+                  className={`batch${b.top ? ' batch-top' : ''}${b.letter ? '' : ' batch-none'}${over === `${repo}:${b.key}` ? ' drop-over' : ''}`}
+                  data-testid="batch"
+                  data-batch={b.letter ?? ''}
+                  onDragOver={(e) => {
+                    if (!o.unlocked || !dropBatch(dragged, repo, b.letter)) return;
+                    e.preventDefault();
+                    e.dataTransfer.dropEffect = 'move';
+                    setOver(`${repo}:${b.key}`);
+                  }}
+                  onDragLeave={(e) => {
+                    if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(null);
+                  }}
+                  onDrop={(e) => {
+                    const batch = dropBatch(dragged, repo, b.letter);
+                    setOver(null);
+                    if (!batch || !dragged) return;
+                    e.preventDefault();
+                    const { id } = dragged;
+                    setDragged(null);
+                    void o.move({ action: 'batch', repo, id, batch });
+                  }}
+                >
                   <div className="batch-head" data-testid="batch-head">
                     <span className="batch-name">{batchName(b)}</span>
                     <span className="batch-when">{b.top ? 'Next session' : 'Later session'}</span>
                     <CopyMessage text={b.message} repo={repo} />
                   </div>
                   {list.map((i) => (
-                    <ItemDetails key={i.key} item={i} first={false} />
+                    <ItemDetails key={i.key} item={i} first={false} drag />
                   ))}
                 </div>
               );
@@ -901,6 +952,7 @@ export function App() {
 
   return (
     <OwnerContext.Provider value={owner}>
+      <DataContext.Provider value={data}>
       <Header
         nav={nav}
         data={data}
@@ -925,7 +977,9 @@ export function App() {
           </>
         )}
       </main>
+      <NoticeBar />
       <SiteVersion {...BUILD_INFO} />
+      </DataContext.Provider>
     </OwnerContext.Provider>
   );
 }

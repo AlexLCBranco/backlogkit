@@ -32,12 +32,34 @@ export const BATCH_FILES = {
   delta: { 'BUILT.md': '# Built — delta\n\n## 2026-12-01\n- DE-1 — Done thing (v1.0.0)\n' },
 };
 
-export async function batchData(): Promise<Data> {
-  const repos = Object.keys(BATCH_FILES).map((name) => ({ name, backlog_changed: '2026-12-05T10:00:00Z' }));
+export async function batchData(files: Record<string, Record<string, string>> = BATCH_FILES): Promise<Data> {
+  const repos = Object.keys(files).map((name) => ({ name, backlog_changed: '2026-12-05T10:00:00Z' }));
   const { fetchImpl } = mockGithub({
     repos,
-    files: BATCH_FILES,
+    files,
     projectsJson: projectsJson(repos.map((r) => ({ repo: r.name, description: `${r.name} app`, url: null, status: 'active', devices: null }))),
   });
   return (await loadAll({ token: 'test-token', fetchImpl })) as Data;
 }
+
+
+
+const moveItem = (id: string, ...rest: string[]) => [`### ${id} — Title ${id}`, `**In short:** ${id} in plain words.`, ...rest, 'Spec text.', ''].join('\n');
+/** BL-27 / BL-28: a backlog with batches A and B, a no-letter item and a Held item (DM-3 waits for DM-1). */
+export const MOVE_FILE = [
+  '# Feature backlog — demo',
+  '',
+  'Intro text.',
+  '',
+  '## Ready',
+  '',
+  moveItem('DM-1', '**Batch:** A'),
+  moveItem('DM-2', '**Batch:** A'),
+  moveItem('DM-3', '**Batch:** B', 'Blocked: waits for DM-1'),
+  moveItem('DM-4', '**Batch:** B'),
+  moveItem('DM-5'),
+  '',
+  '## Held (needs the owner\'s "go")',
+  '',
+  moveItem('DM-6'),
+].join('\n');

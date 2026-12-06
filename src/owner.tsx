@@ -7,10 +7,17 @@ import type { Data, Idea } from './types';
 
 export const OWNER_STORAGE_KEY = 'backlogkit.owner';
 
-export interface MoveRequest { action: 'idea' | 'ready' | 'answer' | 'reason'; repo: string; id: string; from?: 'unassigned'; answer?: string; why?: string }
+export interface UndoRef { repo: string; before: string; after: string }
+export type MoveRequest =
+  | { action: 'idea' | 'ready' | 'answer' | 'reason'; repo: string; id: string; from?: 'unassigned'; answer?: string; why?: string }
+  | { action: 'batch'; repo: string; id: string; batch: string }
+  | ({ action: 'undo' } & UndoRef);
+/** BL-27: the one plain sentence after a batch move, with its Undo (none after an Undo, or after a refusal). */
+export interface Notice { text: string; undo: UndoRef | null; error: boolean }
 interface MoveAnswer {
   ok: true;
   message: string;
+  undo?: UndoRef;
   updates: { repo: string; planned?: Data['projects'][number]['planned']; ideas?: Idea[]; counts?: Data['projects'][number]['counts'] }[];
   unassigned?: Idea[];
 }
@@ -24,9 +31,12 @@ export interface Owner {
   move: (req: MoveRequest) => Promise<string | null>;
   unlock: (password: string) => Promise<string | null>;
   lock: () => void;
+  /** BL-27: the sentence shown after a batch move (bottom of the window), or null. */
+  notice: Notice | null;
+  setNotice: (n: Notice | null) => void;
 }
 
-const off: Owner = { canMove: false, unlocked: false, move: async () => 'Moves are off', unlock: async () => 'Moves are off', lock: () => {} };
+const off: Owner = { canMove: false, unlocked: false, move: async () => 'Moves are off', unlock: async () => 'Moves are off', lock: () => {}, notice: null, setNotice: () => {} };
 export const OwnerContext = createContext<Owner>(off);
 export const useOwner = () => useContext(OwnerContext);
 
@@ -68,8 +78,11 @@ export function applyMove(data: Data, a: Pick<MoveAnswer, 'updates' | 'unassigne
 /** The owner state for the App: password in this browser, moves through /api/move. */
 export function useOwnerState(data: Data | null, setData: (f: (d: Data | null) => Data | null) => void): Owner {
   const [password, setPassword] = useState<string | null>(load);
+  const [notice, setNotice] = useState<Notice | null>(null);
   const canMove = !!data?.canMove;
   return {
+    notice,
+    setNotice,
     canMove,
     unlocked: canMove && !!password,
     async unlock(pw) {
@@ -90,8 +103,14 @@ export function useOwnerState(data: Data | null, setData: (f: (d: Data | null) =
         save(null);
         setPassword(null);
       }
-      if (!r.ok) return r.body.error ?? `HTTP ${r.status}`;
+      const told = req.action === 'batch' || req.action === 'undo';
+      if (!r.ok) {
+        const error = r.body.error ?? `HTTP ${r.status}`;
+        if (told) setNotice({ text: error, undo: null, error: true });
+        return error;
+      }
       setData((d) => (d ? applyMove(d, r.body as MoveAnswer) : d));
+      if (told) setNotice({ text: r.body.message ?? 'Saved.', undo: r.body.undo ?? null, error: false });
       return null;
     },
   };
@@ -172,5 +191,36 @@ export function MoveButton({ label, req, title, disabled }: { label: string; req
         </span>
       )}
     </>
+  );
+}
+
+/** BL-27: the sentence after a batch move, with Undo; bottom left, above the page, until closed or replaced. */
+export function NoticeBar() {
+  const o = useOwner();
+  const [busy, setBusy] = useState(false);
+  const n = o.notice;
+  if (!n) return null;
+  return (
+    <div className={`notice${n.error ? ' notice-error' : ''}`} role={n.error ? 'alert' : 'status'} data-testid="notice" data-no-marquee>
+      <span className="notice-text">{n.text}</span>
+      {n.undo && (
+        <button
+          type="button"
+          className="notice-undo"
+          data-testid="undo"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            await o.move({ action: 'undo', ...n.undo! });
+            setBusy(false);
+          }}
+        >
+          {busy ? '…' : 'Undo'}
+        </button>
+      )}
+      <button type="button" className="notice-close" aria-label="Close this message" title="Close" onClick={() => o.setNotice(null)}>
+        ✕
+      </button>
+    </div>
   );
 }

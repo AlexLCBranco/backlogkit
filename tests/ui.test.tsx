@@ -382,7 +382,7 @@ describe('the token', () => {
 describe('one-click moves (BL-11)', () => {
   const owner = (over: Partial<Owner> = {}) => {
     const moves: MoveRequest[] = [];
-    const o: Owner = { canMove: true, unlocked: true, move: async (r) => (moves.push(r), null), unlock: async () => null, lock: () => {}, ...over };
+    const o: Owner = { canMove: true, unlocked: true, move: async (r) => (moves.push(r), null), unlock: async () => null, lock: () => {}, notice: null, setNotice: () => {}, ...over };
     return { o, moves };
   };
   const showAs = (o: Owner, hash: string) =>
@@ -557,7 +557,7 @@ describe('a clearer Stuck section (BL-24, was BL-21)', () => {
   });
   const ownerOf = (unlocked = true) => {
     const moves: MoveRequest[] = [];
-    const o: Owner = { canMove: true, unlocked, move: async (r) => (moves.push(r), null), unlock: async () => null, lock: () => {} };
+    const o: Owner = { canMove: true, unlocked, move: async (r) => (moves.push(r), null), unlock: async () => null, lock: () => {}, notice: null, setNotice: () => {} };
     return { o, moves };
   };
   const showWait = (hash: string, d: Data = wd, o?: Owner) =>

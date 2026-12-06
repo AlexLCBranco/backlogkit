@@ -6,6 +6,10 @@
 //   { action: "reason", repo, id: "I-n", why }            → the idea's [why: …] tag set or removed ("none") (BL-17)
 //   { action: "reason", id: "U-n", why, from: "unassigned" } → the same in UNASSIGNED_IDEAS.md here
 //   { action: "answer", repo, id: "XX-n", answer }        → its Blocked note → "**Answered (date):** … → answer" (BL-16)
+//   { action: "batch", repo, id: "XX-n", batch }          → the Ready item's batch: a letter, "new" or "none" (BL-27)
+//   { action: "undo", repo, before, after }               → FEATURE_BACKLOG.md back as it was at commit `before`, only
+//                                                           when it is still exactly as the move at `after` left it
+// Batch moves answer `undo` ({ repo, before, after }): what the page sends back when the owner presses Undo.
 // Only the owner: every request needs the header x-owner-password matching the Vercel env var OWNER_PASSWORD. Writes
 // use GITHUB_WRITE_TOKEN (fine-grained, Contents: read and write on the owner's repos); the read-only GITHUB_TOKEN of
 // /api/projects is never used here. Without both env vars moves are off (503) and the site shows no buttons.
@@ -13,7 +17,7 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { FILES, SELF, UNASSIGNED } from '../lib/github.mjs';
 import { makeWriter, type Head } from '../lib/github-write.mjs';
-import { ID_RE, MoveError, answerBlocked, cutIdea, heldToReady, ideaToHeld, setWhy } from '../lib/moves.mjs';
+import { ID_RE, MoveError, answerBlocked, cutIdea, heldToReady, ideaToHeld, setBatch, setWhy } from '../lib/moves.mjs';
 import { counts, parseBacklog, parseIdeas } from '../lib/lists.mjs';
 import { movesEnabled } from '../lib/moves-env.mjs';
 
@@ -32,10 +36,24 @@ export function passwordOk(given: string | null): boolean {
 
 const reply = (status: number, body: object) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
 
-export interface MoveRequest { action: 'check' | 'idea' | 'ready' | 'answer' | 'reason'; repo?: string; id?: string; from?: 'unassigned'; answer?: string; why?: string }
+export interface MoveRequest {
+  action: 'check' | 'idea' | 'ready' | 'answer' | 'reason' | 'batch' | 'undo';
+  repo?: string;
+  id?: string;
+  from?: 'unassigned';
+  answer?: string;
+  why?: string;
+  batch?: string;
+  before?: string;
+  after?: string;
+}
+/** What Undo sends back: the commit before the move and the move's own commit. */
+export interface UndoRef { repo: string; before: string; after: string }
+const SHA_RE = /^[0-9A-Za-z]{1,64}$/;
 export const MAX_ANSWER = 2000;
 export interface RepoUpdate { repo: string; planned?: ReturnType<typeof parseBacklog>; ideas?: ReturnType<typeof parseIdeas>; counts?: ReturnType<typeof counts> }
-export interface MoveAnswer { ok: true; message: string; newId?: string; updates: RepoUpdate[]; unassigned?: ReturnType<typeof parseIdeas> }
+export interface MoveAnswer { ok: true; message: string; newId?: string; updates: RepoUpdate[]; unassigned?: ReturnType<typeof parseIdeas>; undo?: UndoRef }
+export const CHANGED_MEANWHILE = 'FEATURE_BACKLOG.md changed on GitHub since then, so nothing was undone. Reload the page to see it as it is now.';
 
 /** Reads, edits and commits; when the branch moved meanwhile (GitHub answers 409/422) it starts again from a fresh read. */
 async function withRetry<T>(fn: () => Promise<T>): Promise<T> {
@@ -51,16 +69,42 @@ async function withRetry<T>(fn: () => Promise<T>): Promise<T> {
 
 export async function move(req: MoveRequest, { token, fetchImpl = fetch, now = () => new Date() }: { token: string; fetchImpl?: typeof fetch; now?: () => Date }): Promise<MoveAnswer> {
   const { action, id, from } = req;
-  if (action !== 'idea' && action !== 'ready' && action !== 'answer' && action !== 'reason') throw new MoveError('Unknown action');
+  if (!['idea', 'ready', 'answer', 'reason', 'batch', 'undo'].includes(action)) throw new MoveError('Unknown action');
   const repo = action === 'reason' && from === 'unassigned' ? SELF : req.repo;
   if (!repo || !REPO_RE.test(repo)) throw new MoveError('No valid repo given');
-  if (!id || !ID_RE.test(id)) throw new MoveError('No valid ID given');
   const gh = makeWriter({ token, fetchImpl });
   const projectUpdate = (r: string, backlog: string | null, ideas: string | null): RepoUpdate => {
     const planned = parseBacklog(backlog ?? '');
     const list = parseIdeas(ideas ?? '');
     return { repo: r, planned, ideas: list, counts: counts(planned, list) };
   };
+
+  if (action === 'undo') {
+    const { before, after } = req;
+    if (!before || !after || !SHA_RE.test(before) || !SHA_RE.test(after)) throw new MoveError('Nothing to undo');
+    return withRetry(async () => {
+      const head = await gh.head(repo);
+      const [now, left, ideas] = await Promise.all([gh.file(repo, FILES.backlog, head.sha), gh.file(repo, FILES.backlog, after), gh.file(repo, FILES.ideas, head.sha)]);
+      if (now === null || now !== left) throw new MoveError(CHANGED_MEANWHILE);
+      const old = await gh.file(repo, FILES.backlog, before);
+      if (old === null) throw new MoveError('The old FEATURE_BACKLOG.md could not be read, so nothing was undone.');
+      await gh.commit(repo, head, { [FILES.backlog]: old }, 'backlogkit: undo');
+      return { ok: true, message: 'Undone: the backlog is back as it was.', updates: [projectUpdate(repo, old, ideas)] };
+    });
+  }
+
+  if (!id || !ID_RE.test(id)) throw new MoveError('No valid ID given');
+
+  if (action === 'batch') {
+    const batch = String(req.batch ?? '');
+    return withRetry(async () => {
+      const head = await gh.head(repo);
+      const [backlog, ideas] = await Promise.all([gh.file(repo, FILES.backlog, head.sha), gh.file(repo, FILES.ideas, head.sha)]);
+      const out = setBatch({ backlog, id, batch });
+      const after = await gh.commit(repo, head, { [FILES.backlog]: out.backlog }, `backlogkit: ${id} → ${out.letter ? `Batch ${out.letter}` : 'no batch'}`);
+      return { ok: true, message: out.message, updates: [projectUpdate(repo, out.backlog, ideas)], undo: { repo, before: head.sha, after } };
+    });
+  }
 
   if (action === 'reason') {
     const why = String(req.why ?? '');

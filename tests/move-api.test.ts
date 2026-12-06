@@ -216,6 +216,58 @@ describe('/api/move (BL-11)', () => {
     expect(gh.log('demo')).toHaveLength(2);
   });
 
+  it('batch: one commit setting the letter; Undo puts the file back exactly; wrong password refused (BL-27)', async () => {
+    const { MOVE_FILE: FILE } = await import('./batch-fixtures');
+    const gh = fakeGithub({ demo: { 'FEATURE_BACKLOG.md': FILE } });
+    vi.stubGlobal('fetch', gh.fetchImpl);
+    const { POST } = await import('../api/move');
+    expect((await POST(post({ action: 'batch', repo: 'demo', id: 'DM-1', batch: 'B' }, 'wrong'))).status).toBe(401);
+    expect(gh.log('demo')).toEqual(['init']);
+    const r = await POST(post({ action: 'batch', repo: 'demo', id: 'DM-1', batch: 'B' }));
+    const body = await r.json();
+    expect(r.status).toBe(200);
+    expect(body.message).toBe('DM-1 is now in Batch B.');
+    expect(gh.log('demo')).toEqual(['backlogkit: DM-1 → Batch B', 'init']);
+    expect(body.updates[0].planned.find((x: { kind: string }) => x.kind === 'ready').items.map((i: { id: string }) => i.id)).toEqual(['DM-2', 'DM-3', 'DM-4', 'DM-1', 'DM-5']);
+    expect(body.undo).toMatchObject({ repo: 'demo' });
+    const u = await (await POST(post({ action: 'undo', ...body.undo }))).json();
+    expect(u.message).toBe('Undone: the backlog is back as it was.');
+    expect(gh.file('demo', 'FEATURE_BACKLOG.md')).toBe(FILE);
+    expect(gh.log('demo')).toEqual(['backlogkit: undo', 'backlogkit: DM-1 → Batch B', 'init']);
+    expect(u.updates[0].planned.find((x: { kind: string }) => x.kind === 'ready').items.map((i: { id: string }) => i.id)).toEqual(['DM-1', 'DM-2', 'DM-3', 'DM-4', 'DM-5']);
+    // A Held item is refused in plain words, nothing written.
+    const h = await POST(post({ action: 'batch', repo: 'demo', id: 'DM-6', batch: 'A' }));
+    expect(h.status).toBe(409);
+    expect((await h.json()).error).toMatch(/waiting for your OK/);
+    expect(gh.log('demo')).toHaveLength(3);
+  });
+
+  it('batch: a 409/422 from GitHub starts again from a fresh read (BL-27)', async () => {
+    const { MOVE_FILE: FILE } = await import('./batch-fixtures');
+    const gh = fakeGithub({ demo: { 'FEATURE_BACKLOG.md': FILE } }, { moveHeadOnce: 'demo' });
+    vi.stubGlobal('fetch', gh.fetchImpl);
+    const { POST } = await import('../api/move');
+    expect((await POST(post({ action: 'batch', repo: 'demo', id: 'DM-5', batch: 'new' }))).status).toBe(200);
+    expect(gh.log('demo')).toEqual(['backlogkit: DM-5 → Batch C', 'other', 'init']);
+    expect(gh.file('demo', 'OTHER.md')).toBe('x');
+  });
+
+  it('undo: when the backlog changed on GitHub since the move, says so and changes nothing (BL-27)', async () => {
+    const { MOVE_FILE: FILE } = await import('./batch-fixtures');
+    const gh = fakeGithub({ demo: { 'FEATURE_BACKLOG.md': FILE } });
+    vi.stubGlobal('fetch', gh.fetchImpl);
+    const { POST, CHANGED_MEANWHILE } = await import('../api/move');
+    const first = await (await POST(post({ action: 'batch', repo: 'demo', id: 'DM-1', batch: 'B' }))).json();
+    await POST(post({ action: 'batch', repo: 'demo', id: 'DM-2', batch: 'none' }));
+    const after = gh.file('demo', 'FEATURE_BACKLOG.md');
+    const r = await POST(post({ action: 'undo', ...first.undo }));
+    expect(r.status).toBe(409);
+    expect((await r.json()).error).toBe(CHANGED_MEANWHILE);
+    expect(gh.file('demo', 'FEATURE_BACKLOG.md')).toBe(after);
+    expect(gh.log('demo')).toHaveLength(3);
+    expect((await POST(post({ action: 'undo', repo: 'demo', before: '../x', after: 'y' }))).status).toBe(409);
+  });
+
   it('/api/projects says whether moves are on', async () => {
     const { mockGithub, projectsJson } = await import('./fixtures');
     vi.stubGlobal('fetch', mockGithub({ repos: [], files: {}, projectsJson: projectsJson([]) }).fetchImpl);

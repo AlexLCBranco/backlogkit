@@ -1,6 +1,8 @@
 // The Build order page (BL-23): rounds first, then "Needs you", then "Waiting for your go". Logic: order.ts.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { NavLink, ProjectLabel } from './App';
+import { BatchMenu } from './BatchMenu';
+import { batchChoices, type BatchChoice } from './batches';
 import { buildOrder, filterOrder, orderText, roundLabel, type OrderItem } from './order';
 import type { SortKey } from './sort';
 import type { Data } from './types';
@@ -34,7 +36,16 @@ function CopyOrder({ text }: { text: string }) {
 }
 
 /** One item. `why`: in a pile, also say why it is there (its Blocked text, a loop, an idea, an ID nobody has). */
-function Row({ item, depth = 0, why = false, sort }: { item: OrderItem; depth?: number; why?: boolean; sort: SortKey }) {
+function Row({ item, depth = 0, why = false, sort, choices }: { item: OrderItem; depth?: number; why?: boolean; sort: SortKey; choices: (repo: string) => BatchChoice[] }) {
+  const tag = item.batch ? (
+    <span className="tag batch-tag" data-testid="batch-tag" title={`One Claude Code chat builds Batch ${item.batch}`}>
+      Batch {item.batch}
+    </span>
+  ) : (
+    <span className="tag batch-tag batch-tag-none" data-testid="batch-tag" title="This item has no batch letter: a chat builds it alone">
+      No batch yet
+    </span>
+  );
   const missing = item.waits?.refs.filter((r) => r.state === 'missing') ?? [];
   return (
     <li className={`order-row${item.waits?.ready ? ' can-unblock' : ''}`} data-testid="order-row" data-id={item.id ?? ''} data-repo={item.repo} data-depth={depth} style={depth ? { marginLeft: depth * 26 } : undefined}>
@@ -49,14 +60,12 @@ function Row({ item, depth = 0, why = false, sort }: { item: OrderItem; depth?: 
         <span className="order-title">{item.title}</span>
         <ProjectLabel repo={item.repo} />
         {item.section === 'ready' &&
-          (item.batch ? (
-            <span className="tag batch-tag" data-testid="batch-tag" title={`One Claude Code chat builds Batch ${item.batch}`}>
-              Batch {item.batch}
-            </span>
+          (item.id ? (
+            <BatchMenu repo={item.repo} id={item.id} current={item.batch ?? null} choices={choices(item.repo)}>
+              {tag}
+            </BatchMenu>
           ) : (
-            <span className="tag batch-tag batch-tag-none" data-testid="batch-tag" title="This item has no batch letter: a chat builds it alone">
-              No batch yet
-            </span>
+            tag
           ))}
       </div>
       {item.short ? (
@@ -92,6 +101,7 @@ function Row({ item, depth = 0, why = false, sort }: { item: OrderItem; depth?: 
 
 export function OrderPage({ data, selected, sort }: { data: Data; selected: string[]; sort: SortKey }) {
   const all = useMemo(() => buildOrder(data), [data]);
+  const choices = (repo: string) => batchChoices(data.projects.find((p) => p.repo === repo));
   const o = filterOrder(all, selected);
   const anyRound = o.rounds.some((r) => r.length);
   return (
@@ -110,7 +120,7 @@ export function OrderPage({ data, selected, sort }: { data: Data; selected: stri
               </h3>
               <ol className="order-list">
                 {items.map((i) => (
-                  <Row key={i.key} item={i} sort={sort} />
+                  <Row key={i.key} item={i} sort={sort} choices={choices} />
                 ))}
               </ol>
             </div>
@@ -125,7 +135,7 @@ export function OrderPage({ data, selected, sort }: { data: Data; selected: stri
         {o.needsYou.length ? (
           <ul className="order-list">
             {o.needsYou.map((r) => (
-              <Row key={r.item.key} item={r.item} depth={r.depth} why sort={sort} />
+              <Row key={r.item.key} item={r.item} depth={r.depth} why sort={sort} choices={choices} />
             ))}
           </ul>
         ) : (
@@ -140,7 +150,7 @@ export function OrderPage({ data, selected, sort }: { data: Data; selected: stri
         {o.held.length ? (
           <ul className="order-list">
             {o.held.map((r) => (
-              <Row key={r.item.key} item={r.item} depth={r.depth} why sort={sort} />
+              <Row key={r.item.key} item={r.item} depth={r.depth} why sort={sort} choices={choices} />
             ))}
           </ul>
         ) : (

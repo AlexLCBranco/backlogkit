@@ -45,7 +45,7 @@ export const MARQUEE_THRESHOLD = 4;
 /** Selectable item lines: planned items and built items. */
 export const ITEM = '[data-select-key]';
 /** A press on any of these keeps doing its own job instead of starting a marquee. */
-const INTERACTIVE = 'button, a, input, select, textarea, label, [data-no-marquee]';
+const INTERACTIVE = 'button, a, input, select, textarea, label, [data-no-marquee], [draggable="true"]'; // BL-27: a card the owner can drag
 
 export interface Box {
   left: number;
