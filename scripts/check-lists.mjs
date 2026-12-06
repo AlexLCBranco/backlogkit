@@ -1,30 +1,30 @@
-// Guard for the owner's lists (CLAUDE.md, "Feature backlog, built list and ideas").
-// Fails when an ID is planned and built at once, an ID repeats, an ID lacks this repo's prefix (the "Item IDs are XX-1"
-// line in FEATURE_BACKLOG.md), or package.json's version has no BUILT.md entry
-// (skipped where BUILT.md says "No version numbers here").
+// Guard for the owner's lists (CLAUDE.md, "Feature backlog, built list and ideas"), run by check-version before a push.
+// The list rules live in lib/list-health.mjs, shared with the site's health line (BL-37) and the daily check of
+// every repo (BL-38). Here only: FEATURE_BACKLOG.md must name this repo's prefix ("Item IDs are XX-1"), and
+// package.json's version must have a BUILT.md entry (skipped where BUILT.md says "No version numbers here").
 import { existsSync, readFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
+import { declaredPrefix, listProblems } from '../lib/list-health.mjs'
+import { parseBacklog, parseBuiltDays, parseIdeas, parseUnassignedIdeas } from '../lib/lists.mjs'
 
 export function checkLists(dir = '.') {
   const read = (file) => (existsSync(`${dir}/${file}`) ? readFileSync(`${dir}/${file}`, 'utf8') : '')
-  const ids = (text, re) => [...text.matchAll(re)].map((m) => m[1])
   const built = read('BUILT.md')
   const backlog = read('FEATURE_BACKLOG.md')
-  const prefix = backlog.match(/Item IDs are ([A-Z]{2})-1\b/)?.[1]
-  const planned = ids(backlog, /^###\s+([A-Z]{2}-\d+[a-z]?)\b/gm)
-  const shipped = ids(built, /^-\s+([A-Z]{2}-\d+[a-z]?)\b/gm)
-  const ideas = ids(read('IDEAS.md'), /^-\s+(I-\d+)\b/gm)
-  const unassigned = ids(read('UNASSIGNED_IDEAS.md'), /^-\s+(U-\d+)\b/gm)
+  const prefix = declaredPrefix(backlog)
   const errors = []
   if (backlog && !prefix) errors.push('FEATURE_BACKLOG.md has no "Item IDs are XX-1" line naming this repo\'s prefix')
-  for (const id of [...planned, ...shipped])
-    if (prefix && !id.startsWith(`${prefix}-`)) errors.push(`${id} does not use this repo's prefix ${prefix}-`)
-  for (const [file, list] of [['FEATURE_BACKLOG.md', planned], ['BUILT.md', shipped], ['IDEAS.md', ideas], ['UNASSIGNED_IDEAS.md', unassigned]])
-    for (const id of new Set(list.filter((x, i) => list.indexOf(x) !== i))) errors.push(`${id} appears twice in ${file}`)
-  for (const id of planned)
-    if (shipped.includes(id)) errors.push(`${id} is in both FEATURE_BACKLOG.md and BUILT.md: cut it from the backlog`)
+  const problems = listProblems({
+    repo: 'this repo',
+    prefix,
+    planned: parseBacklog(backlog),
+    built: parseBuiltDays(built),
+    ideas: parseIdeas(read('IDEAS.md')),
+    unassigned: parseUnassignedIdeas(read('UNASSIGNED_IDEAS.md')),
+  })
+  errors.push(...problems.map((p) => `${p.text} Fix: ${p.copy.replace(/^In [^:]+: /, '')}`))
   const version = JSON.parse(read('package.json') || '{}').version
-  if (version && version !== '0.0.0' && !built.includes('No version numbers here') && !new RegExp(`(?<![\\d.])${version.replace(/\./g, '\\.')}(?!\\d)`).test(built))
+  if (version && version !== '0.0.0' && !built.includes('No version numbers here') && !new RegExp(`(?<![\d.])${version.replace(/\./g, '\.')}(?!\d)`).test(built))
     errors.push(`package.json is ${version} but BUILT.md has no entry for it: add "## <date> — v${version}" with what shipped`)
   return errors
 }

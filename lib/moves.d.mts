@@ -18,3 +18,4 @@ export const MAX_BATCH: number
 export interface BatchProblem { count: number; tooBig: boolean; split: boolean }
 export function batchProblems(items: { batch: string | null }[]): Map<string, BatchProblem>
 export function fixBatch(a: { backlog: string | null; batch: string; fix: 'split' | 'together' }): { backlog: string; message: string; letter: string | null }
+export function cutPlanned(a: { backlog: string | null; built: string | null; id: string }): { backlog: string; title: string }

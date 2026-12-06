@@ -25,6 +25,8 @@ export interface Project {
   suite: SuiteRecord | null;
   /** BL-30: REPORTS.md's newest reports (none when the repo has no such file). */
   reports: Report[];
+  /** BL-37: the repo's item ID letters ("BL"), or null. */
+  prefix: string | null;
   counts: Counts;
 }
 

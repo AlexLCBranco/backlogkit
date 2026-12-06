@@ -24,6 +24,8 @@ export interface LoadedProject {
   latestVersion: string | null
   latestBuiltDate: string | null
   suite: SuiteRecord | null
+  /** BL-37: the repo's item ID letters ("BL"), or null. */
+  prefix: string | null
   counts: Counts
 }
 

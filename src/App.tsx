@@ -17,6 +17,8 @@ import { batchProblems } from '../lib/moves.mjs';
 import { CodeBox } from './CodeBox';
 import { OrderPage } from './OrderPage';
 import { SessionsToRun } from './SessionsToRun';
+import { ListHealth } from './ListHealth';
+import { ReasonSelect } from './ReasonSelect';
 import { codePrefixes, lookupCode, parseCode } from './code';
 import { checkRow, codeIndex, readyText, stuckCardId, stuckGroups, stuckSummary, unstickText } from './waits';
 import { MoveButton, NoticeBar, OwnerContext, OwnerControl, useOwner, useOwnerState } from './owner';
@@ -39,7 +41,6 @@ import {
   projectUnblockCount,
   matches,
   projectLaneCounts,
-  WHY_GROUPS,
   ideaGroups,
   planTargets,
   type BoardIdea,
@@ -635,6 +636,7 @@ export function Home({ data, q, selected: valid, sort, now }: { data: Data; q: s
       <div ref={marquee} className="marquee" aria-hidden="true" data-testid="marquee" />
       <SelectionStyle store={selection} />
       <SelectionBar store={selection} text={copyText} />
+      <ListHealth data={data} sort={sort} />
       {code && <CodeBox query={code} hits={codeHits} />}
       {!searching && <SessionsToRun data={data} sort={sort} selected={valid} />}
       <NumberStrip counts={counts} unblock={unblock} />
@@ -766,44 +768,6 @@ function UnassignedMove({ idea, targets }: { idea: Idea; targets: string[] }) {
   );
 }
 
-/** The owner's reason dropdown (BL-17): one commit setting the idea's [why: …] tag; "No reason yet" removes it. */
-function ReasonSelect({ bi, pick = false }: { bi: BoardIdea; pick?: boolean }) {
-  const o = useOwner();
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-  const id = bi.idea.id;
-  if (!o.unlocked || !id) return null;
-  return (
-    <>
-      <select
-        className="reason"
-        aria-label={`Reason for ${id}`}
-        data-testid="reason"
-        value={pick ? '' : (bi.idea.why ?? 'none')}
-        disabled={busy}
-        onChange={async (e) => {
-          const why = e.target.value;
-          setBusy(true);
-          setErr(null);
-          const error = await o.move(bi.repo === null ? { action: 'reason', repo: '', id, why, from: 'unassigned' } : { action: 'reason', repo: bi.repo, id, why });
-          setBusy(false);
-          setErr(error);
-        }}
-      >
-        {pick && (
-          <option value="" disabled>
-            pick a reason…
-          </option>
-        )}
-        {WHY_GROUPS.map((g) => (
-          <option key={g.key} value={g.key} title={g.hint}>{g.label}</option>
-        ))}
-      </select>
-      {err && <span className="error move-error" role="alert" data-testid="move-error">{err}</span>}
-    </>
-  );
-}
-
 function IdeaRow({ bi, targets }: { bi: BoardIdea; targets: string[] }) {
   const i = bi.idea;
   return (
@@ -869,43 +833,6 @@ export function IdeasPage({ data, group, selected, sort }: { data: Data; group?:
   );
 }
 
-/**
- * BL-32: an idea whose reason tag the site doesn't know, one line each in plain words, with the reason picker that
- * fixes it (owner; locked, it says how). Picking saves at once; the line goes when the new lists come back.
- */
-export function ReasonWarnings({ data, sort }: { data: Data; sort: SortKey }) {
-  const o = useOwner();
-  const bad: BoardIdea[] = [
-    ...data.projects.flatMap((p) => p.ideas.filter((i) => i.badWhy).map((idea, n) => ({ key: `${p.repo}:bad:${n}`, repo: p.repo, idea }))),
-    ...data.unassigned.ideas.filter((i) => i.badWhy).map((idea, n) => ({ key: `unassigned:bad:${n}`, repo: null, idea })),
-  ];
-  if (!bad.length) return null;
-  const how = !o.canMove ? 'Fix it in that IDEAS.md: owner moves are off on this site.' : !o.unlocked ? 'Press “Owner” at the top to fix it with one click.' : null;
-  return (
-    <div className="warning banner reason-warnings" role="alert" data-testid="reason-warnings" data-no-marquee>
-      {bad.map((bi) => {
-        const name = bi.idea.id ?? bi.idea.text;
-        const where = bi.repo ?? 'Unassigned idea';
-        return (
-          <p key={bi.key} className="reason-warning" data-testid="reason-warning">
-            ⚠ {where}{' '}
-            {bi.idea.id ? (
-              <NavLink className="id" testId="reason-warning-id" to={{ page: 'board', p: [], q: bi.repo ? `${bi.repo} ${bi.idea.id}` : bi.idea.id, sort }}>
-                {bi.idea.id}
-              </NavLink>
-            ) : (
-              <span>“{name}”</span>
-            )}{' '}
-            has a reason the site doesn't know ("{bi.idea.badWhy}").{o.unlocked && ' Pick one: '}
-            <ReasonSelect bi={bi} pick />
-          </p>
-        );
-      })}
-      {how && <p className="muted reason-warning-how" data-testid="reason-warning-how">{how}</p>}
-    </div>
-  );
-}
-
 export function Notices({ data }: { data: Data }) {
   return (
     <>
@@ -940,7 +867,6 @@ export function View({ data, nav, go, now }: { data: Data; nav: Nav; go: (n: Nav
     );
   return (
     <GoContext.Provider value={go}>
-      <ReasonWarnings data={data} sort={nav.sort} />
       <PageRows nav={nav} repos={repos} go={go} />
       {page}
     </GoContext.Provider>

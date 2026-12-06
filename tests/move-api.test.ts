@@ -335,6 +335,29 @@ describe('/api/move (BL-11)', () => {
     expect((await r.json()).error).toBe('Batch A is already in one place.');
   });
 
+  it('unplan: cuts an item that is also built, one commit, Undo restores; an unshipped item is refused (BL-37)', async () => {
+    const BL = '# Backlog\n\nItem IDs are DM-1.\n\n## Ready\n\n### DM-1 — Shipped already\n**In short:** Done.\n\n### DM-2 — Still to do\n**In short:** Not yet.\n';
+    const BU = '# Built\n\n## 2026-12-01\n- DM-1 — Shipped already (v1.0.0)\n';
+    const gh = fakeGithub({ demo: { 'FEATURE_BACKLOG.md': BL, 'BUILT.md': BU } });
+    vi.stubGlobal('fetch', gh.fetchImpl);
+    const { POST } = await import('../api/move');
+    const r = await POST(post({ action: 'unplan', repo: 'demo', id: 'DM-1' }));
+    const body = await r.json();
+    expect(r.status).toBe(200);
+    expect(body.message).toBe('DM-1 is out of the plan in demo. It stays in the built list.');
+    expect(gh.file('demo', 'FEATURE_BACKLOG.md')).not.toContain('### DM-1');
+    expect(gh.file('demo', 'FEATURE_BACKLOG.md')).toContain('### DM-2 — Still to do');
+    expect(gh.file('demo', 'BUILT.md')).toBe(BU);
+    expect(gh.log('demo')).toEqual(['backlogkit: DM-1 out of the plan (it is built)', 'init']);
+    expect(body.updates[0].planned[0].items.map((i: { id: string }) => i.id)).toEqual(['DM-2']);
+    await POST(post({ action: 'undo', ...body.undo }));
+    expect(gh.file('demo', 'FEATURE_BACKLOG.md')).toBe(BL);
+    const no = await POST(post({ action: 'unplan', repo: 'demo', id: 'DM-2' }));
+    expect(no.status).toBe(409);
+    expect((await no.json()).error).toBe('DM-2 is not in BUILT.md, so it stays in the plan.');
+    expect(gh.log('demo')).toHaveLength(3);
+  });
+
   it('/api/projects says whether moves are on', async () => {
     const { mockGithub, projectsJson } = await import('./fixtures');
     vi.stubGlobal('fetch', mockGithub({ repos: [], files: {}, projectsJson: projectsJson([]) }).fetchImpl);

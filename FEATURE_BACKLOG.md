@@ -9,21 +9,6 @@ results in one line). Everything automatable is tested automatically; no manual 
 
 ## Ready
 
-### BL-37 — "Lists: no problems": a health line on top of the home page
-**In short:** The top of the home page says in one line whether every project's lists are fine, and when they are not, shows each problem with its fix.
-**Batch:** B
-- On every load the site checks each repo's lists it already reads (no extra GitHub requests): an ID that is both
-  planned and built; an ID that appears twice in one file; an ID without that repo's prefix; a Ready item without an
-  `**In short:**` line; an idea with a reason tag the site doesn't know (BL-32's line moves here).
-  Use the same rules as `scripts/check-lists.mjs`, from one shared place in `lib/`, not a second copy.
-- No problems: one small green line, "Lists: no problems". Problems: a red line "Lists: 2 problems" with one row per
-  problem under it, in plain words with real names ("gauntlet GT-14 is in the plan and in the built list.").
-- Every row has its fix. One click where it is safe: planned and built → "Take it out of the plan" (cuts it from
-  that repo's backlog, with the usual message and Undo); unknown reason → the reason picker. Otherwise "Copy fix",
-  which copies one sentence to paste in that project's Claude Code chat.
-- Batch warnings (BL-29) stay where they are; the health line does not repeat them.
-**Estimate:** build ~20–25 min · suite ~1 min
-
 ### BL-38 — Daily check of every real repo's lists
 **In short:** Nothing changes on screen: once a day every project's real lists are checked, and the check fails loudly when one has a problem.
 **Batch:** B

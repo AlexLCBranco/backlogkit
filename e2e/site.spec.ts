@@ -6,7 +6,7 @@ import { fixtureData } from './fixture-data';
 import { BACKLOG, BUILT, IDEAS, mockGithub, projectsJson } from '../tests/fixtures';
 import { loadAll } from '../lib/github.mjs';
 import { SCREENSHOT_FILES } from '../tests/wait-fixtures';
-import { answerBlocked, heldToReady, ideaToHeld, setWhy } from '../lib/moves.mjs';
+import { answerBlocked, cutPlanned, heldToReady, ideaToHeld, setWhy } from '../lib/moves.mjs';
 import { counts, parseBacklog, parseIdeas } from '../lib/lists.mjs';
 
 const live = !!process.env.LIVE_URL;
@@ -756,33 +756,74 @@ test('live: moves are protected: no password, or a wrong one, writes nothing (BL
   expect([401, 503]).toContain(wrong.status());
 });
 
-test.describe('unknown reason warning (BL-32)', () => {
+test.describe('lists health line (BL-37; BL-32 moved here)', () => {
   test.skip(live, 'local only');
   const IDEAS_BAD = '# Ideas\n\n- I-4 — Odds alerts (2026-11-21) [why: undefined]\n- I-5 — Fine one [why: later]\n';
-  const load = async () => {
+  const GOOD_BACKLOG = '# Backlog\n\nItem IDs are BT-1.\n\n## Ready\n\n### BT-2 — Still to do\n**In short:** A plain sentence.\n';
+  const BAD_BACKLOG = '# Backlog\n\nItem IDs are BT-1.\n\n## Ready\n\n### BT-1 — Shipped already\n**In short:** Done.\n\n### BT-2 — Still to do\n**In short:** A plain sentence.\n';
+  const BUILT_ONE = '# Built\n\n## 2026-11-18\n- BT-1 — Shipped already (v1.0.0)\n';
+  const load = async (files: Record<string, string>) => {
     const { fetchImpl } = mockGithub({
       repos: [{ name: 'bettracker' }],
-      files: { bettracker: { 'FEATURE_BACKLOG.md': '## Ready\n', 'IDEAS.md': IDEAS_BAD } },
+      files: { bettracker: files },
       projectsJson: projectsJson([{ repo: 'bettracker', description: null, url: null, status: 'active', devices: null }]),
     });
     return { ...(await loadAll({ token: 'e2e-secret-token-value', fetchImpl })), canMove: true };
   };
 
-  test('locked: one plain line per idea, how to fix it, and the ID opens its card', async ({ page }) => {
-    const data = await load();
+  test('no problems: one small green line on top of Home', async ({ page }) => {
+    const data = await load({ 'FEATURE_BACKLOG.md': GOOD_BACKLOG, 'BUILT.md': BUILT_ONE, 'IDEAS.md': '# Ideas\n\n- I-5 — Fine one [why: later]\n' });
     await page.route('**/api/projects', (r) => r.fulfill({ json: data }));
     await page.goto('/');
-    const box = page.getByTestId('reason-warnings');
-    await expect(box.getByTestId('reason-warning')).toHaveText(['⚠ bettracker I-4 has a reason the site doesn\'t know ("undefined").']);
-    await expect(box.getByTestId('reason-warning-how')).toHaveText('Press “Owner” at the top to fix it with one click.');
-    await expect(page.getByText('Unknown idea reason tags')).toHaveCount(0);
-    await box.getByTestId('reason-warning-id').click();
+    await expect(page.getByTestId('list-health')).toHaveText('✓ Lists: no problems');
+    await expect(page.getByTestId('health-row')).toHaveCount(0);
+  });
+
+  test('locked: a red line with one plain row per problem, each with "Copy fix"; the ID opens its card', async ({ page, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    const data = await load({ 'FEATURE_BACKLOG.md': BAD_BACKLOG, 'BUILT.md': BUILT_ONE, 'IDEAS.md': IDEAS_BAD });
+    await page.route('**/api/projects', (r) => r.fulfill({ json: data }));
+    await page.goto('/');
+    const box = page.getByTestId('list-health');
+    await expect(box.getByTestId('list-health-title')).toHaveText('⚠ Lists: 2 problems');
+    await expect(box.getByTestId('health-text')).toHaveText(['bettracker BT-1 is in the plan and in the built list.', 'bettracker I-4 has a reason the site doesn\'t know ("undefined").']);
+    await expect(box.getByTestId('health-how')).toHaveText('Press “Owner” at the top to fix some of these with one click.');
+    await expect(box.getByTestId('fix-unplan')).toHaveCount(0);
+    const copy = box.getByTestId('health-row').first().getByTestId('copy-message');
+    await expect(copy).toHaveText('Copy fix');
+    await copy.click();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('In bettracker: BT-1 is in FEATURE_BACKLOG.md and in BUILT.md. It has shipped, so cut it from FEATURE_BACKLOG.md and push.');
+    await box.getByTestId('health-id').nth(1).click();
     await expect(page).toHaveURL(/q=bettracker(\+|%20)I-4/);
     await expect(page.getByTestId('code-box')).toBeVisible();
   });
 
-  test('owner: pick a reason, it is saved at once, the line goes away, and the message has Undo', async ({ page }) => {
-    const data = await load();
+  test('owner: "Take it out of the plan" saves at once, the row goes, the message has Undo', async ({ page }) => {
+    const data = await load({ 'FEATURE_BACKLOG.md': BAD_BACKLOG, 'BUILT.md': BUILT_ONE, 'IDEAS.md': '# Ideas\n' });
+    let backlog = BAD_BACKLOG;
+    const sent: unknown[] = [];
+    await page.route('**/api/projects', (r) => r.fulfill({ json: data }));
+    await page.route('**/api/move', async (r) => {
+      const body = r.request().postDataJSON();
+      if (body.action === 'check') return r.fulfill({ json: { ok: true } });
+      sent.push(body);
+      backlog = cutPlanned({ backlog, built: BUILT_ONE, id: body.id }).backlog;
+      const planned = parseBacklog(backlog);
+      return r.fulfill({ json: { ok: true, message: 'BT-1 is out of the plan in bettracker. It stays in the built list.', undo: { repo: 'bettracker', before: 'a1', after: 'b2' }, updates: [{ repo: 'bettracker', planned, ideas: [], counts: counts(planned, []) }] } });
+    });
+    await page.addInitScript(() => localStorage.setItem('backlogkit.owner', 'pw'));
+    await page.goto('/');
+    await expect(page.getByTestId('health-how')).toHaveCount(0);
+    await page.getByTestId('fix-unplan').click();
+    await expect(page.getByTestId('list-health')).toHaveText('✓ Lists: no problems');
+    await expect(page.getByTestId('notice')).toContainText('BT-1 is out of the plan in bettracker. It stays in the built list.');
+    await expect(page.getByTestId('undo')).toBeVisible();
+    expect(sent).toEqual([{ action: 'unplan', repo: 'bettracker', id: 'BT-1' }]);
+    expect(backlog).not.toContain('### BT-1');
+  });
+
+  test('owner: pick a reason, it is saved at once, the row goes away, and the message has Undo', async ({ page }) => {
+    const data = await load({ 'FEATURE_BACKLOG.md': GOOD_BACKLOG, 'IDEAS.md': IDEAS_BAD });
     let ideas = IDEAS_BAD;
     const sent: unknown[] = [];
     await page.route('**/api/projects', (r) => r.fulfill({ json: data }));
@@ -795,13 +836,12 @@ test.describe('unknown reason warning (BL-32)', () => {
     });
     await page.addInitScript(() => localStorage.setItem('backlogkit.owner', 'pw'));
     await page.goto('/');
-    const line = page.getByTestId('reason-warning');
-    await expect(line).toContainText('bettracker I-4 has a reason the site doesn\'t know ("undefined"). Pick one:');
-    await expect(page.getByTestId('reason-warning-how')).toHaveCount(0);
-    const pick = line.getByLabel('Reason for I-4');
+    const row = page.getByTestId('health-row');
+    await expect(row).toContainText('bettracker I-4 has a reason the site doesn\'t know ("undefined").');
+    const pick = row.getByLabel('Reason for I-4');
     await expect(pick).toHaveValue('');
     await pick.selectOption({ label: 'Paywall' });
-    await expect(page.getByTestId('reason-warnings')).toHaveCount(0);
+    await expect(page.getByTestId('list-health')).toHaveText('✓ Lists: no problems');
     await expect(page.getByTestId('notice')).toContainText('I-4 now has the reason “Paywall”.');
     await expect(page.getByTestId('undo')).toBeVisible();
     expect(sent).toEqual([{ action: 'reason', repo: 'bettracker', id: 'I-4', why: 'paywall' }]);

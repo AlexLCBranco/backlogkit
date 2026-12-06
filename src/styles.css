@@ -365,5 +365,12 @@ button.batch-menu-button:hover:not(:disabled) { border-color: var(--accent); col
 a.id-link { color: var(--accent); text-decoration: none; }
 a.id-link:hover { text-decoration: underline; }
 .tag.again-tag { margin-left: 6px; font-size: 11.5px; padding: 0 6px; color: var(--ok, #7fd19b); border-color: #2f5a3d; }
-.reason-warnings p { margin: 2px 0; }
-.reason-warnings select.reason { margin-left: 6px; }
+/* BL-37: the lists health line on top of Home. */
+.health { margin: 0 0 10px; font-size: 0.9em; }
+.health-ok { color: var(--ok); }
+.health-bad { color: var(--bad); border: 1px solid color-mix(in srgb, var(--bad) 45%, transparent); border-radius: 8px; padding: 6px 10px; }
+.health-bad .health-title { margin: 0 0 4px; font-weight: 600; }
+.health-bad ul { margin: 0; padding-left: 18px; }
+.health-row { margin: 3px 0; color: var(--text); }
+.health-row select.reason, .health-row .copy-msg, .health-row .move { margin-left: 6px; }
+.health-how { margin: 4px 0 0; }

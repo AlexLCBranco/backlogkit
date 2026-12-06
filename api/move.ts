@@ -11,6 +11,7 @@
 //                                                           as one block: "top", "up" or "down" (BL-28)
 //   { action: "batch-fix", repo, batch, fix }             → Batch <letter> split in two ("split") or put in one place
 //                                                           ("together") (BL-29)
+//   { action: "unplan", repo, id: "XX-n" }              → an item in the plan and in BUILT.md cut from the plan (BL-37)
 //   { action: "undo", repo, before, after }               → FEATURE_BACKLOG.md back as it was at commit `before`, only
 //                                                           when it is still exactly as the move at `after` left it
 // Batch moves answer `undo` ({ repo, before, after }): what the page sends back when the owner presses Undo.
@@ -21,7 +22,7 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { FILES, SELF, UNASSIGNED } from '../lib/github.mjs';
 import { makeWriter, type Head } from '../lib/github-write.mjs';
-import { ID_RE, MoveError, answerBlocked, cutIdea, fixBatch, heldToReady, ideaToHeld, orderBatch, setBatch, setWhy } from '../lib/moves.mjs';
+import { ID_RE, MoveError, answerBlocked, cutIdea, cutPlanned, fixBatch, heldToReady, ideaToHeld, orderBatch, setBatch, setWhy } from '../lib/moves.mjs';
 import { counts, parseBacklog, parseIdeas } from '../lib/lists.mjs';
 import { movesEnabled } from '../lib/moves-env.mjs';
 
@@ -41,7 +42,7 @@ export function passwordOk(given: string | null): boolean {
 const reply = (status: number, body: object) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
 
 export interface MoveRequest {
-  action: 'check' | 'idea' | 'ready' | 'answer' | 'reason' | 'batch' | 'batch-order' | 'batch-fix' | 'undo';
+  action: 'check' | 'idea' | 'ready' | 'answer' | 'reason' | 'batch' | 'batch-order' | 'batch-fix' | 'unplan' | 'undo';
   repo?: string;
   id?: string;
   from?: 'unassigned';
@@ -79,7 +80,7 @@ async function withRetry<T>(fn: () => Promise<T>): Promise<T> {
 
 export async function move(req: MoveRequest, { token, fetchImpl = fetch, now = () => new Date() }: { token: string; fetchImpl?: typeof fetch; now?: () => Date }): Promise<MoveAnswer> {
   const { action, id, from } = req;
-  if (!['idea', 'ready', 'answer', 'reason', 'batch', 'batch-order', 'batch-fix', 'undo'].includes(action)) throw new MoveError('Unknown action');
+  if (!['idea', 'ready', 'answer', 'reason', 'batch', 'batch-order', 'batch-fix', 'unplan', 'undo'].includes(action)) throw new MoveError('Unknown action');
   const repo = action === 'reason' && from === 'unassigned' ? SELF : req.repo;
   if (!repo || !REPO_RE.test(repo)) throw new MoveError('No valid repo given');
   const gh = makeWriter({ token, fetchImpl });
@@ -153,6 +154,16 @@ export async function move(req: MoveRequest, { token, fetchImpl = fetch, now = (
       const out = setBatch({ backlog, id, batch });
       const after = await gh.commit(repo, head, { [FILES.backlog]: out.backlog }, `backlogkit: ${id} → ${out.letter ? `Batch ${out.letter}` : 'no batch'}`);
       return { ok: true, message: out.message, updates: [projectUpdate(repo, out.backlog, ideas)], undo: { repo, before: head.sha, after } };
+    });
+  }
+
+  if (action === 'unplan') {
+    return withRetry(async () => {
+      const head = await gh.head(repo);
+      const [backlog, built, ideas] = await Promise.all([gh.file(repo, FILES.backlog, head.sha), gh.file(repo, FILES.built, head.sha), gh.file(repo, FILES.ideas, head.sha)]);
+      const out = cutPlanned({ backlog, built, id });
+      const after = await gh.commit(repo, head, { [FILES.backlog]: out.backlog }, `backlogkit: ${id} out of the plan (it is built)`);
+      return { ok: true, message: `${id} is out of the plan in ${repo}. It stays in the built list.`, updates: [projectUpdate(repo, out.backlog, ideas)], undo: { repo, before: head.sha, after } };
     });
   }
 
