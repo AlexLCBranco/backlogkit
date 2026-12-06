@@ -147,9 +147,9 @@ test.describe('choose which batch runs next (BL-28)', () => {
     expect(sent).toEqual([{ action: 'batch-order', repo: 'demo', batch: 'C', to: 'top' }]);
     await expect.poll(() => heads(page)).toEqual(['Batch C · 1 item | Next session', 'Batch A · 2 items | 2nd', 'Batch B · 1 item | 3rd', 'No batch yet · built alone | 4th']);
     await head('C').getByTestId('copy-message').click();
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('Build the backlog.');
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('Build the backlog. backlogkit says the top batch is Batch C: DM-7. If you read a different top batch or different items on main, build nothing and tell me the difference.');
     await head('A').getByTestId('copy-message').click();
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('Build Batch A.');
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('Build Batch A. backlogkit says Batch A is DM-1, DM-2. If you read different items on main, build nothing and tell me the difference.');
     await expect(page.getByTestId('session-row')).toContainText('Batch C');
     await expect(page.getByTestId('session-row').getByTestId('session-ids')).toHaveText('DM-7');
 

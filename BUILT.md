@@ -5,6 +5,8 @@ New entries name their backlog ID (see CLAUDE.md, "Feature backlog, built list a
 Suite time: last ~0.8 min (2026-12-05) · longest ~0.8 min (2026-11-21)
 
 ## 2026-12-06
+- BL-36 — The copy button names the exact batch, so a wrong one stops the session (v1.31.0) (took 3 min)
+  The "Build the backlog." / "Build Batch C." buttons still show the short text, but now copy which batch and IDs the site expects (for example "backlogkit says the top batch is Batch A: GT-14."), and tell Claude Code to build nothing if it reads something else.
 - BL-32 — The list-format warning in plain words, with its fix (v1.30.0) (took 4 min)
   The yellow warning now says "bettracker I-4 has a reason the site doesn't know ("undefined"). Pick one:" with the reason picker (as owner); picking saves at once, the line goes away, and the message at the bottom has Undo. The ID opens its card.
 - BL-31 — "Sessions to run" counts items that are ready to go again (v1.29.0) (took 5 min)

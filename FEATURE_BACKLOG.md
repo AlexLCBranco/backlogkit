@@ -9,22 +9,6 @@ results in one line). Everything automatable is tested automatically; no manual 
 
 ## Ready
 
-### BL-36 — The copy button names the exact batch, so a wrong one stops the session
-**In short:** The button you paste into Claude Code now says which batch and items the site expects, and Claude Code stops if it sees something else.
-**Batch:** A
-Why: the site (code) and Claude Code (reading CLAUDE.md) each work out the top batch. When they disagree (BL-31),
-the owner only finds out after the wrong thing is built.
-- Every button that copies "Build the backlog." (Sessions to run, batch headings, Build order page) copies instead:
-  `Build the backlog. backlogkit says the top batch is Batch A: GT-14, GT-21. If you read a different top batch or
-  different items on main, build nothing and tell me the difference.`
-  The IDs are the ones the session will build (BL-31's rule: ready-to-go-again items in, still-blocked items out).
-  An item with no batch: `... says the next item is BD-1 (no batch). ...`.
-- Buttons for a batch that is not the top one ("Build Batch C.") get the same ending with that batch's IDs.
-- The button's label on the page stays short ("Build the backlog." / "Build Batch C."); only the copied text is long.
-- No change is needed in the other repos: the pasted text carries the instruction itself.
-- Add one line to "Batches" in this repo's CLAUDE.md saying what the copied text is and that it must name the IDs.
-**Estimate:** build ~10 min · suite ~1 min
-
 ### BL-37 — "Lists: no problems": a health line on top of the home page
 **In short:** The top of the home page says in one line whether every project's lists are fine, and when they are not, shows each problem with its fix.
 **Batch:** B

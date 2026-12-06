@@ -543,7 +543,7 @@ function NextLane({ items, again, all }: { items: BoardItem[]; again: BoardItem[
                   <div className="batch-head" data-testid="batch-head">
                     <span className="batch-name">{batchName(b)}</span>
                     <span className="batch-when" data-testid="batch-place">{places.get(b.key)}</span>
-                    <CopyMessage text={b.message} repo={repo} />
+                    <CopyMessage text={b.message} copy={b.copy} repo={repo} />
                     <BatchOrder repo={repo} b={b} first={runs[0] === b} last={runs.at(-1) === b} ready={again} />
                   </div>
                   {b.letter && <BatchWarnings repo={repo} letter={b.letter} problem={problems.get(b.letter)} />}

@@ -35,8 +35,10 @@ export interface Batch<T extends BatchMember = BatchMember> {
   open: T[];
   /** The batch "Build the backlog." builds. */
   top: boolean;
-  /** What to type in a new Claude Code chat in that repo. */
+  /** What to type in a new Claude Code chat in that repo: the button's short label. */
   message: string;
+  /** BL-36: what the button copies: the message, the batch and IDs the site expects, and "stop if you read others". */
+  copy: string;
 }
 
 export const BATCH_HELP = 'A batch is what one Claude Code chat builds. Open a new chat for each batch.';
@@ -49,8 +51,29 @@ export function batchMessage(letter: string | null, firstId: string | null, top:
   return `Build ${firstId ?? 'this item'}.`;
 }
 
+/** The IDs (else titles) a chat will build, as the copied text names them. */
+const idList = (items: { id: string | null; title?: string }[]) => items.map((i) => i.id ?? `“${i.title ?? 'an item with no ID'}”`).join(', ');
+
+/**
+ * BL-36: the text a batch's button copies. It names the batch and the items the site expects, so a Claude Code chat
+ * that reads something else on main stops before building (the site and CLAUDE.md each work out the top batch).
+ *   top, lettered:  "Build the backlog. backlogkit says the top batch is Batch A: GT-14, GT-21. If you read …"
+ *   top, no letter: "Build the backlog. backlogkit says the next item is BD-1 (no batch). If you read …"
+ *   other batches:  "Build Batch C. backlogkit says Batch C is GT-6, GT-9. If you read …"
+ */
+export function batchCopy(letter: string | null, open: { id: string | null; title?: string }[], top: boolean, firstId: string | null): string {
+  const message = batchMessage(letter, firstId, top);
+  const ids = idList(open) || 'nothing it can build now';
+  if (top) {
+    const says = letter ? `the top batch is Batch ${letter}: ${ids}` : `the next item is ${ids} (no batch)`;
+    return `${message} backlogkit says ${says}. If you read a different top batch or different items on main, build nothing and tell me the difference.`;
+  }
+  const says = letter ? `Batch ${letter} is ${ids}` : `${ids} is built alone (no batch)`;
+  return `${message} backlogkit says ${says}. If you read different items on main, build nothing and tell me the difference.`;
+}
+
 /** A project's Ready items (in file order) → its batches, in the order their first item appears. */
-export function batchesOf<T extends BatchMember>(ready: T[]): Batch<T>[] {
+export function batchesOf<T extends BatchMember & { title?: string }>(ready: T[]): Batch<T>[] {
   const by = new Map<string, T[]>();
   for (const i of ready) {
     const k = batchKeyOf(i);
@@ -61,7 +84,8 @@ export function batchesOf<T extends BatchMember>(ready: T[]): Batch<T>[] {
   return [...by].map(([key, items]) => {
     const letter = items[0]!.batch;
     const top = key === topKey;
-    return { key, letter, items, open: items.filter(builds), top, message: batchMessage(letter, items[0]!.id, top) };
+    const open = items.filter(builds);
+    return { key, letter, items, open, top, message: batchMessage(letter, items[0]!.id, top), copy: batchCopy(letter, open, top, items[0]!.id) };
   });
 }
 
@@ -100,6 +124,8 @@ export interface SessionRow {
   /** Blocked items of this batch that the chat will skip. */
   skips: string[];
   message: string;
+  /** BL-36: what its button copies (see batchCopy). */
+  copy: string;
   /** "about 40 min" when every item has a readable estimate; else null. */
   time: string | null;
   /** "gauntlet GT-14": items anywhere that can be built once this batch is built. */
@@ -186,6 +212,7 @@ export function sessionsPlan(data: Data, sort: SortKey, selected: string[] = [])
       items: top.open.map((i) => ({ id: i.id, text: i.short ?? i.title })),
       skips: top.items.filter((i) => !builds(i)).map((i) => i.id ?? i.title),
       message: top.message,
+      copy: top.copy,
       time: aboutTime(top.open),
       unblocks,
       ids: top.items.map((i) => i.id).filter((x): x is string => !!x),

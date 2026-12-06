@@ -96,6 +96,9 @@ Why: a session that builds many items fills its context, gets summarised, forget
 costs the owner far more usage. Short sessions are cheaper and make fewer mistakes.
 - "build the backlog" / "next batch": build the top batch only, then stop. "build Batch X": that batch only.
   "next": the top item only. "build <ID>": that item only.
+- backlogkit's copy buttons paste that message plus what the site expects, naming the batch and every ID it will build
+  (BL-36): `Build the backlog. backlogkit says the top batch is Batch A: GT-14, GT-21. If you read a different top
+  batch or different items on main, build nothing and tell me the difference.` The copied text must always name the IDs.
 - Every item under Ready in `FEATURE_BACKLOG.md` has a `**Batch:** <letter>` line right under its `**In short:**`
   line. Batches are chosen in Claude chat when the spec is written (2 to 4 items that touch the same part of the
   app). The items of a batch sit together in the file, in build order. Never change a batch letter or move an item

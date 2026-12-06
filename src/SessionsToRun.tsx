@@ -46,7 +46,7 @@ function Row({ row, started, toggle }: { row: SessionRow; started: Started[strin
         </details>
         {row.letter && <BatchWarnings repo={row.repo} letter={row.letter} problem={row.problem} />}
       </div>
-      <CopyMessage text={row.message} repo={row.repo} />
+      <CopyMessage text={row.message} copy={row.copy} repo={row.repo} />
     </li>
   );
 }
