@@ -1,13 +1,14 @@
 // Batches (BL-25, BL-26): one Claude Code chat builds one batch (each repo's CLAUDE.md, "Batches").
 //   - Only "## Ready" items have a batch. Items with the same `**Batch:** <letter>` are one batch; a Ready item with
 //     no letter is a batch of its own.
-//   - The top batch is the batch of the first Ready item that is not blocked: "Build the backlog." builds it.
-//   - Blocked items keep their letter but are skipped.
+//   - The top batch is the batch of the first Ready item a chat builds: not blocked, or ready to go again (BL-31:
+//     everything its Blocked line names has shipped, so the chat unblocks it and builds it).
+//   - Other blocked items keep their letter but are skipped.
 // Pure functions; the page is in App.tsx (SessionsToRun, the "Will be built next" lane). The site only shows batches:
 // it never writes a letter.
 import type { Data, Estimate, Project } from './types';
 import { sortProjects, type SortKey } from './sort';
-import { asksOwner, blockedIds, codeIndex, stuckCardId, waitRef, type CodeIndex } from './waits';
+import { asksOwner, blockedIds, codeIndex, stuckCardId, waitRef, waitsFor, type CodeIndex } from './waits';
 import { estimateTotal, formatDuration } from '../lib/lists.mjs';
 import { batchProblems, ordinal, type BatchProblem } from '../lib/moves.mjs';
 
@@ -17,7 +18,12 @@ export interface BatchMember {
   id: string | null;
   batch: string | null;
   blocked: boolean;
+  /** BL-31: blocked, but everything its Blocked line names has shipped ("Ready to go again"): a chat unblocks and builds it. */
+  readyAgain?: boolean;
 }
+
+/** BL-31: an item a chat builds: not blocked, or ready to go again. */
+export const builds = (i: BatchMember) => !i.blocked || !!i.readyAgain;
 
 export interface Batch<T extends BatchMember = BatchMember> {
   /** "batch:A", or "item:<item key>" for an item with no letter. */
@@ -25,7 +31,7 @@ export interface Batch<T extends BatchMember = BatchMember> {
   letter: string | null;
   /** Every item of the batch, in file order (blocked ones too). */
   items: T[];
-  /** The items a chat will build: the ones that are not blocked. */
+  /** The items a chat will build: the ones that are not blocked, or are ready to go again (BL-31). */
   open: T[];
   /** The batch "Build the backlog." builds. */
   top: boolean;
@@ -50,12 +56,12 @@ export function batchesOf<T extends BatchMember>(ready: T[]): Batch<T>[] {
     const k = batchKeyOf(i);
     by.set(k, [...(by.get(k) ?? []), i]);
   }
-  const firstOpen = ready.find((i) => !i.blocked);
+  const firstOpen = ready.find(builds);
   const topKey = firstOpen ? batchKeyOf(firstOpen) : null;
   return [...by].map(([key, items]) => {
     const letter = items[0]!.batch;
     const top = key === topKey;
-    return { key, letter, items, open: items.filter((i) => !i.blocked), top, message: batchMessage(letter, items[0]!.id, top) };
+    return { key, letter, items, open: items.filter(builds), top, message: batchMessage(letter, items[0]!.id, top) };
   });
 }
 
@@ -69,12 +75,12 @@ export const batchName = (b: Pick<Batch, 'letter' | 'open'>) => (b.letter ? `Bat
 /** A project's heading in "Will be built next": "5 items · 3 sessions". */
 export const projectBatchLine = (batches: Batch[]) => `${plural(batches.reduce((n, b) => n + b.open.length, 0), 'item')} · ${plural(sessionsLeft(batches), 'session')}`;
 
-/** A project's Ready items as batch members (file order). */
-export function readyMembers(p: Project): (BatchMember & { short: string | null; title: string; estimate: Estimate | null; blockedText: string | null })[] {
+/** A project's Ready items as batch members (file order). With the code index, items ready to go again are marked (BL-31). */
+export function readyMembers(p: Project, index?: CodeIndex): (BatchMember & { short: string | null; title: string; estimate: Estimate | null; blockedText: string | null })[] {
   return p.planned
     .filter((s) => s.kind === 'ready')
     .flatMap((s) => s.items)
-    .map((i, n) => ({ key: `${p.repo}:ready:${n}`, id: i.id, batch: i.batch ?? null, blocked: i.blocked, short: i.short, title: i.title, estimate: i.estimate, blockedText: i.blockedNote?.text ?? null }));
+    .map((i, n) => ({ key: `${p.repo}:ready:${n}`, id: i.id, batch: i.batch ?? null, blocked: i.blocked, readyAgain: !!index && i.blocked && !!waitsFor(i.blockedNote?.text, i.id, p.repo, index)?.ready, short: i.short, title: i.title, estimate: i.estimate, blockedText: i.blockedNote?.text ?? null }));
 }
 
 // ---- BL-26: "Sessions to run" ----
@@ -156,7 +162,7 @@ export function sessionsPlan(data: Data, sort: SortKey, selected: string[] = [])
   // Every blocked planned item anywhere, for "Unblocks".
   const stuck = data.projects.flatMap((p) => p.planned.filter((s) => s.kind !== 'other').flatMap((s) => s.items.filter((i) => i.blocked).map((i) => ({ repo: p.repo, i }))));
   for (const p of projects) {
-    const ready = readyMembers(p);
+    const ready = readyMembers(p, index);
     if (!ready.length) continue;
     const top = batchesOf(ready).find((b) => b.top);
     if (!top) {
@@ -178,7 +184,7 @@ export function sessionsPlan(data: Data, sort: SortKey, selected: string[] = [])
       letter: top.letter,
       label: top.letter ? `Batch ${top.letter}` : `No batch yet · ${top.items[0]!.id ?? top.items[0]!.title}`,
       items: top.open.map((i) => ({ id: i.id, text: i.short ?? i.title })),
-      skips: top.items.filter((i) => i.blocked).map((i) => i.id ?? i.title),
+      skips: top.items.filter((i) => !builds(i)).map((i) => i.id ?? i.title),
       message: top.message,
       time: aboutTime(top.open),
       unblocks,

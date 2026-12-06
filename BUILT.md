@@ -4,6 +4,10 @@ Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never 
 New entries name their backlog ID (see CLAUDE.md, "Feature backlog, built list and ideas").
 Suite time: last ~0.8 min (2026-12-05) · longest ~0.8 min (2026-11-21)
 
+## 2026-12-06
+- BL-31 — "Sessions to run" counts items that are ready to go again (v1.29.0) (took 5 min)
+  An item whose wait is over ("Ready to go again") now counts in its batch: its project's next session, the batch headings, "Sessions to run" and the batch arrows all follow it, and it shows inside its batch with a green "ready to go again" tag.
+
 ## 2026-12-05
 - BL-30 — What each session did, next to its project (v1.28.0) (took 4 min, suite 0.8 min)
   "Sessions to run" has a second part, "Last sessions": each project's newest report from its REPORTS.md in the last 7 days (date, batch, IDs, first line); click it to read the whole report, a shipped ID opens its card, and items still planned say "Still to build: …".

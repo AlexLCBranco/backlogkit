@@ -11,7 +11,7 @@ export interface UndoRef { repo: string; before: string; after: string }
 export type MoveRequest =
   | { action: 'idea' | 'ready' | 'answer' | 'reason'; repo: string; id: string; from?: 'unassigned'; answer?: string; why?: string }
   | { action: 'batch'; repo: string; id: string; batch: string }
-  | { action: 'batch-order'; repo: string; batch: string; to: 'top' | 'up' | 'down' }
+  | { action: 'batch-order'; repo: string; batch: string; to: 'top' | 'up' | 'down'; ready?: string[] }
   | { action: 'batch-fix'; repo: string; batch: string; fix: 'split' | 'together' }
   | ({ action: 'undo' } & UndoRef);
 /** BL-27: the one plain sentence after a batch move, with its Undo (none after an Undo, or after a refusal). */

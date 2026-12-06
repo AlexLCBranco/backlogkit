@@ -1,11 +1,11 @@
 // BL-25: batches, the way Claude Code reads them (each repo's CLAUDE.md, "Batches").
 import { beforeAll, describe, expect, it } from 'vitest';
-import { batchesOf, batchMessage, batchName, projectBatchLine, pruneStarted, readyMembers, sessionsLeft, sessionsPlan, startedText, waitReason } from '../src/batches';
+import { batchesOf, batchMessage, batchName, batchPlaces, projectBatchLine, pruneStarted, readyMembers, sessionsLeft, sessionsPlan, startedText, waitReason } from '../src/batches';
 import { codeIndex } from '../src/waits';
 import { boardItems } from '../src/board';
 import { buildOrder } from '../src/order';
 import type { Data, Project } from '../src/types';
-import { batchData } from './batch-fixtures';
+import { GAUNTLET_FILES, batchData } from './batch-fixtures';
 
 let data: Data;
 const proj = (repo: string) => data.projects.find((p) => p.repo === repo) as Project;
@@ -130,5 +130,37 @@ describe('Sessions to run (BL-26)', () => {
     expect(pruneStarted({ 'alpha:A': tick }, gone)).toEqual({});
     expect(startedText('2026-12-05T21:40:00', new Date('2026-12-05T23:00:00'))).toBe('Started 21:40');
     expect(startedText('2026-12-04T21:40:00', new Date('2026-12-05T23:00:00'))).toBe('Started 4 Dec, 21:40');
+  });
+});
+
+// BL-31: an item whose Blocked line only names items that have all shipped ("Ready to go again") is built by the
+// next chat: Claude Code unblocks it at the start of the run. The gauntlet case of 2026-12-05.
+describe('items ready to go again count as not blocked (BL-31)', () => {
+  const FILES = GAUNTLET_FILES;
+  let g: Data;
+  beforeAll(async () => {
+    g = await batchData(FILES);
+  });
+
+  it('Sessions to run: the next session is Batch A, with the ready item in its list; the others are skipped', () => {
+    const row = sessionsPlan(g, 'name-asc').rows[0]!;
+    expect([row.label, row.message, row.items.map((i) => i.id), row.skips]).toEqual(['Batch A', 'Build the backlog.', ['GT-14'], ['GT-15', 'GT-16']]);
+  });
+
+  it('the batches on the page: A is next, C 2nd, D 3rd; A counts its one item', () => {
+    const items = boardItems(g, 'name-asc', null).filter((i) => i.section === 'ready');
+    expect(items.map((i) => [i.id, i.readyAgain])).toEqual([['GT-14', true], ['GT-15', false], ['GT-16', false], ['GT-6', false], ['GT-9', false]]);
+    const b = batchesOf(items);
+    expect(b.filter((x) => x.top).map((x) => x.letter)).toEqual(['A']);
+    expect([...batchPlaces(b).values()]).toEqual(['Next session', '2nd', '3rd']);
+    expect(b.map(batchName)).toEqual(['Batch A · 1 item', 'Batch C · 1 item', 'Batch D · 1 item']);
+    expect(projectBatchLine(b)).toBe('3 items · 3 sessions');
+  });
+
+  it('without the shipped item, A is skipped as before and C is next', () => {
+    const files = { gauntlet: { 'FEATURE_BACKLOG.md': FILES.gauntlet['FEATURE_BACKLOG.md'] } };
+    return batchData(files).then((d) => {
+      expect(sessionsPlan(d, 'name-asc').rows[0]!.label).toBe('Batch C');
+    });
   });
 });

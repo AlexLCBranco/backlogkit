@@ -295,9 +295,19 @@ function ItemDetails({ item, first, drag = false }: { item: BoardItem; first: bo
   const o = useOwner();
   const data = useContext(DataContext);
   const canDrag = drag && o.unlocked && !!item.id;
-  const stuckTag = item.lane === 'stuck' && item.batch && (
-    <span className="tag batch-tag" data-testid="batch-tag" title={`This item is in Batch ${item.batch}: that batch is short of it until it is unstuck`}>
+  const stuckTag = item.lane === 'stuck' && item.batch && !drag && (
+    <span
+      className="tag batch-tag"
+      data-testid="batch-tag"
+      title={item.readyAgain ? `This item is in Batch ${item.batch}. Everything it waited for is built, so it is built with that batch.` : `This item is in Batch ${item.batch}: that batch is short of it until it is unstuck`}
+    >
       Batch {item.batch}
+    </span>
+  );
+  // BL-31: in "Will be built next", an item that is ready to go again says so (it is also in Stuck).
+  const againTag = drag && item.readyAgain && (
+    <span className="tag again-tag" data-testid="again-tag" title="Everything it waited for is built. The chat unblocks it and builds it with this batch.">
+      ready to go again
     </span>
   );
   return (
@@ -327,6 +337,7 @@ function ItemDetails({ item, first, drag = false }: { item: BoardItem; first: bo
           {item.section === 'ready' && item.id ? (
             <BatchMenu repo={item.repo} id={item.id} current={item.batch ?? null} choices={batchChoices(data?.projects.find((p) => p.repo === item.repo))}>
               {stuckTag}
+              {againTag}
             </BatchMenu>
           ) : (
             stuckTag
@@ -481,11 +492,12 @@ function DoneGroup({ repo, items }: { repo: string; items: BoardItem[] }) {
  * copies what to type in a new Claude Code chat. `all` is every board item, so the top batch and the counts stay
  * right while a search or filter hides some items.
  */
-function NextLane({ items, all }: { items: BoardItem[]; all: BoardItem[] }) {
+function NextLane({ items, again, all }: { items: BoardItem[]; again: BoardItem[]; all: BoardItem[] }) {
   const o = useOwner();
   const [over, setOver] = useState<string | null>(null);
-  const repos = [...new Set(items.map((i) => i.repo))];
-  const shown = new Set(items.map((i) => i.key));
+  const repos = [...new Set([...items, ...again].map((i) => i.repo))];
+  // BL-31: items ready to go again are built with their batch, so they are shown in it too.
+  const shown = new Set([...items, ...again].map((i) => i.key));
   return (
     <>
       {repos.map((repo) => {
@@ -494,6 +506,7 @@ function NextLane({ items, all }: { items: BoardItem[]; all: BoardItem[] }) {
         const problems = batchProblems(readyAll);
         const places = batchPlaces(batches);
         const runs = batches.filter((b) => b.open.length);
+        const again = readyAll.filter((i) => i.readyAgain && i.id).map((i) => i.id!);
         return (
           <div key={repo} className="next-project" data-testid="next-project" data-repo={repo}>
             <h3 className="next-project-head">
@@ -531,7 +544,7 @@ function NextLane({ items, all }: { items: BoardItem[]; all: BoardItem[] }) {
                     <span className="batch-name">{batchName(b)}</span>
                     <span className="batch-when" data-testid="batch-place">{places.get(b.key)}</span>
                     <CopyMessage text={b.message} repo={repo} />
-                    <BatchOrder repo={repo} b={b} first={runs[0] === b} last={runs.at(-1) === b} />
+                    <BatchOrder repo={repo} b={b} first={runs[0] === b} last={runs.at(-1) === b} ready={again} />
                   </div>
                   {b.letter && <BatchWarnings repo={repo} letter={b.letter} problem={problems.get(b.letter)} />}
                   {list.map((i) => (
@@ -548,7 +561,7 @@ function NextLane({ items, all }: { items: BoardItem[]; all: BoardItem[] }) {
 }
 
 /** BL-28 (owner only): "Run this next", ▲ and ▼ on a batch heading; saved to the repo, with a message and Undo. */
-function BatchOrder({ repo, b, first, last }: { repo: string; b: Batch; first: boolean; last: boolean }) {
+function BatchOrder({ repo, b, first, last, ready }: { repo: string; b: Batch; first: boolean; last: boolean; ready: string[] }) {
   const o = useOwner();
   const [busy, setBusy] = useState(false);
   const ref = batchRef(b);
@@ -556,7 +569,7 @@ function BatchOrder({ repo, b, first, last }: { repo: string; b: Batch; first: b
   const name = b.letter ? `Batch ${b.letter}` : ref;
   const go = async (to: 'top' | 'up' | 'down') => {
     setBusy(true);
-    await o.move({ action: 'batch-order', repo, batch: ref, to });
+    await o.move({ action: 'batch-order', repo, batch: ref, to, ...(ready.length ? { ready } : {}) });
     setBusy(false);
   };
   return (
@@ -605,7 +618,7 @@ export function Home({ data, q, selected: valid, sort, now }: { data: Data; q: s
   const onMarquee = useMarqueeSelection(selection, marquee);
   const byKey = new Map(visible.map((i) => [i.key, i]));
   const copyText = (keys: ReadonlySet<string>) => {
-    const order = [...document.querySelectorAll<HTMLElement>('[data-select-key]')].map((e) => e.dataset.selectKey!);
+    const order = [...new Set([...document.querySelectorAll<HTMLElement>('[data-select-key]')].map((e) => e.dataset.selectKey!))]; // an item ready to go again is on the page twice (BL-31)
     return selectionText(order.filter((k) => keys.has(k)).flatMap((k) => (byKey.has(k) ? [byKey.get(k)!] : [])));
   };
   const markAll = () => {
@@ -639,7 +652,7 @@ export function Home({ data, q, selected: valid, sort, now }: { data: Data; q: s
             </>
           }
         >
-          <NextLane items={of('next')} all={items} />
+          <NextLane items={of('next')} again={visible.filter((i) => i.readyAgain && i.section === 'ready')} all={items} />
         </Lane>
         <Lane k="waiting" count={counts.waiting} extra={<EstimateTotal items={of('waiting')} />}>{grouped(of('waiting'))}</Lane>
         <Lane k="ideas" count={counts.ideas}>

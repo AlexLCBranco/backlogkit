@@ -50,3 +50,17 @@ describe('orderBatch (BL-28)', () => {
     expect([1, 2, 3, 4, 11, 12, 13, 21, 22, 23].map(ordinal)).toEqual(['1st', '2nd', '3rd', '4th', '11th', '12th', '13th', '21st', '22nd', '23rd']);
   });
 });
+
+describe('orderBatch knows items that are ready to go again (BL-31)', () => {
+  // B holds only DM-3, blocked; when what it waits for has shipped, a chat builds B, so ▲ on C moves past it.
+  const file = orderFile(['DM-3', 'DM-7']);
+  it('without them, a batch whose items are all blocked is passed over', () => {
+    expect(() => orderBatch({ backlog: file, batch: 'C', to: 'up' })).toThrow('Batch C is already first.');
+  });
+  it('with them, it counts as a batch a chat builds', () => {
+    const out = orderBatch({ backlog: file, batch: 'C', to: 'up', ready: ['DM-3'] });
+    expect(out.backlog).toBe(orderFile(['DM-7', 'DM-3']));
+    expect(out.message).toBe('Batch C runs next.');
+    expect(orderBatch({ backlog: file, batch: 'B', to: 'down', ready: ['DM-3'] }).message).toBe('Batch B is now 2nd.');
+  });
+});

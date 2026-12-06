@@ -7,7 +7,7 @@
 //   { action: "reason", id: "U-n", why, from: "unassigned" } → the same in UNASSIGNED_IDEAS.md here
 //   { action: "answer", repo, id: "XX-n", answer }        → its Blocked note → "**Answered (date):** … → answer" (BL-16)
 //   { action: "batch", repo, id: "XX-n", batch }          → the Ready item's batch: a letter, "new" or "none" (BL-27)
-//   { action: "batch-order", repo, batch, to }            → a Ready batch (letter, or the ID of a no-letter item) moved
+//   { action: "batch-order", repo, batch, to, ready? }    → a Ready batch (letter, or the ID of a no-letter item) moved
 //                                                           as one block: "top", "up" or "down" (BL-28)
 //   { action: "batch-fix", repo, batch, fix }             → Batch <letter> split in two ("split") or put in one place
 //                                                           ("together") (BL-29)
@@ -49,6 +49,8 @@ export interface MoveRequest {
   why?: string;
   batch?: string;
   to?: 'top' | 'up' | 'down';
+  /** batch-order (BL-31): IDs that are blocked but ready to go again (the site knows; the repo alone does not). */
+  ready?: string[];
   fix?: 'split' | 'together';
   before?: string;
   after?: string;
@@ -105,7 +107,7 @@ export async function move(req: MoveRequest, { token, fetchImpl = fetch, now = (
     return withRetry(async () => {
       const head = await gh.head(repo);
       const [backlog, ideas] = await Promise.all([gh.file(repo, FILES.backlog, head.sha), gh.file(repo, FILES.ideas, head.sha)]);
-      const out = orderBatch({ backlog, batch, to });
+      const out = orderBatch({ backlog, batch, to, ready: Array.isArray(req.ready) ? req.ready.filter((x) => ID_RE.test(String(x))).slice(0, 200) : [] });
       const after = await gh.commit(repo, head, { [FILES.backlog]: out.backlog }, `backlogkit: ${/^[A-Za-z]$/.test(batch) ? `Batch ${batch.toUpperCase()}` : batch} ${to}`);
       const message = [out.message, ...out.warnings].join('\n');
       return { ok: true, message, warnings: out.warnings, updates: [projectUpdate(repo, out.backlog, ideas)], undo: { repo, before: head.sha, after } };

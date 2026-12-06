@@ -9,21 +9,6 @@ results in one line). Everything automatable is tested automatically; no manual 
 
 ## Ready
 
-### BL-31 — "Sessions to run" counts items that are ready to go again
-**In short:** A project's next session is right even when an item on top of its backlog has stopped waiting.
-**Batch:** A
-Today the site treats every item with a `Blocked:` line as blocked when it works out the top batch. But an item
-whose `Blocked:` line only names other items (no "?") and whose items have all shipped ("Ready to go again" in
-Stuck) is unblocked by Claude Code at the start of the run and built in that run (CLAUDE.md, "backlogkit formats").
-Seen live on 2026-12-05: gauntlet GT-14 (Batch A) is "Ready to go again", yet "Sessions to run" says gauntlet's
-next session is Batch C (GT-6).
-- Everywhere the site works out batches (top batch, "Next session / 2nd / 3rd", "Sessions to run" rows and their
-  item lists, sessions left, copy texts, Build order page): an item that is ready to go again counts as not blocked.
-- Items that still wait, or that ask the owner something, stay blocked as today.
-- Tests: a fixture like the gauntlet case (first Ready item ready to go again in Batch A, an open item in Batch C)
-  gives Batch A as the next session, with that item in its list.
-**Estimate:** build ~10–15 min · suite ~1 min
-
 ### BL-32 — The list-format warning in plain words, with its fix
 **In short:** The yellow warning on top of the home page says in everyday words what is wrong and has a button that fixes it.
 **Batch:** A

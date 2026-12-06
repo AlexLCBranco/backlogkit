@@ -63,6 +63,8 @@ export interface BoardItem {
   /** What opens in place: the full spec, or the built item's sentence. */
   body: string;
   blocked: boolean;
+  /** BL-31: blocked, but everything it waits for has shipped ("Ready to go again"): a chat builds it with its batch. */
+  readyAgain: boolean;
   date: string | null;
   estimate: Estimate | null;
   took: Estimate | null;
@@ -105,6 +107,7 @@ const planned = (repo: string, section: 'ready' | 'held', i: PlannedItem, n: num
   batch: section === 'ready' ? (i.batch ?? null) : null,
   body: i.body,
   blocked: i.blocked,
+  readyAgain: i.blocked && !!waitsFor(i.blockedNote?.text, i.id, repo, index)?.ready,
   date: null,
   estimate: i.estimate,
   took: null,
@@ -124,6 +127,7 @@ const built = (repo: string, date: string, i: BuiltItem, n: number): BoardItem =
   batch: null,
   body: i.detail,
   blocked: false,
+  readyAgain: false,
   date,
   estimate: null,
   took: i.took,

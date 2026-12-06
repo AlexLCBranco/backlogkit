@@ -1,6 +1,6 @@
 // BL-25: batches on the home page and the Build order page, against the built site with GitHub mocked.
 import { expect, test, type Page } from '@playwright/test';
-import { batchData } from '../tests/batch-fixtures';
+import { GAUNTLET_FILES, batchData } from '../tests/batch-fixtures';
 
 const live = !!process.env.LIVE_URL;
 const clipboard = async (page: Page) => (await page.evaluate(() => navigator.clipboard.readText())).replace(/\r\n/g, '\n');
@@ -122,5 +122,31 @@ test.describe('Sessions to run (BL-26)', () => {
     await page.goto('/');
     await expect(page.getByTestId('sessions-empty')).toHaveText('Nothing to build.');
     await expect(page.getByTestId('sessions-waiting')).toHaveCount(0);
+  });
+});
+
+test.describe('items ready to go again (BL-31)', () => {
+  test.skip(live, 'local only');
+  test('the ready item is built with Batch A: A is the next session, in Sessions to run and in Will be built next', async ({ page, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    const data = await batchData(GAUNTLET_FILES);
+    await page.route('**/api/projects', (r) => r.fulfill({ json: data }));
+    await page.goto('/');
+    const row = page.getByTestId('session-row');
+    await expect(row).toHaveCount(1);
+    await expect(row).toContainText('Batch A');
+    await expect(row).toContainText('GT-14');
+    const g = page.getByTestId('lane-next').locator('[data-testid="next-project"][data-repo="gauntlet"]');
+    const heads = g.getByTestId('batch-head');
+    await expect(heads.nth(0)).toContainText('Batch A · 1 item');
+    await expect(heads.nth(0)).toContainText('Next session');
+    await expect(heads.nth(1)).toContainText('Batch C · 1 item');
+    await expect(heads.nth(1)).toContainText('2nd');
+    const first = g.getByTestId('batch').nth(0).getByTestId('board-item');
+    await expect(first).toHaveCount(1);
+    await expect(first.locator('summary .id')).toHaveText('GT-14');
+    await expect(first.getByTestId('again-tag')).toHaveText('ready to go again');
+    // It is still in Stuck, under "Ready to go again".
+    await expect(page.getByTestId('lane-stuck')).toContainText('GT-14');
   });
 });

@@ -76,3 +76,19 @@ export const ORDER_ITEMS = {
 /** The backlog with Ready's items in the order `ids`. */
 export const orderFile = (ids: (keyof typeof ORDER_ITEMS)[]) =>
   ['# Feature backlog — demo', '', '## Ready', '', ...ids.map((id) => ORDER_ITEMS[id]), '', '## Held', '', moveItem('DM-6')].join('\n');
+
+/** BL-31: the gauntlet case of 2026-12-05. GT-14 (Batch A) waits only for GT-2, which has shipped: ready to go again.
+ *  GT-15 still waits (for GT-9), GT-16 asks the owner something; C and D are open. */
+export const GAUNTLET_FILES = {
+  gauntlet: {
+    'FEATURE_BACKLOG.md': [
+      '# Feature backlog — gauntlet\n\n## Ready\n',
+      item('GT-14', 'Ready again', batch('A'), 'Blocked: waits for GT-2'),
+      item('GT-15', 'Still waits', batch('A'), 'Blocked: waits for GT-9'),
+      item('GT-16', 'Asks the owner', batch('A'), 'Blocked: GT-2 shipped, but big or small?'),
+      item('GT-6', 'Open in C', batch('C'), 'Text.'),
+      item('GT-9', 'Open in D', batch('D'), 'Text.'),
+    ].join('\n'),
+    'BUILT.md': '# Built — gauntlet\n\n## 2026-12-04\n- GT-2 — Done thing (v1.0.0)\n',
+  },
+};
