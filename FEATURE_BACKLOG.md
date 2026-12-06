@@ -9,18 +9,6 @@ results in one line). Everything automatable is tested automatically; no manual 
 
 ## Ready
 
-### BL-38 — Daily check of every real repo's lists
-**In short:** Nothing changes on screen: once a day every project's real lists are checked, and the check fails loudly when one has a problem.
-**Batch:** B
-Why: the tests use made-up lists, so a problem that only exists in a real repo (like gauntlet's on 2026-12-05)
-is never seen by them.
-- The daily `all-built` workflow, after it has read every repo, runs BL-37's checks on the real lists and also
-  fails if the parser throws or returns an item with no ID or no title.
-- On a problem the workflow run fails and its summary lists each problem in the same plain words as BL-37.
-  `ALL_BUILT.md` and `ALL_BACKLOG.md` are still written first, as today.
-- Unit tests cover the check with one good and one bad set of lists.
-**Estimate:** build ~10 min · suite ~1 min
-
 ### BL-33 — "Your turn": one box on top with only what waits for you
 **In short:** The home page starts with one box, "Your turn", that has just two lists: questions to answer and sessions to run.
 **Batch:** C

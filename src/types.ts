@@ -27,6 +27,8 @@ export interface Project {
   reports: Report[];
   /** BL-37: the repo's item ID letters ("BL"), or null. */
   prefix: string | null;
+  /** BL-38: the parser threw on this repo's lists (the message), else null. */
+  parseError: string | null;
   counts: Counts;
 }
 

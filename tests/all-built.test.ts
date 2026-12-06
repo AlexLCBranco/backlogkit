@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { loadAll } from '../lib/github.mjs';
 // @ts-expect-error plain JS script, no types
-import { allBacklog, allBuilt } from '../scripts/all-built.mjs';
+import { allBacklog, allBuilt, checkSummary, listCheck } from '../scripts/all-built.mjs';
 import { itemMarkdown } from '../lib/lists.mjs';
 import { BACKLOG, BUILT, mockGithub, projectsJson } from './fixtures';
 
@@ -68,5 +68,56 @@ Not read this run: locked (Not read: locked/FEATURE_BACKLOG.md: HTTP 403 (no acc
   it('itemMarkdown: heading line plus body; no body → heading only', () => {
     expect(itemMarkdown({ id: 'X-1', title: 'T', body: 'b' })).toBe('### X-1 — T\nb');
     expect(itemMarkdown({ id: null, title: 'T', body: '' }, 4)).toBe('#### T');
+  });
+});
+
+describe('daily check of every real repo\'s lists (BL-38)', () => {
+  const loadSet = (files: Record<string, Record<string, string>>, unassigned = '# Unassigned ideas\n') =>
+    loadAll({
+      token: 'test-token-xyz',
+      fetchImpl: mockGithub({
+        repos: Object.keys(files).map((name) => ({ name })),
+        files: { ...files, backlogkit: { ...(files.backlogkit ?? {}), 'UNASSIGNED_IDEAS.md': unassigned } },
+        projectsJson: projectsJson([]),
+      }).fetchImpl,
+    });
+
+  it('good lists: no problems, and the summary says so', async () => {
+    const data = await loadSet({
+      gauntlet: {
+        'FEATURE_BACKLOG.md': 'Item IDs are GT-1.\n\n## Ready\n\n### GT-2 — Next\n**In short:** Something changes.\n',
+        'BUILT.md': '## 2026-12-01\n- GT-1 — First (v0.1.0)\n- A fix with no ID (v0.1.1)\n',
+        'IDEAS.md': '# Ideas\n\n- I-1 — Maybe [why: later]\n',
+      },
+    });
+    expect(listCheck(data)).toEqual([]);
+    expect(checkSummary([])).toBe('### Lists: no problems\n');
+  });
+
+  it('bad lists: each problem in the same plain words as the site, plus items with no ID', async () => {
+    const data = await loadSet(
+      {
+        gauntlet: {
+          'FEATURE_BACKLOG.md': 'Item IDs are GT-1.\n\n## Ready\n\n### GT-1 — Shipped\n**In short:** Done.\n\n### No ID here\n**In short:** Oops.\n',
+          'BUILT.md': '## 2026-12-01\n- GT-1 — Shipped (v0.1.0)\n',
+          'IDEAS.md': '# Ideas\n\n- I-1 — Odd [why: someday]\n- An idea without an ID\n',
+        },
+      },
+      '# Unassigned ideas\n\n- U-1 — a\n- U-1 — b\n',
+    );
+    const problems: string[] = listCheck(data);
+    expect(problems).toEqual([
+      'gauntlet: a planned item has no ID ("### No ID here").',
+      'gauntlet: an idea has no ID ("An idea without an ID").',
+      'gauntlet GT-1 is in the plan and in the built list.',
+      'gauntlet I-1 has a reason the site doesn\'t know ("someday").',
+      'Unassigned ideas U-1 is in the unassigned ideas twice.',
+    ]);
+    expect(checkSummary(problems)).toBe(['### Lists: 5 problems', '', ...problems.map((p: string) => `- ${p}`), '', 'Each one also shows on top of the backlogkit home page, with its fix.', ''].join('\n'));
+  });
+
+  it('a parser that throws: the repo is named, not mistaken for a GitHub error', () => {
+    const data = { projects: [{ repo: 'gauntlet', error: 'Lists not understood: boom', parseError: 'boom', prefix: null, planned: [], built: [], ideas: [] }], unassigned: { ideas: [] } };
+    expect(listCheck(data)).toEqual(['gauntlet: the lists could not be read (boom).']);
   });
 });

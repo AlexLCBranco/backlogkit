@@ -5,6 +5,8 @@ New entries name their backlog ID (see CLAUDE.md, "Feature backlog, built list a
 Suite time: last ~1.0 min (2026-12-06) · longest ~1.0 min (2026-12-06)
 
 ## 2026-12-06
+- BL-38 — Daily check of every real repo's lists (v1.33.0) (took 5 min)
+  Nothing changes on screen: the daily all-built run now checks every project's real lists with the home page's rules (and for items with no ID or title); it still writes ALL_BUILT.md and ALL_BACKLOG.md, then fails with each problem listed in plain words in its summary.
 - BL-37 — "Lists: no problems": a health line on top of the home page (v1.32.0) (took 7 min)
   The top of the home page says "✓ Lists: no problems" in green, or "⚠ Lists: 2 problems" in red with one plain row per problem ("gauntlet GT-14 is in the plan and in the built list.") and its fix: "Take it out of the plan" or the reason picker as owner (saved at once, with Undo), else "Copy fix" with one sentence for that project's Claude Code chat. The yellow unknown-reason warning (BL-32) is now one of these rows.
 - BL-36 — The copy button names the exact batch, so a wrong one stops the session (v1.31.0) (took 3 min, suite 1.0 min)
