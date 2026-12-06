@@ -58,6 +58,8 @@ export interface BoardItem {
   blockedNote: BlockedNote | null;
   /** What a stuck item waits for (BL-21): the item IDs its Blocked note names, looked up in every repo; null when none. */
   waits: Waits | null;
+  /** BL-25: a "## Ready" item's batch letter; null for no letter, Held items and built items. */
+  batch: string | null;
   /** What opens in place: the full spec, or the built item's sentence. */
   body: string;
   blocked: boolean;
@@ -100,6 +102,7 @@ const planned = (repo: string, section: 'ready' | 'held', i: PlannedItem, n: num
   short: i.short ?? null,
   blockedNote: i.blockedNote ?? null,
   waits: i.blocked ? waitsFor(i.blockedNote?.text, i.id, repo, index) : null,
+  batch: section === 'ready' ? (i.batch ?? null) : null,
   body: i.body,
   blocked: i.blocked,
   date: null,
@@ -118,6 +121,7 @@ const built = (repo: string, date: string, i: BuiltItem, n: number): BoardItem =
   short: null,
   blockedNote: null,
   waits: null,
+  batch: null,
   body: i.detail,
   blocked: false,
   date,

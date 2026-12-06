@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { WHY, builtSummary, counts, ideaMarkdown, splitIdea, parseBacklog, parseBuilt, parseBuiltDays, parseIdeas, parseShort, parseUnassignedIdeas } from '../lib/lists.mjs';
+import { WHY, builtSummary, counts, ideaMarkdown, splitIdea, parseBacklog, parseBuilt, parseBuiltDays, parseIdeas, parseShort, parseBatch, parseUnassignedIdeas } from '../lib/lists.mjs';
 import { BACKLOG, BUILT, IDEAS } from './fixtures';
 
 describe('parseBacklog', () => {
@@ -120,5 +120,19 @@ describe('In short (BL-15)', () => {
     expect(parseShort('Intro\n**In short:** later')).toBeNull();
     expect(parseShort('**In short:**   ')).toBeNull();
     expect(parseShort('')).toBeNull();
+  });
+});
+
+describe('Batch line (BL-25)', () => {
+  const spec = ['### BL-1 — One', '**In short:** A plain sentence.', '**Batch:** b', 'Text.', '', '### BL-2 — Two', '**In short:** Another.', 'Text.'].join('\n');
+  it('reads the letter, null without the line, and "In short" is still read', () => {
+    const [items] = parseBacklog('## Ready\n\n' + spec).map((s) => s.items);
+    expect(items!.map((i) => [i.id, i.batch, i.short])).toEqual([
+      ['BL-1', 'B', 'A plain sentence.'],
+      ['BL-2', null, 'Another.'],
+    ]);
+    expect(parseBatch('**Batch:** A\r\n')).toBe('A');
+    expect(parseBatch('Text about **Batch:** A in a sentence.')).toBeNull();
+    expect(parseBatch('**Batch:**\nNext line')).toBeNull();
   });
 });

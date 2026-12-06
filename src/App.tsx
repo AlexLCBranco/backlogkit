@@ -9,7 +9,8 @@ import { SelectionBar, SelectionStyle, createSelectionStore, selectionText, useM
 import type { Data, Estimate, Idea, Project } from './types';
 import { SiteVersion } from './SiteVersion';
 import { BUILD_INFO } from './build-info';
-import { CopyButton } from './CopyButton';
+import { CopyButton, CopyMessage } from './CopyButton';
+import { BATCH_HELP, batchesOf, batchName, projectBatchLine } from './batches';
 import { CodeBox } from './CodeBox';
 import { OrderPage } from './OrderPage';
 import { codePrefixes, lookupCode, parseCode } from './code';
@@ -296,6 +297,11 @@ function ItemDetails({ item, first }: { item: BoardItem; first: boolean }) {
               no summary yet
             </span>
           )}
+          {item.lane === 'stuck' && item.batch && (
+            <span className="tag batch-tag" data-testid="batch-tag" title={`This item is in Batch ${item.batch}: that batch is short of it until it is unstuck`}>
+              Batch {item.batch}
+            </span>
+          )}
           {item.lane === 'stuck' && !item.waits && item.blockedNote && (
             <span className="blocked-note" data-testid="blocked-note">
               {item.blockedNote.text}
@@ -440,6 +446,47 @@ function DoneGroup({ repo, items }: { repo: string; items: BoardItem[] }) {
   );
 }
 
+/**
+ * "Will be built next" (BL-25): each project's items under batch headings, in file order. The top batch says "Next
+ * session" and is drawn stronger; a Ready item with no letter is "No batch yet · built alone" in amber. Each heading
+ * copies what to type in a new Claude Code chat. `all` is every board item, so the top batch and the counts stay
+ * right while a search or filter hides some items.
+ */
+function NextLane({ items, all }: { items: BoardItem[]; all: BoardItem[] }) {
+  const repos = [...new Set(items.map((i) => i.repo))];
+  const shown = new Set(items.map((i) => i.key));
+  return (
+    <>
+      {repos.map((repo) => {
+        const batches = batchesOf(all.filter((i) => i.repo === repo && i.section === 'ready'));
+        return (
+          <div key={repo} className="next-project" data-testid="next-project" data-repo={repo}>
+            <h3 className="next-project-head">
+              <ProjectLabel repo={repo} /> <span className="muted" data-testid="sessions-left">{projectBatchLine(batches)}</span>
+            </h3>
+            {batches.map((b) => {
+              const list = b.open.filter((i) => shown.has(i.key));
+              if (!list.length) return null;
+              return (
+                <div key={b.key} className={`batch${b.top ? ' batch-top' : ''}${b.letter ? '' : ' batch-none'}`} data-testid="batch" data-batch={b.letter ?? ''}>
+                  <div className="batch-head" data-testid="batch-head">
+                    <span className="batch-name">{batchName(b)}</span>
+                    <span className="batch-when">{b.top ? 'Next session' : 'Later session'}</span>
+                    <CopyMessage text={b.message} repo={repo} />
+                  </div>
+                  {list.map((i) => (
+                    <ItemDetails key={i.key} item={i} first={false} />
+                  ))}
+                </div>
+              );
+            })}
+          </div>
+        );
+      })}
+    </>
+  );
+}
+
 const grouped = (list: BoardItem[]) => list.map((i, n) => <BoardLine key={i.key} item={i} first={n > 0 && list[n - 1]!.repo !== i.repo} />);
 
 /**
@@ -492,7 +539,18 @@ export function Home({ data, q, selected: valid, sort, now }: { data: Data; q: s
         <Lane k="stuck" count={counts.stuck} note={unblock && <span className="unblock-count" data-testid="lane-unblock">: {unblock}</span>}>
           <StuckGroups items={of('stuck')} />
         </Lane>
-        <Lane k="next" count={counts.next} extra={<EstimateTotal items={of('next')} />}>{grouped(of('next'))}</Lane>
+        <Lane
+          k="next"
+          count={counts.next}
+          extra={
+            <>
+              <p className="muted batch-help" data-testid="batch-help">ⓘ {BATCH_HELP}</p>
+              <EstimateTotal items={of('next')} />
+            </>
+          }
+        >
+          <NextLane items={of('next')} all={items} />
+        </Lane>
         <Lane k="waiting" count={counts.waiting} extra={<EstimateTotal items={of('waiting')} />}>{grouped(of('waiting'))}</Lane>
         <Lane k="ideas" count={counts.ideas}>
           {searching ? (

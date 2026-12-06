@@ -2,7 +2,7 @@ export type SectionKind = 'ready' | 'held' | 'other'
 export interface Duration { min: number; max: number }
 export interface Estimate { raw: string; build: Duration | null; suite: Duration | null; ok: boolean }
 export interface SuiteRecord { raw: string; last: { minutes: number; date: string | null } | null; longest: { minutes: number; date: string | null } | null }
-export interface PlannedItem { id: string | null; title: string; heading: string; body: string; blocked: boolean; estimate: Estimate | null; short: string | null; blockedNote: BlockedNote | null }
+export interface PlannedItem { id: string | null; title: string; heading: string; body: string; blocked: boolean; estimate: Estimate | null; short: string | null; blockedNote: BlockedNote | null; /** BL-25: the "**Batch:** A" letter, else null. */ batch: string | null }
 export interface BlockedNote { text: string; date: string | null }
 export interface Section { name: string; kind: SectionKind; items: PlannedItem[] }
 export interface BuiltItem { id: string | null; title: string; text: string; detail: string; markdown: string; version: string | null; took: Estimate | null }
@@ -17,6 +17,7 @@ export function splitId(text: string): { id: string | null; title: string }
 export function sectionKind(name: string): SectionKind
 export function parseBacklog(text: string): Section[]
 export function parseShort(body: string): string | null
+export function parseBatch(body: string): string | null
 export function parseBlocked(body: string): BlockedNote | null
 export function blockedSpan(lines: string[], from?: number, to?: number): { start: number; end: number; text: string } | null
 export function parseBuiltDays(text: string): BuiltDay[]

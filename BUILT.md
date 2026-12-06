@@ -4,6 +4,10 @@ Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never 
 New entries name their backlog ID (see CLAUDE.md, "Feature backlog, built list and ideas").
 Suite time: last ~0.7 min (2026-11-24) · longest ~0.8 min (2026-11-21)
 
+## 2026-12-05
+- BL-25 — Batches shown wherever planned items show (v1.23.0) (took 9 min, suite 0.7 min)
+  "Will be built next" puts each project's items under batch headings ("Batch A · 2 items"), the one the next chat builds marked "Next session" in blue, a missing letter in amber, each with a button that copies what to type ("Build the backlog.", "Build Batch B."); stuck items and the Build order page show their batch too.
+
 ## 2026-11-24
 - Stuck: an item that only waits for other items goes back in the plan by itself; one that asks you something waits for your answer (v1.22.0)
   "Ready to go again" now says these go back in the plan at the next build (or press Unstick); a stuck line with a question stays in "Needs your answer" even after everything it names has shipped.

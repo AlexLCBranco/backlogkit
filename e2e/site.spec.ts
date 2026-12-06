@@ -651,11 +651,13 @@ test.describe('mocked GitHub', () => {
     await expect.poll(clipboard).toBe(want);
 
     // Shift + drag over the Waiting lane adds DM-3; the copy keeps page order, grouped by project.
+    await page.getByTestId('lane-waiting').scrollIntoViewIfNeeded(); // BL-25's batch headings make the lane above taller
     const waiting = (await page.getByTestId('lane-waiting').boundingBox())!;
     await drag({ x: waiting.x + 4, y: waiting.y + 4 }, { x: waiting.x + 300, y: waiting.y + waiting.height - 4 }, 'Shift');
     await expect(page.getByTestId('selection-count')).toHaveText('4 selected');
     await page.getByTestId('copy-selection').click();
     await expect.poll(clipboard).toBe(want.replace('continued\n', 'continued\n\n### DM-3 — Later thing\nHeld text.\n'));
+    await page.evaluate(() => scrollTo(0, 0)); // back to where the boxes above were measured
 
     // Esc clears.
     await page.keyboard.press('Escape');

@@ -48,6 +48,16 @@ function Row({ item, depth = 0, why = false, sort }: { item: OrderItem; depth?: 
         )}
         <span className="order-title">{item.title}</span>
         <ProjectLabel repo={item.repo} />
+        {item.section === 'ready' &&
+          (item.batch ? (
+            <span className="tag batch-tag" data-testid="batch-tag" title={`One Claude Code chat builds Batch ${item.batch}`}>
+              Batch {item.batch}
+            </span>
+          ) : (
+            <span className="tag batch-tag batch-tag-none" data-testid="batch-tag" title="This item has no batch letter: a chat builds it alone">
+              No batch yet
+            </span>
+          ))}
       </div>
       {item.short ? (
         <div className="muted order-short" data-testid="order-short">{item.short}</div>

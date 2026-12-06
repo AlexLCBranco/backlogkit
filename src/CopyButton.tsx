@@ -41,3 +41,37 @@ export function CopyButton({ text, label }: { text: string; label: string }) {
     </button>
   );
 }
+
+/**
+ * BL-25: what to type in a new Claude Code chat, shown as text on a button ("Build the backlog."). A click copies it;
+ * the button says "Copied" for a moment.
+ */
+export function CopyMessage({ text, repo }: { text: string; repo: string }) {
+  const [copied, setCopied] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const label = `Copy “${text}”, then paste it in a new Claude Code chat in ${repo}`;
+  return (
+    <button
+      type="button"
+      className={`copy-msg${copied ? ' copied' : ''}`}
+      data-testid="copy-message"
+      data-message={text}
+      data-copied={copied || undefined}
+      aria-label={label}
+      title={label}
+      onClick={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        void navigator.clipboard.writeText(text).then(() => {
+          setCopied(true);
+          clearTimeout(timer.current);
+          timer.current = setTimeout(() => setCopied(false), COPIED_MS);
+        });
+      }}
+    >
+      {copied ? <CheckIcon /> : <CopyIcon />}
+      <span>{copied ? 'Copied' : text}</span>
+    </button>
+  );
+}
