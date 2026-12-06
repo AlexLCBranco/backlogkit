@@ -2,6 +2,28 @@
 
 Claude Code's end-of-run reports, newest first (rules: CLAUDE.md, "Feature backlog, built list and ideas").
 
+## 2026-12-05 — Batch B: BL-27, BL-28
+
+**Built**
+- BL-27 — Change an item's batch on the site (v1.25.0). As owner, every Ready item's batch tag (Will be built next,
+  Stuck, Build order page) opens a menu: each batch as "Batch A · 2 items" with its items underneath, "New batch",
+  "Built alone (no batch)". Dragging a card onto another batch in "Will be built next" does the same. Saved to the
+  repo at once (move "batch"); a message at the bottom says "AL-1 is now in Batch B." with Undo. Undo puts the file
+  back exactly, or says FEATURE_BACKLOG.md changed on GitHub meanwhile and changes nothing (move "undo").
+- BL-28 — Choose which batch runs next (v1.26.0). As owner, each batch heading has "Run this next", ▲ and ▼ (move
+  "batch-order"); headings say "Next session", "2nd", "3rd"… (was "Later session"). Copy texts and "Sessions to run"
+  follow the new order. Moving a batch above what it waits for says so: "DM-3 waits for DM-1 (Batch A). It will be
+  skipped if Batch B runs first." Same message + Undo as BL-27.
+- Choices made where the specs were silent: the drop target is the whole batch box, and dropping on "No batch yet"
+  means "Built alone"; while unlocked, a card in "Will be built next" can be dragged, so a marquee selection starts
+  from the gaps between cards, not on them; ▲ / ▼ step past batches whose items are all stuck (they are not shown);
+  the waits warning only checks items in the same repo.
+
+**Blocked:** none. **Ideas added:** none.
+**Still waiting:** Batch C (BL-29, BL-30).
+**Test by hand:** one real batch move and its Undo on the live site, as owner (the tests mock GitHub; a real move
+writes to a real repo, so it isn't run automatically).
+
 ## 2026-12-05 — Batch A: BL-25, BL-26
 
 **Built**

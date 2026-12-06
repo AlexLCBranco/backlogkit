@@ -2,9 +2,13 @@
 
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 New entries name their backlog ID (see CLAUDE.md, "Feature backlog, built list and ideas").
-Suite time: last ~0.8 min (2026-12-05) · longest ~0.8 min (2026-11-21)
+Suite time: last ~0.5 min (2026-12-05) · longest ~0.8 min (2026-11-21)
 
 ## 2026-12-05
+- BL-28 — Choose which batch runs next (v1.26.0) (took 3 min, suite 0.5 min)
+  As owner, each batch heading in "Will be built next" has "Run this next", ▲ and ▼; headings now say their place ("Next session", "2nd", "3rd"…), the copy texts and "Sessions to run" follow the new order, and moving a batch above what it waits for says so in plain words.
+- BL-27 — Change an item's batch on the site (v1.25.0) (took 7 min, suite 0.5 min)
+  As owner, click an item's batch tag (home page or Build order page) and pick another batch, "New batch" or "Built alone", or drag its card onto another batch; it is saved at once and a message at the bottom says "AL-1 is now in Batch B." with an Undo.
 - BL-26 — "Sessions to run": one list of the Claude Code chats to open next (v1.24.0) (took 2 min, suite 0.8 min)
   A "Sessions to run" box on top of the home page has one row per project's next batch (its IDs, "about 30–40 min", what it unblocks, and a button that copies "Build the backlog."), a "Started" tick kept in this browser, and "Nothing to run yet" saying what each fully stuck project waits for.
 - BL-25 — Batches shown wherever planned items show (v1.23.0) (took 8 min, suite 0.8 min)
