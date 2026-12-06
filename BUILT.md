@@ -5,9 +5,9 @@ New entries name their backlog ID (see CLAUDE.md, "Feature backlog, built list a
 Suite time: last ~1.0 min (2026-12-06) · longest ~1.0 min (2026-12-06)
 
 ## 2026-12-06
-- BL-38 — Daily check of every real repo's lists (v1.33.0) (took 5 min)
+- BL-38 — Daily check of every real repo's lists (v1.33.0) (took 5 min, suite 1.0 min)
   Nothing changes on screen: the daily all-built run now checks every project's real lists with the home page's rules (and for items with no ID or title); it still writes ALL_BUILT.md and ALL_BACKLOG.md, then fails with each problem listed in plain words in its summary.
-- BL-37 — "Lists: no problems": a health line on top of the home page (v1.32.0) (took 7 min)
+- BL-37 — "Lists: no problems": a health line on top of the home page (v1.32.0) (took 7 min, suite 1.0 min)
   The top of the home page says "✓ Lists: no problems" in green, or "⚠ Lists: 2 problems" in red with one plain row per problem ("gauntlet GT-14 is in the plan and in the built list.") and its fix: "Take it out of the plan" or the reason picker as owner (saved at once, with Undo), else "Copy fix" with one sentence for that project's Claude Code chat. The yellow unknown-reason warning (BL-32) is now one of these rows.
 - BL-36 — The copy button names the exact batch, so a wrong one stops the session (v1.31.0) (took 3 min, suite 1.0 min)
   The "Build the backlog." / "Build Batch C." buttons still show the short text, but now copy which batch and IDs the site expects (for example "backlogkit says the top batch is Batch A: GT-14."), and tell Claude Code to build nothing if it reads something else.
@@ -15,6 +15,9 @@ Suite time: last ~1.0 min (2026-12-06) · longest ~1.0 min (2026-12-06)
   The yellow warning now says "bettracker I-4 has a reason the site doesn't know ("undefined"). Pick one:" with the reason picker (as owner); picking saves at once, the line goes away, and the message at the bottom has Undo. The ID opens its card.
 - BL-31 — "Sessions to run" counts items that are ready to go again (v1.29.0) (took 5 min, suite 1.0 min)
   An item whose wait is over ("Ready to go again") now counts in its batch: its project's next session, the batch headings, "Sessions to run" and the batch arrows all follow it, and it shows inside its batch with a green "ready to go again" tag.
+
+### Internal
+- e2e: the marquee test scrolls its lane into view before measuring (the BL-37 health line can push it below the window)
 
 ## 2026-12-05
 - BL-30 — What each session did, next to its project (v1.28.0) (took 4 min, suite 0.8 min)

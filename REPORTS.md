@@ -2,6 +2,22 @@
 
 Claude Code's end-of-run reports, newest first (rules: CLAUDE.md, "Feature backlog, built list and ideas").
 
+## 2026-12-06 — Batch B: BL-37, BL-38
+
+**Built**
+- BL-37 — "Lists: no problems": a health line on top of the home page (v1.32.0). Green "✓ Lists: no problems",
+  or red "⚠ Lists: N problems" with one plain row each: planned and built, an ID twice in one file, wrong ID letters,
+  a Ready item with no "In short", an unknown idea reason (BL-32's line moved here). As owner: "Take it out of the
+  plan" (new one-click move, refuses anything not in BUILT.md) or the reason picker, saved at once with Undo; else
+  "Copy fix". The rules now live in lib/list-health.mjs, used by check-lists too.
+- BL-38 — Daily check of every real repo's lists (v1.33.0). The all-built run writes ALL_BUILT.md / ALL_BACKLOG.md,
+  commits them, then fails with each problem in its summary (also: a parser that threw, items with no ID or title).
+  A local run on the real public repos found one: bettracker I-4 has the reason "undefined" (fix it on the site).
+
+**Blocked:** none. **Ideas added:** none.
+**Still waiting:** Batch C (BL-33, BL-34, BL-35, BL-39).
+**Test by hand:** one real "Take it out of the plan" + Undo on the live site, as owner (the tests mock GitHub).
+
 ## 2026-12-06 — Batch A: BL-31, BL-32, BL-36
 
 **Built**
