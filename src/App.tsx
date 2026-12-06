@@ -426,22 +426,29 @@ function StuckGroups({ items }: { items: BoardItem[] }) {
 
 const laneId = (k: Lane) => `lane-${k}`;
 
-/** Five big numbers, one per lane; a click scrolls to that lane. */
-function NumberStrip({ counts, unblock }: { counts: Record<Lane, number>; unblock: string }) {
+/**
+ * The big numbers; a click scrolls to that part. BL-34: first "Needs your answer" (red only above 0, goes to "Your
+ * turn"), then one per lane. Only that first tile is ever red; "Done" is green only while something is new (BL-18).
+ */
+function NumberStrip({ counts, answers, unblock, fresh }: { counts: Record<Lane, number>; answers: number; unblock: string; fresh: boolean }) {
+  const tiles: { key: string; label: string; n: number; to: string; has: boolean }[] = [
+    { key: 'answer', label: 'Needs your answer', n: answers, to: 'your-turn', has: answers > 0 },
+    ...LANES.map((l) => ({ key: l.key, label: l.label, n: counts[l.key], to: laneId(l.key), has: l.key === 'done' ? fresh : counts[l.key] > 0 })),
+  ];
   return (
     <nav className="strip" aria-label="Lanes" data-testid="strip" data-no-marquee>
-      {LANES.map((l) => (
+      {tiles.map((t) => (
         <button
-          key={l.key}
+          key={t.key}
           type="button"
-          className={`strip-n strip-${l.key}${counts[l.key] ? ' has' : ''}`}
-          data-testid={`strip-${l.key}`}
-          title={`Go to “${l.label}”`}
-          onClick={() => document.getElementById(laneId(l.key))?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+          className={`strip-n strip-${t.key}${t.has ? ' has' : ''}`}
+          data-testid={`strip-${t.key}`}
+          title={`Go to “${t.key === 'answer' ? 'Your turn' : t.label}”`}
+          onClick={() => document.getElementById(t.to)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
         >
-          <b>{counts[l.key]}</b>
-          <span>{l.label}</span>
-          {l.key === 'stuck' && unblock && <em className="unblock-count" data-testid="strip-unblock">{unblock}</em>}
+          <b>{t.n}</b>
+          <span>{t.label}</span>
+          {t.key === 'stuck' && unblock && <em className="unblock-count" data-testid="strip-unblock">{unblock}</em>}
         </button>
       ))}
     </nav>
@@ -631,7 +638,7 @@ export function Home({ data, q, selected: valid, sort, now }: { data: Data; q: s
     setSeen(next);
   };
   const of = (k: Lane) => visible.filter((i) => i.lane === k);
-  const unblock = stuckSummary(of('stuck'));
+  const unblock = stuckSummary(stuckWaiting);
   const groups = builtGroups(visible);
 
   return (
@@ -642,9 +649,9 @@ export function Home({ data, q, selected: valid, sort, now }: { data: Data; q: s
       <ListHealth data={data} sort={sort} />
       {code && <CodeBox query={code} hits={codeHits} />}
       {!searching && <YourTurn data={data} sort={sort} selected={valid} answers={grouped(answers)} answerCount={answers.length} />}
-      <NumberStrip counts={counts} unblock={unblock} />
+      <NumberStrip counts={counts} answers={answers.length} unblock={unblock} fresh={!searching && fresh.length > 0} />
       <div className="board">
-        <Lane k="stuck" count={counts.stuck} note={unblock && <span className="unblock-count" data-testid="lane-unblock">: {unblock}</span>}>
+        <Lane k="stuck" count={counts.stuck}>
           <StuckGroups items={stuckWaiting} />
         </Lane>
         <Lane

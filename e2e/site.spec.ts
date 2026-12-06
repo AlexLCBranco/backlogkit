@@ -54,8 +54,8 @@ test.describe('mocked GitHub', () => {
     expect(boxes[0]!.width).toBeGreaterThan(page.viewportSize()!.width - 80);
 
     expect(await heads(page)).toEqual(ALL_HEADS);
-    expect(await stripNumbers(page)).toEqual(['0', '4', '1', '3', '4']);
-    await expect(page.getByTestId('strip').locator('span')).toHaveText(['Waiting', 'Will be built next', 'Waiting for your OK', 'Ideas', 'Done']);
+    expect(await stripNumbers(page)).toEqual(['1', '0', '4', '1', '3', '4']);
+    await expect(page.getByTestId('strip').locator('span')).toHaveText(['Needs your answer', 'Waiting', 'Will be built next', 'Waiting for your OK', 'Ideas', 'Done']);
     const strip = (await page.getByTestId('strip').boundingBox())!;
     expect(strip.y).toBeLessThan(boxes[0]!.y); // at the very top
 
@@ -65,7 +65,11 @@ test.describe('mocked GitHub', () => {
     expect(await lines(page, 'waiting')).toEqual(['demo | Later thing* | DM-3']);
     await expect(page.getByTestId('lane-ideas').getByTestId('ideas-row')).toHaveText(['Needs your decision 1 Orphan gadget for no repo', 'No reason yet 2 Dark mode toggle']);
     await expect(page.getByTestId('done-summary')).toHaveText('4 new since you last looked'); // first visit: zulu's 11-12 is older than 7 days
-    await expect(page.getByTestId('strip-done')).toHaveCSS('background-color', 'rgb(23, 48, 31)'); // green while there is something new
+    // BL-34: Done is a plain tile; only its number is green while something is new. Only "Needs your answer" is red.
+    await expect(page.getByTestId('strip-done')).toHaveCSS('background-color', 'rgb(23, 26, 33)');
+    await expect(page.getByTestId('strip-done').locator('b')).toHaveCSS('color', 'rgb(76, 195, 138)');
+    await expect(page.getByTestId('strip-answer')).toHaveCSS('background-color', 'rgb(122, 31, 42)');
+    for (const k of LANE_KEYS) await expect(page.getByTestId(`strip-${k}`)).toHaveCSS('background-color', 'rgb(23, 26, 33)');
 
     // BL-33: Waiting is no longer red.
     await expect(page.getByTestId('lane-stuck')).toHaveCSS('background-color', 'rgb(23, 26, 33)');
@@ -102,7 +106,8 @@ test.describe('mocked GitHub', () => {
     await expect(page.getByTestId('lane-waiting')).toContainText('Nothing waiting for your OK.');
     await expect(page.getByTestId('lane-done')).toContainText('Nothing built matches.');
     await expect(page.getByTestId('lane-stuck').locator('.empty')).toHaveCSS('color', 'rgb(139, 147, 163)'); // muted
-    await expect(page.getByTestId('strip-stuck')).toHaveCSS('background-color', 'rgb(42, 45, 53)');
+    await expect(page.getByTestId('strip-answer')).toHaveCSS('background-color', 'rgb(42, 45, 53)'); // grey at 0
+    await expect(page.getByTestId('strip-done').locator('b')).not.toHaveCSS('color', 'rgb(76, 195, 138)'); // a search is not "new"
   });
 
   test('cards: project name as text, plain sentence first, ID at the right, no dots (BL-15)', async ({ page }) => {
@@ -176,11 +181,11 @@ test.describe('mocked GitHub', () => {
     await chips.filter({ hasText: 'alpha' }).click();
     await expect.poll(() => fill('alpha')).not.toBe(off);
     expect(await heads(page)).toEqual(['Waiting 0', 'Will be built next 2', 'Waiting for your OK 0', 'Ideas 0', 'Done 0']);
-    expect(await stripNumbers(page)).toEqual(['0', '2', '0', '0', '0']);
+    expect(await stripNumbers(page)).toEqual(['0', '0', '2', '0', '0', '0']);
     await expect(page).toHaveURL(/#\/\?p=alpha$/);
     await page.reload();
     await expect(chips.filter({ hasText: 'alpha' })).toHaveAttribute('aria-pressed', 'true');
-    await expect.poll(() => stripNumbers(page)).toEqual(['0', '2', '0', '0', '0']);
+    await expect.poll(() => stripNumbers(page)).toEqual(['0', '0', '2', '0', '0', '0']);
     await chips.filter({ hasText: 'All projects' }).click();
     await expect.poll(() => heads(page)).toEqual(ALL_HEADS);
 
@@ -533,7 +538,7 @@ test.describe('mocked GitHub', () => {
     });
     await page.goto('/');
     const stuck = page.getByTestId('lane-stuck');
-    await expect(stuck.locator('h2')).toHaveText('Waiting 4: 3 ready to go again · 1 still waiting');
+    await expect(stuck.locator('h2')).toHaveText('Waiting 4'); // BL-34: the line is on the tile, not repeated here
     await expect(page.getByTestId('strip-unblock')).toHaveText('3 ready to go again · 1 still waiting');
     await expect(stuck.locator('h3')).toHaveText(['Ready to go again (3)', 'Still waiting (1)']);
     const ready = page.getByTestId('stuck-group-ready');
@@ -566,7 +571,8 @@ test.describe('mocked GitHub', () => {
     await gt14.getByTestId('unstick').click();
     await expect(gt14.getByLabel('Answer for GT-14')).toHaveValue('Everything it waited for is built: FK-76 (footykit, 2026-11-21).');
     await gt14.getByRole('button', { name: 'Save' }).click();
-    await expect(stuck.locator('h2')).toHaveText('Waiting 3: 2 ready to go again · 1 still waiting');
+    await expect(stuck.locator('h2')).toHaveText('Waiting 3');
+    await expect(page.getByTestId('strip-unblock')).toHaveText('2 ready to go again · 1 still waiting');
     expect(sent).toEqual([{ action: 'answer', repo: 'gauntlet', id: 'GT-14', answer: 'Everything it waited for is built: FK-76 (footykit, 2026-11-21).' }]);
     await expect(page.getByTestId('lane-next').locator('.id')).toContainText(['GT-14']);
     expect(backlog).toContain('**Answered (2026-11-24):**');
@@ -739,8 +745,8 @@ test('live: real projects load from GitHub', { tag: '@smoke' }, async ({ page })
   test.skip(!live, 'live only');
   await page.goto('/');
   await expect(page.getByTestId('lane-next')).toBeVisible({ timeout: 20_000 });
-  await expect.poll(() => heads(page)).toEqual([/^Waiting \d+(: (\d+ ready to go again|\d+ still waiting|\d+ ready to go again · \d+ still waiting))?$/, /^Will be built next \d+$/, /^Waiting for your OK \d+$/, /^Ideas \d+$/, /^Done \d+$/].map((r) => expect.stringMatching(r)));
-  await expect(page.getByTestId('strip').locator('b')).toHaveCount(5);
+  await expect.poll(() => heads(page)).toEqual([/^Waiting \d+$/, /^Will be built next \d+$/, /^Waiting for your OK \d+$/, /^Ideas \d+$/, /^Done \d+$/].map((r) => expect.stringMatching(r)));
+  await expect(page.getByTestId('strip').locator('b')).toHaveCount(6);
   await page.goto('/#/projects');
   await expect(page.getByTestId('card-backlogkit')).toBeVisible({ timeout: 20_000 });
   await page.getByTestId('card-backlogkit').click({ position: { x: 200, y: 50 } });

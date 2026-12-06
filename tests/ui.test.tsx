@@ -48,7 +48,8 @@ const row = (s: Element) => {
 };
 const lines = (key: string) => within(lane(key)).queryAllByTestId('board-item').map((i) => row(i.querySelector('summary')!));
 const heads = () => screen.getAllByTestId(/^lane-/).map((c) => c.querySelector('h2')!.textContent);
-const strip = () => LANES.map((l) => screen.getByTestId(`strip-${l.key}`).querySelector('b')!.textContent);
+const TILES = ['answer', ...LANES.map((l) => l.key)];
+const strip = () => TILES.map((k) => screen.getByTestId(`strip-${k}`).querySelector('b')!.textContent);
 const turn = () => screen.getByTestId('turn-answer');
 const ALL_HEADS = ['Waiting 0', 'Will be built next 2', 'Waiting for your OK 1', 'Ideas 3', 'Done 5'];
 
@@ -57,8 +58,8 @@ describe('home page: five lanes (BL-14)', () => {
     show('#/');
     expect(screen.getAllByTestId(/^lane-/).map((c) => c.dataset.testid)).toEqual(['lane-stuck', 'lane-next', 'lane-waiting', 'lane-ideas', 'lane-done']);
     expect(heads()).toEqual(ALL_HEADS);
-    expect(strip()).toEqual(['0', '2', '1', '3', '5']);
-    expect([...screen.getByTestId('strip').querySelectorAll('span')].map((s) => s.textContent)).toEqual(LANES.map((l) => l.label));
+    expect(strip()).toEqual(['2', '0', '2', '1', '3', '5']);
+    expect([...screen.getByTestId('strip').querySelectorAll('span')].map((s) => s.textContent)).toEqual(['Needs your answer', ...LANES.map((l) => l.label)]);
   });
   it('lane assignment: blocked in Ready → Stuck, blocked in Held → Stuck, never counted twice', () => {
     expect(laneOf('ready', true)).toBe('stuck');
@@ -75,9 +76,13 @@ describe('home page: five lanes (BL-14)', () => {
     expect(lines('next')).toEqual(['demo | First thing* | DM-1', 'other | Other gets ten. | OT-10']);
     expect(lines('waiting')).toEqual(['demo | Later thing* | DM-3']);
   });
-  it('the Stuck number is red above 0 and grey at 0', () => {
+  it('BL-34: only "Needs your answer" is marked, and only above 0; "Waiting" never is', () => {
     show('#/');
-    expect(screen.getByTestId('strip-stuck').classList.contains('has')).toBe(false);
+    expect(screen.getByTestId('strip-answer').classList.contains('has')).toBe(true);
+    expect(screen.getByTestId('strip-answer').title).toBe('Go to “Your turn”');
+    cleanup();
+    show('#/?q=DM-1');
+    expect(screen.getByTestId('strip-answer').classList.contains('has')).toBe(false);
   });
   it('clicking a number scrolls to its lane', () => {
     show('#/');
@@ -85,8 +90,8 @@ describe('home page: five lanes (BL-14)', () => {
     Element.prototype.scrollIntoView = function (this: Element) {
       seen.push(this.id);
     };
-    for (const l of LANES) fireEvent.click(screen.getByTestId(`strip-${l.key}`));
-    expect(seen).toEqual(LANES.map((l) => `lane-${l.key}`));
+    for (const k of TILES) fireEvent.click(screen.getByTestId(`strip-${k}`));
+    expect(seen).toEqual(['your-turn', ...LANES.map((l) => `lane-${l.key}`)]);
   });
   it('an empty lane shows one muted line', () => {
     show('#/?q=DM-3', new Date(2027, 5, 1));
@@ -193,7 +198,7 @@ describe('home page: five lanes (BL-14)', () => {
     expect(chips[0]!.textContent).toBe('All projects');
     fireEvent.click(screen.getByRole('button', { name: 'other' }));
     expect(heads()).toEqual(['Waiting 0', 'Will be built next 1', 'Waiting for your OK 0', 'Ideas 0', 'Done 1']); // unassigned ideas only under All
-    expect(strip()).toEqual(['0', '1', '0', '0', '1']);
+    expect(strip()).toEqual(['1', '0', '1', '0', '0', '1']);
     expect(address()).toBe('#/?p=other');
     cleanup();
     show('#/?p=other');
@@ -663,10 +668,13 @@ describe('a clearer Stuck section (BL-24, was BL-21)', () => {
       expect(moves).toEqual([{ action: 'answer', repo: 'footy', id: 'FK-62', answer: 'Everything it waited for is built: HT-1 (halftime, 2026-11-20), HT-3 (halftime, 2026-11-18). Go.' }]),
     );
   });
-  it('the counts: strip and heading say "2 ready to go again · 3 still waiting"; project cards say "ready to go again"', () => {
+  it('the counts: the Waiting tile says "2 ready to go again · 3 still waiting", the heading does not repeat it (BL-34); project cards say "ready to go again"', () => {
     showWait('#/');
     expect(screen.getByTestId('strip-unblock').textContent).toBe('2 ready to go again · 3 still waiting');
-    expect(lane('stuck').querySelector('h2')!.textContent).toBe('Waiting 5: 2 ready to go again · 3 still waiting');
+    expect(screen.getByTestId('strip-stuck').querySelector('b')!.textContent).toBe('5');
+    expect(screen.getByTestId('strip-stuck').classList.contains('has')).toBe(true); // a plain colour all the same (CSS: e2e)
+    expect(screen.getByTestId('strip-answer').querySelector('b')!.textContent).toBe('1');
+    expect(lane('stuck').querySelector('h2')!.textContent).toBe('Waiting 5');
     cleanup();
     showWait('#/projects');
     expect(within(screen.getByTestId('card-footy')).getByTestId('counts').textContent).toBe('Stuck 2 (2 ready to go again) · Will be built next 1 · Waiting for your OK 0 · Ideas 1');
@@ -680,7 +688,8 @@ describe('a clearer Stuck section (BL-24, was BL-21)', () => {
   });
   it("the owner's screenshot: 3 ready, GT-21 still waiting, and its row says to unstick GT-14 first, with a link to it", () => {
     showWait('#/', shot);
-    expect(lane('stuck').querySelector('h2')!.textContent).toBe('Waiting 4: 3 ready to go again · 1 still waiting');
+    expect(lane('stuck').querySelector('h2')!.textContent).toBe('Waiting 4');
+    expect(screen.getByTestId('strip-unblock').textContent).toBe('3 ready to go again · 1 still waiting');
     expect(ids(screen.getByTestId('stuck-group-ready'))).toEqual(['GT-14', 'GT-16', 'GT-22']);
     const gt21 = within(screen.getByTestId('stuck-group-waiting')).getByTestId('stuck-card');
     expect(checks(gt21)).toEqual(['GT-14 — gauntlet — is stuck but ready: unstick it first']);

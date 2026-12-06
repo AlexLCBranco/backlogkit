@@ -9,17 +9,6 @@ results in one line). Everything automatable is tested automatically; no manual 
 
 ## Ready
 
-### BL-34 — Number strip: red only for what needs you, nothing said twice
-**In short:** The big numbers on the home page show in red only what waits for your answer, and "Done" stops being a big green box.
-**Batch:** C
-- First tile: "Needs your answer" with the number of questions; red only when it is above 0. Clicking goes to "Your turn".
-- Second tile: "Waiting" with the number of items ready to go again plus still waiting, plain colour, with the
-  line "3 ready to go again · 3 still waiting" under it. Clicking goes to the "Waiting" section.
-- The "Waiting" section's heading no longer repeats that line (it is on the tile right above).
-- "Done" is a plain tile like the others; its number is green only while something is new since the last visit (BL-18).
-- "Will be built next", "Waiting for your OK" and "Ideas" stay as they are.
-**Estimate:** build ~10 min · suite ~1 min
-
 ### BL-35 — "Last sessions": one short line per project, below the numbers
 **In short:** What each project's last session did is one short line each, under the big numbers instead of on top of the page.
 **Batch:** C
