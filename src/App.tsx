@@ -16,11 +16,11 @@ import { BatchWarnings } from './BatchWarnings';
 import { batchProblems } from '../lib/moves.mjs';
 import { CodeBox } from './CodeBox';
 import { OrderPage } from './OrderPage';
-import { SessionsToRun } from './SessionsToRun';
+import { YourTurn } from './SessionsToRun';
 import { ListHealth } from './ListHealth';
 import { ReasonSelect } from './ReasonSelect';
 import { codePrefixes, lookupCode, parseCode } from './code';
-import { checkRow, codeIndex, readyText, stuckCardId, stuckGroups, stuckSummary, unstickText } from './waits';
+import { checkRow, codeIndex, readyText, stuckCardId, stuckGroup, stuckGroups, stuckSummary, unstickText } from './waits';
 import { MoveButton, NoticeBar, OwnerContext, OwnerControl, useOwner, useOwnerState } from './owner';
 import { saveSort, sortProjects, type SortKey } from './sort';
 import { estimateTotal, formatDuration, ideaMarkdown } from '../lib/lists.mjs';
@@ -404,11 +404,11 @@ function WaitsChecklist({ item }: { item: BoardItem }) {
   );
 }
 
-/** BL-24: Stuck in its groups (Ready to go again, Still waiting, Needs your answer); empty groups hidden. */
+/** BL-24: Stuck in its groups (Ready to go again, Still waiting); empty groups hidden. BL-33: the items that need an answer are in "Your turn". */
 function StuckGroups({ items }: { items: BoardItem[] }) {
   return (
     <>
-      {stuckGroups(items).map(
+      {stuckGroups(items).filter((g) => g.key !== 'answer').map(
         (g) =>
           g.items.length > 0 && (
             <div key={g.key} className={`stuck-group stuck-group-${g.key}`} data-testid={`stuck-group-${g.key}`}>
@@ -612,7 +612,10 @@ export function Home({ data, q, selected: valid, sort, now }: { data: Data; q: s
   const visibleIdeas = ideas.filter((i) => inFilter(i, valid) && inRepo(i) && ideaMatches(i, text));
   const fresh = newDone(visible, seen, today);
   const lastWeek = visible.filter((i) => i.lane === 'done' && i.date! >= builtCutoff(today)).length;
-  const counts = { ...laneCounts(visible, visibleIdeas), ...(searching ? {} : { done: fresh.length }) };
+  // BL-33: stuck items that ask the owner something are in "Your turn"; the Waiting lane has the rest.
+  const answers = visible.filter((i) => i.lane === 'stuck' && stuckGroup(i.waits) === 'answer');
+  const stuckWaiting = visible.filter((i) => i.lane === 'stuck' && stuckGroup(i.waits) !== 'answer');
+  const counts = { ...laneCounts(visible, visibleIdeas), stuck: stuckWaiting.length, ...(searching ? {} : { done: fresh.length }) };
   // Marquee selection (BL-13): the selected items' Markdown in page order, grouped by project.
   const selection = useMemo(createSelectionStore, []);
   const marquee = useRef<HTMLDivElement>(null);
@@ -638,11 +641,11 @@ export function Home({ data, q, selected: valid, sort, now }: { data: Data; q: s
       <SelectionBar store={selection} text={copyText} />
       <ListHealth data={data} sort={sort} />
       {code && <CodeBox query={code} hits={codeHits} />}
-      {!searching && <SessionsToRun data={data} sort={sort} selected={valid} />}
+      {!searching && <YourTurn data={data} sort={sort} selected={valid} answers={grouped(answers)} answerCount={answers.length} />}
       <NumberStrip counts={counts} unblock={unblock} />
       <div className="board">
         <Lane k="stuck" count={counts.stuck} note={unblock && <span className="unblock-count" data-testid="lane-unblock">: {unblock}</span>}>
-          <StuckGroups items={of('stuck')} />
+          <StuckGroups items={stuckWaiting} />
         </Lane>
         <Lane
           k="next"

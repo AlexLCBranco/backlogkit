@@ -32,7 +32,7 @@ export async function searchAll(page: Page, words: string) {
   await page.getByTestId('go-item').filter({ hasText: `Search everything for “${words}”` }).click();
 }
 const LANE_KEYS = ['stuck', 'next', 'waiting', 'ideas', 'done'];
-const ALL_HEADS = ['Stuck – needs you 1', 'Will be built next 4', 'Waiting for your OK 1', 'Ideas 3', 'Done 4'];
+const ALL_HEADS = ['Waiting 0', 'Will be built next 4', 'Waiting for your OK 1', 'Ideas 3', 'Done 4'];
 const LONG = 'A very long title that keeps going well past the width of a narrow window so it has to wrap onto a second line';
 
 test.describe('mocked GitHub', () => {
@@ -54,21 +54,22 @@ test.describe('mocked GitHub', () => {
     expect(boxes[0]!.width).toBeGreaterThan(page.viewportSize()!.width - 80);
 
     expect(await heads(page)).toEqual(ALL_HEADS);
-    expect(await stripNumbers(page)).toEqual(['1', '4', '1', '3', '4']);
-    await expect(page.getByTestId('strip').locator('span')).toHaveText(['Stuck – needs you', 'Will be built next', 'Waiting for your OK', 'Ideas', 'Done']);
+    expect(await stripNumbers(page)).toEqual(['0', '4', '1', '3', '4']);
+    await expect(page.getByTestId('strip').locator('span')).toHaveText(['Waiting', 'Will be built next', 'Waiting for your OK', 'Ideas', 'Done']);
     const strip = (await page.getByTestId('strip').boundingBox())!;
     expect(strip.y).toBeLessThan(boxes[0]!.y); // at the very top
 
-    expect(await lines(page, 'stuck')).toEqual(['demo | Stuck thing* | DM-2']);
+    expect(await lines(page, 'stuck')).toEqual([]); // DM-2 asks the owner something: it is in Your turn (BL-33)
+    await expect(page.getByTestId('turn-answer').getByTestId('stuck-card').locator('summary .id')).toHaveText('DM-2');
     expect(await lines(page, 'next')).toEqual(['alpha | Alpha gets a plain sentence. | AL-1', 'alpha | Odd estimate* | AL-2', 'demo | First thing* | DM-1', `zulu | ${LONG}* | ZU-2`]);
     expect(await lines(page, 'waiting')).toEqual(['demo | Later thing* | DM-3']);
     await expect(page.getByTestId('lane-ideas').getByTestId('ideas-row')).toHaveText(['Needs your decision 1 Orphan gadget for no repo', 'No reason yet 2 Dark mode toggle']);
     await expect(page.getByTestId('done-summary')).toHaveText('4 new since you last looked'); // first visit: zulu's 11-12 is older than 7 days
     await expect(page.getByTestId('strip-done')).toHaveCSS('background-color', 'rgb(23, 48, 31)'); // green while there is something new
 
-    // Stuck is red-tinted; its number red above 0.
-    await expect(page.getByTestId('lane-stuck')).toHaveCSS('background-color', 'rgb(42, 21, 25)');
-    await expect(page.getByTestId('strip-stuck')).toHaveCSS('background-color', 'rgb(122, 31, 42)');
+    // BL-33: Waiting is no longer red.
+    await expect(page.getByTestId('lane-stuck')).toHaveCSS('background-color', 'rgb(23, 26, 33)');
+    await expect(page.getByTestId('lane-stuck').locator('h2')).not.toHaveCSS('color', 'rgb(255, 180, 180)');
 
     const row = page.getByTestId('lane-next').getByTestId('board-item').nth(2);
     await row.locator('summary').click();
@@ -97,7 +98,7 @@ test.describe('mocked GitHub', () => {
 
   test('an empty lane shows its muted line; the Stuck number is grey at 0 (BL-14)', async ({ page }) => {
     await page.goto('/#/?q=AL-1');
-    await expect(page.getByTestId('lane-stuck')).toContainText('Nothing stuck.');
+    await expect(page.getByTestId('lane-stuck')).toContainText('Nothing is waiting.');
     await expect(page.getByTestId('lane-waiting')).toContainText('Nothing waiting for your OK.');
     await expect(page.getByTestId('lane-done')).toContainText('Nothing built matches.');
     await expect(page.getByTestId('lane-stuck').locator('.empty')).toHaveCSS('color', 'rgb(139, 147, 163)'); // muted
@@ -174,7 +175,7 @@ test.describe('mocked GitHub', () => {
     const off = await fill('alpha');
     await chips.filter({ hasText: 'alpha' }).click();
     await expect.poll(() => fill('alpha')).not.toBe(off);
-    expect(await heads(page)).toEqual(['Stuck – needs you 0', 'Will be built next 2', 'Waiting for your OK 0', 'Ideas 0', 'Done 0']);
+    expect(await heads(page)).toEqual(['Waiting 0', 'Will be built next 2', 'Waiting for your OK 0', 'Ideas 0', 'Done 0']);
     expect(await stripNumbers(page)).toEqual(['0', '2', '0', '0', '0']);
     await expect(page).toHaveURL(/#\/\?p=alpha$/);
     await page.reload();
@@ -188,7 +189,7 @@ test.describe('mocked GitHub', () => {
     await page.getByTestId('card-demo').click({ position: { x: 200, y: 50 } });
     await expect(page).toHaveURL(/#\/\?p=demo$/);
     await expect(chips.filter({ hasText: 'demo' })).toHaveAttribute('aria-pressed', 'true');
-    await expect.poll(() => heads(page)).toEqual(['Stuck – needs you 1', 'Will be built next 1', 'Waiting for your OK 1', 'Ideas 2', 'Done 4']);
+    await expect.poll(() => heads(page)).toEqual(['Waiting 0', 'Will be built next 1', 'Waiting for your OK 1', 'Ideas 2', 'Done 4']);
 
     await page.goto('/#/p/ZULU'); // an old project-page URL, any spelling
     await expect(page).toHaveURL(/#\/\?p=zulu$/);
@@ -229,7 +230,7 @@ test.describe('mocked GitHub', () => {
     await box.fill('ZU-1'); // older than 7 days: search looks at every day
     await expect(page.getByTestId('lane-done').getByTestId('board-item')).toHaveCount(1);
     await box.fill('thing');
-    await expect.poll(() => heads(page)).toEqual(['Stuck – needs you 1', 'Will be built next 1', 'Waiting for your OK 1', 'Ideas 1', 'Done 3']); // "Something long" is an idea; ZU-1 is older than 7 days
+    await expect.poll(() => heads(page)).toEqual(['Waiting 0', 'Will be built next 1', 'Waiting for your OK 1', 'Ideas 1', 'Done 3']); // "Something long" is an idea; ZU-1 is older than 7 days
     await page.goto('/#/ideas');
     await expect(page.getByTestId('why-decision')).toBeVisible();
     await searchAll(page, 'orphan'); // an idea
@@ -532,7 +533,7 @@ test.describe('mocked GitHub', () => {
     });
     await page.goto('/');
     const stuck = page.getByTestId('lane-stuck');
-    await expect(stuck.locator('h2')).toHaveText('Stuck – needs you 4: 3 ready to go again · 1 still waiting');
+    await expect(stuck.locator('h2')).toHaveText('Waiting 4: 3 ready to go again · 1 still waiting');
     await expect(page.getByTestId('strip-unblock')).toHaveText('3 ready to go again · 1 still waiting');
     await expect(stuck.locator('h3')).toHaveText(['Ready to go again (3)', 'Still waiting (1)']);
     const ready = page.getByTestId('stuck-group-ready');
@@ -565,7 +566,7 @@ test.describe('mocked GitHub', () => {
     await gt14.getByTestId('unstick').click();
     await expect(gt14.getByLabel('Answer for GT-14')).toHaveValue('Everything it waited for is built: FK-76 (footykit, 2026-11-21).');
     await gt14.getByRole('button', { name: 'Save' }).click();
-    await expect(stuck.locator('h2')).toHaveText('Stuck – needs you 3: 2 ready to go again · 1 still waiting');
+    await expect(stuck.locator('h2')).toHaveText('Waiting 3: 2 ready to go again · 1 still waiting');
     expect(sent).toEqual([{ action: 'answer', repo: 'gauntlet', id: 'GT-14', answer: 'Everything it waited for is built: FK-76 (footykit, 2026-11-21).' }]);
     await expect(page.getByTestId('lane-next').locator('.id')).toContainText(['GT-14']);
     expect(backlog).toContain('**Answered (2026-11-24):**');
@@ -574,7 +575,7 @@ test.describe('mocked GitHub', () => {
     await expect(page.getByTestId('card-footykit').getByTestId('card-unblock')).toHaveCount(0);
   });
 
-  test('stuck items: the question shows in red; Answer, empty Save refused, Save sends it and Stuck drops (BL-16)', async ({ page }) => {
+  test('stuck items: the question shows in red in Your turn; Answer, empty Save refused, Save sends it and it leaves (BL-16, BL-33)', async ({ page }) => {
     const data = { ...(await fixtureData()), canMove: true };
     let backlog = BACKLOG;
     const sent: unknown[] = [];
@@ -592,7 +593,7 @@ test.describe('mocked GitHub', () => {
       return r.fulfill({ json: { ok: true, message: 'ok', updates: [demoWith(backlog)] } });
     });
     await page.goto('/');
-    const stuck = page.getByTestId('lane-stuck');
+    const stuck = page.getByTestId('turn-answer');
     await expect(stuck.getByTestId('blocked-note')).toHaveText("waiting for the owner's colour choice.");
     await expect(stuck.getByTestId('blocked-note')).toHaveCSS('color', 'rgb(239, 107, 107)'); // the danger colour
     await expect(stuck.getByTestId('answer-locked')).toHaveText('Unlock as owner to answer');
@@ -607,12 +608,11 @@ test.describe('mocked GitHub', () => {
     expect(sent).toEqual([]);
     await stuck.getByLabel('Answer for DM-2').fill('Blue, please.');
     await stuck.getByRole('button', { name: 'Save' }).click();
-    await expect(page.getByTestId('strip-stuck').locator('b')).toHaveText('0');
-    await expect(stuck).toContainText('Nothing stuck.');
+    await expect(stuck).toContainText('No questions for you.');
     expect(sent).toEqual([{ action: 'answer', repo: 'demo', id: 'DM-2', answer: 'Blue, please.' }]);
     await expect.poll(() => lines(page, 'next')).toContain('demo | Stuck thing* | DM-2'); // back in its normal lane
     await page.reload(); // the data from "GitHub" says the same
-    await expect(page.getByTestId('strip-stuck').locator('b')).toHaveText('0');
+    await expect(page.getByTestId('answers-empty')).toHaveText('No questions for you.');
   });
 
   test('marquee: drag selects the items it touches, Shift adds, Copy and Ctrl+C copy, Esc and empty clicks clear (BL-13)', async ({ page, context }) => {
@@ -739,7 +739,7 @@ test('live: real projects load from GitHub', { tag: '@smoke' }, async ({ page })
   test.skip(!live, 'live only');
   await page.goto('/');
   await expect(page.getByTestId('lane-next')).toBeVisible({ timeout: 20_000 });
-  await expect.poll(() => heads(page)).toEqual([/^Stuck – needs you \d+(: (\d+ ready to go again|\d+ still waiting|\d+ ready to go again · \d+ still waiting))?$/, /^Will be built next \d+$/, /^Waiting for your OK \d+$/, /^Ideas \d+$/, /^Done \d+$/].map((r) => expect.stringMatching(r)));
+  await expect.poll(() => heads(page)).toEqual([/^Waiting \d+(: (\d+ ready to go again|\d+ still waiting|\d+ ready to go again · \d+ still waiting))?$/, /^Will be built next \d+$/, /^Waiting for your OK \d+$/, /^Ideas \d+$/, /^Done \d+$/].map((r) => expect.stringMatching(r)));
   await expect(page.getByTestId('strip').locator('b')).toHaveCount(5);
   await page.goto('/#/projects');
   await expect(page.getByTestId('card-backlogkit')).toBeVisible({ timeout: 20_000 });

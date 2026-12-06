@@ -5,6 +5,8 @@ New entries name their backlog ID (see CLAUDE.md, "Feature backlog, built list a
 Suite time: last ~1.0 min (2026-12-06) · longest ~1.0 min (2026-12-06)
 
 ## 2026-12-06
+- BL-33 — "Your turn": one box on top with only what waits for you (v1.34.0) (took 5 min, suite 1.0 min)
+  The home page starts with "Your turn": "Answer these" lists every item that asks you something, with its Answer button, then "Run these" lists the chats to open. The Stuck section below is now called "Waiting", is no longer red, and keeps only "Ready to go again" and "Still waiting".
 - BL-38 — Daily check of every real repo's lists (v1.33.0) (took 5 min, suite 1.0 min)
   Nothing changes on screen: the daily all-built run now checks every project's real lists with the home page's rules (and for items with no ID or title); it still writes ALL_BUILT.md and ALL_BACKLOG.md, then fails with each problem listed in plain words in its summary.
 - BL-37 — "Lists: no problems": a health line on top of the home page (v1.32.0) (took 7 min, suite 1.0 min)

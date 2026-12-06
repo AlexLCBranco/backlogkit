@@ -9,19 +9,6 @@ results in one line). Everything automatable is tested automatically; no manual 
 
 ## Ready
 
-### BL-33 — "Your turn": one box on top with only what waits for you
-**In short:** The home page starts with one box, "Your turn", that has just two lists: questions to answer and sessions to run.
-**Batch:** C
-- "Your turn" replaces the "Sessions to run" box on top of the home page. Two parts, in this order:
-  1. "Answer these (n)": every stuck item that asks the owner something ("Needs your answer" today), each with its
-     project, its sentence, the question and the Answer button, working as in Stuck today.
-  2. "Run these (n)": today's "Sessions to run" rows, unchanged.
-- A part with nothing in it shows one line ("No questions for you." / today's "Nothing to run yet" text).
-- The Stuck section below loses its "Needs your answer" group (those items now live in "Your turn") and is renamed
-  "Waiting": it keeps "Ready to go again" and "Still waiting", and is no longer red.
-- "Last sessions" moves out of this box (BL-35).
-**Estimate:** build ~15–20 min · suite ~1 min
-
 ### BL-34 — Number strip: red only for what needs you, nothing said twice
 **In short:** The big numbers on the home page show in red only what waits for your answer, and "Done" stops being a big green box.
 **Batch:** C

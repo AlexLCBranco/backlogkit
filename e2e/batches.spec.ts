@@ -51,7 +51,7 @@ test.describe('batches (BL-25)', () => {
 
   test('a stuck Ready item shows its batch; the Build order page tags Ready items and not Held ones', async ({ page }) => {
     await page.goto('/');
-    const stuck = page.getByTestId('lane-stuck').getByTestId('stuck-card').filter({ hasText: 'AL-3' });
+    const stuck = page.getByTestId('turn-answer').getByTestId('stuck-card').filter({ hasText: 'AL-3' }); // it asks the owner something (BL-33)
     await expect(stuck.getByTestId('batch-tag')).toHaveText('Batch B');
 
     await page.getByTestId('where-order').click();
@@ -63,7 +63,7 @@ test.describe('batches (BL-25)', () => {
   });
 });
 
-test.describe('Sessions to run (BL-26)', () => {
+test.describe('Your turn: Run these (BL-26, BL-33)', () => {
   test.skip(live, 'local only');
 
   test('rows, copy, "Nothing to run yet", and the Started tick (kept on reload, gone with its batch)', async ({ page, context }) => {
@@ -72,11 +72,15 @@ test.describe('Sessions to run (BL-26)', () => {
     let served = data;
     await page.route('**/api/projects', (r) => r.fulfill({ json: served }));
     await page.goto('/');
-    const box = page.getByTestId('sessions');
-    await expect(box.locator('h2')).toHaveText('Sessions to run 1');
-    // It sits above the lanes.
+    await expect(page.getByTestId('your-turn').locator('h2')).toHaveText('Your turn');
+    const box = page.getByTestId('turn-run');
+    await expect(box.locator('h3').first()).toHaveText('Run these (1)');
+    // It sits above the lanes, below "Answer these".
     const y = async (id: string) => (await page.getByTestId(id).boundingBox())!.y;
-    expect(await y('sessions')).toBeLessThan(await y('lane-stuck'));
+    expect(await y('turn-answer')).toBeLessThan(await y('turn-run'));
+    expect(await y('turn-run')).toBeLessThan(await y('lane-stuck'));
+    await expect(page.getByTestId('turn-answer').locator('h3')).toHaveText('Answer these (2)');
+    await expect(page.getByTestId('turn-answer').getByTestId('stuck-card').locator('summary .id')).toHaveText(['AL-3', 'GA-1']);
 
     const row = box.getByTestId('session-row');
     await expect(row).toHaveCount(1);
@@ -99,7 +103,7 @@ test.describe('Sessions to run (BL-26)', () => {
       'BE-1 waits for alpha AL-4 → run alpha Batch B first',
       'BE-2 waits for alpha AL-1 → run alpha Batch A first',
     ]);
-    await expect(waiting.locator('[data-repo="gamma"]').getByTestId('waiting-reason')).toHaveText('GA-1 needs your answer' + 'Go to it in Stuck');
+    await expect(waiting.locator('[data-repo="gamma"]').getByTestId('waiting-reason')).toHaveText('GA-1 needs your answer' + 'Go to it');
     await expect(waiting.locator('[data-repo="delta"]')).toHaveCount(0);
 
     // Started: greyed, says when, survives a reload.
@@ -119,12 +123,13 @@ test.describe('Sessions to run (BL-26)', () => {
     expect(await page.evaluate(() => localStorage.getItem('backlogkit.sessions.started'))).toBe('{}');
   });
 
-  test('with nothing planned anywhere the block says "Nothing to build."', async ({ page }) => {
+  test('with nothing planned anywhere each part says so in one line', async ({ page }) => {
     const data = await batchData();
     for (const p of data.projects) p.planned = [];
     await page.route('**/api/projects', (r) => r.fulfill({ json: data }));
     await page.goto('/');
-    await expect(page.getByTestId('sessions-empty')).toHaveText('Nothing to build.');
+    await expect(page.getByTestId('sessions-empty')).toHaveText('Nothing to run yet.');
+    await expect(page.getByTestId('answers-empty')).toHaveText('No questions for you.');
     await expect(page.getByTestId('sessions-waiting')).toHaveCount(0);
   });
 });

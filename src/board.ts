@@ -1,5 +1,6 @@
 // The home page (BL-9, BL-12, redesigned as five lanes in BL-14), always in this order:
-//   Stuck – needs you    every planned item with a Blocked: line, from "## Ready" or "## Held"
+//   Waiting              every planned item with a Blocked: line, from "## Ready" or "## Held", except those that ask
+//                        the owner something: those are in "Your turn" on top (BL-33; was "Stuck – needs you")
 //   Will be built next   "## Ready" items that are not blocked
 //   Waiting for your OK  "## Held" items that are not blocked
 //   Ideas                every repo's IDEAS.md plus UNASSIGNED_IDEAS.md
@@ -14,7 +15,7 @@ import { codeIndex, unblockFirst, waitsFor, type CodeIndex, type Waits } from '.
 
 export type Lane = 'stuck' | 'next' | 'waiting' | 'ideas' | 'done';
 export const LANES: { key: Lane; label: string; empty: string }[] = [
-  { key: 'stuck', label: 'Stuck – needs you', empty: 'Nothing stuck.' },
+  { key: 'stuck', label: 'Waiting', empty: 'Nothing is waiting.' },
   { key: 'next', label: 'Will be built next', empty: 'Nothing to build next.' },
   { key: 'waiting', label: 'Waiting for your OK', empty: 'Nothing waiting for your OK.' },
   { key: 'ideas', label: 'Ideas', empty: 'No ideas.' },

@@ -1,7 +1,8 @@
-// BL-26: "Sessions to run" on top of the home page: the Claude Code chats to open next, one row per project's top
-// batch, then the projects whose planned items are all stuck, then (BL-30) "Last sessions": what each project's last
-// chat reported in its REPORTS.md. Logic: batches.ts.
-import { useEffect, useMemo, useState } from 'react';
+// BL-33: "Your turn" on top of the home page: only what waits for the owner. "Answer these": stuck items that ask the
+// owner something. "Run these" (BL-26): the Claude Code chats to open next, one row per project's top batch, then the
+// projects whose planned items are all stuck. Then (BL-30) "Last sessions": what each project's last chat reported in
+// its REPORTS.md. Logic: batches.ts.
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { NavLink, ProjectLabel } from './App';
 import { CopyMessage } from './CopyButton';
 import { BatchWarnings } from './BatchWarnings';
@@ -42,7 +43,7 @@ function Row({ row, started, toggle }: { row: SessionRow; started: Started[strin
               </li>
             ))}
           </ul>
-          {row.skips.length > 0 && <p className="muted session-skips">The chat skips {row.skips.join(', ')}: stuck, see “Stuck – needs you”.</p>}
+          {row.skips.length > 0 && <p className="muted session-skips">The chat skips {row.skips.join(', ')}: stuck, so they are in “Your turn” or “Waiting”.</p>}
         </details>
         {row.letter && <BatchWarnings repo={row.repo} letter={row.letter} problem={row.problem} />}
       </div>
@@ -120,7 +121,8 @@ function LastSessions({ data, sort, selected }: { data: Data; sort: SortKey; sel
   );
 }
 
-export function SessionsToRun({ data, sort, selected }: { data: Data; sort: SortKey; selected: string[] }) {
+/** BL-33: `answers` is the stuck cards that ask the owner something (drawn by App.tsx), `answerCount` how many. */
+export function YourTurn({ data, sort, selected, answers, answerCount }: { data: Data; sort: SortKey; selected: string[]; answers: ReactNode; answerCount: number }) {
   const plan = useMemo(() => sessionsPlan(data, sort, selected), [data, sort, selected]);
   const [started, setStarted] = useState<Started>(() => pruneStarted(loadStarted(), data));
   // A tick clears by itself once none of its batch's items is planned any more.
@@ -137,10 +139,25 @@ export function SessionsToRun({ data, sort, selected }: { data: Data; sort: Sort
     setStarted(next);
   };
   return (
-    <section className="sessions" data-testid="sessions">
-      <h2>
-        Sessions to run <span className="muted count">{plan.rows.length}</span>
-      </h2>
+    <section className="sessions your-turn" id="your-turn" data-testid="your-turn">
+      <h2>Your turn</h2>
+      <div className="turn-part" data-testid="turn-answer">
+        <h3>
+          Answer these <span className="muted count">({answerCount})</span>
+        </h3>
+        {answerCount ? (
+          <>
+            <p className="muted sessions-help">ⓘ These wait for you to decide something. Press Answer and type what you decided.</p>
+            {answers}
+          </>
+        ) : (
+          <p className="muted empty" data-testid="answers-empty">No questions for you.</p>
+        )}
+      </div>
+      <div className="turn-part" data-testid="turn-run">
+      <h3>
+        Run these <span className="muted count">({plan.rows.length})</span>
+      </h3>
       <p className="muted sessions-help">ⓘ Each row is one new Claude Code chat. Open a chat in that project, paste the text from the button, then tick “Started”.</p>
       {plan.rows.length ? (
         <ul className="session-list">
@@ -149,11 +166,11 @@ export function SessionsToRun({ data, sort, selected }: { data: Data; sort: Sort
           ))}
         </ul>
       ) : (
-        <p className="muted empty" data-testid="sessions-empty">Nothing to build.</p>
+        <p className="muted empty" data-testid="sessions-empty">Nothing to run yet.</p>
       )}
       {plan.waiting.length > 0 && (
         <div className="sessions-waiting" data-testid="sessions-waiting">
-          <h3>Nothing to run yet</h3>
+          {plan.rows.length > 0 && <h4>Nothing to run yet</h4>}
           <p className="muted sessions-help">Everything planned in these projects is stuck. This is what unblocks it.</p>
           <ul>
             {plan.waiting.map((w) => (
@@ -170,7 +187,7 @@ export function SessionsToRun({ data, sort, selected }: { data: Data; sort: Sort
                           data-testid="go-stuck"
                           onClick={() => document.getElementById(r.stuckCard!)?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
                         >
-                          Go to it in Stuck
+                          Go to it
                         </button>
                       )}
                     </li>
@@ -181,6 +198,7 @@ export function SessionsToRun({ data, sort, selected }: { data: Data; sort: Sort
           </ul>
         </div>
       )}
+      </div>
       <LastSessions data={data} sort={sort} selected={selected} />
     </section>
   );

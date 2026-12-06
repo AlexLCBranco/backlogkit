@@ -49,14 +49,15 @@ const row = (s: Element) => {
 const lines = (key: string) => within(lane(key)).queryAllByTestId('board-item').map((i) => row(i.querySelector('summary')!));
 const heads = () => screen.getAllByTestId(/^lane-/).map((c) => c.querySelector('h2')!.textContent);
 const strip = () => LANES.map((l) => screen.getByTestId(`strip-${l.key}`).querySelector('b')!.textContent);
-const ALL_HEADS = ['Stuck – needs you 2', 'Will be built next 2', 'Waiting for your OK 1', 'Ideas 3', 'Done 5'];
+const turn = () => screen.getByTestId('turn-answer');
+const ALL_HEADS = ['Waiting 0', 'Will be built next 2', 'Waiting for your OK 1', 'Ideas 3', 'Done 5'];
 
 describe('home page: five lanes (BL-14)', () => {
   it('shows the five lanes in fixed order with counts, and the number strip with the same numbers', () => {
     show('#/');
     expect(screen.getAllByTestId(/^lane-/).map((c) => c.dataset.testid)).toEqual(['lane-stuck', 'lane-next', 'lane-waiting', 'lane-ideas', 'lane-done']);
     expect(heads()).toEqual(ALL_HEADS);
-    expect(strip()).toEqual(['2', '2', '1', '3', '5']);
+    expect(strip()).toEqual(['0', '2', '1', '3', '5']);
     expect([...screen.getByTestId('strip').querySelectorAll('span')].map((s) => s.textContent)).toEqual(LANES.map((l) => l.label));
   });
   it('lane assignment: blocked in Ready → Stuck, blocked in Held → Stuck, never counted twice', () => {
@@ -69,15 +70,13 @@ describe('home page: five lanes (BL-14)', () => {
     expect(new Set(ids).size).toBe(ids.length);
     expect(laneCounts(items, boardIdeas(data, 'name-asc'))).toEqual({ stuck: 2, next: 2, waiting: 1, ideas: 3, done: 5 });
     show('#/');
-    expect(lines('stuck')).toEqual(['demo | Stuck thing* | DM-2', 'other | Other held* | OT-11']);
+    expect(lines('stuck')).toEqual([]); // both ask the owner something: they are in Your turn (BL-33)
+    expect(within(turn()).getAllByTestId('board-item').map((i) => row(i.querySelector('summary')!))).toEqual(['demo | Stuck thing* | DM-2', 'other | Other held* | OT-11']);
     expect(lines('next')).toEqual(['demo | First thing* | DM-1', 'other | Other gets ten. | OT-10']);
     expect(lines('waiting')).toEqual(['demo | Later thing* | DM-3']);
   });
   it('the Stuck number is red above 0 and grey at 0', () => {
     show('#/');
-    expect(screen.getByTestId('strip-stuck').classList.contains('has')).toBe(true);
-    cleanup();
-    show('#/?q=DM-1');
     expect(screen.getByTestId('strip-stuck').classList.contains('has')).toBe(false);
   });
   it('clicking a number scrolls to its lane', () => {
@@ -91,7 +90,7 @@ describe('home page: five lanes (BL-14)', () => {
   });
   it('an empty lane shows one muted line', () => {
     show('#/?q=DM-3', new Date(2027, 5, 1));
-    expect(within(lane('stuck')).getByText('Nothing stuck.').className).toContain('muted');
+    expect(within(lane('stuck')).getByText('Nothing is waiting.').className).toContain('muted');
     expect(within(lane('next')).getByText('Nothing to build next.')).toBeTruthy();
     expect(within(lane('ideas')).getByText('No ideas.')).toBeTruthy();
     expect(within(lane('done')).getByText('Nothing built matches.')).toBeTruthy();
@@ -193,14 +192,14 @@ describe('home page: five lanes (BL-14)', () => {
     const chips = within(screen.getByRole('group', { name: 'Filter by project' })).getAllByRole('button');
     expect(chips[0]!.textContent).toBe('All projects');
     fireEvent.click(screen.getByRole('button', { name: 'other' }));
-    expect(heads()).toEqual(['Stuck – needs you 1', 'Will be built next 1', 'Waiting for your OK 0', 'Ideas 0', 'Done 1']); // unassigned ideas only under All
-    expect(strip()).toEqual(['1', '1', '0', '0', '1']);
+    expect(heads()).toEqual(['Waiting 0', 'Will be built next 1', 'Waiting for your OK 0', 'Ideas 0', 'Done 1']); // unassigned ideas only under All
+    expect(strip()).toEqual(['0', '1', '0', '0', '1']);
     expect(address()).toBe('#/?p=other');
     cleanup();
     show('#/?p=other');
     expect(screen.getByRole('button', { name: 'other' }).getAttribute('aria-pressed')).toBe('true');
     fireEvent.click(screen.getByRole('button', { name: 'demo' }));
-    expect(heads()).toEqual(['Stuck – needs you 2', 'Will be built next 2', 'Waiting for your OK 1', 'Ideas 2', 'Done 5']);
+    expect(heads()).toEqual(['Waiting 0', 'Will be built next 2', 'Waiting for your OK 1', 'Ideas 2', 'Done 5']);
     fireEvent.click(screen.getByRole('button', { name: 'All projects' }));
     expect(screen.getByRole('button', { name: 'All projects' }).getAttribute('aria-pressed')).toBe('true');
     expect(heads()).toEqual(ALL_HEADS);
@@ -270,7 +269,7 @@ describe('search (BL-14: everything)', () => {
   it('a query shows the home page from any page; Done searched across every day; ideas listed', () => {
     show('#/projects?q=older', new Date(2027, 0, 1));
     expect(lines('done')).toEqual(['demo | Older thing (v1.1.0) | DM-0']);
-    expect(heads()).toEqual(['Stuck – needs you 0', 'Will be built next 0', 'Waiting for your OK 0', 'Ideas 0', 'Done 1']);
+    expect(heads()).toEqual(['Waiting 0', 'Will be built next 0', 'Waiting for your OK 0', 'Ideas 0', 'Done 1']);
     cleanup();
     show('#/ideas?q=orphan');
     expect(within(lane('ideas')).getAllByTestId('idea').map((i) => i.textContent)).toEqual(['Unassigned U-1 Orphan gadget']);
@@ -456,10 +455,10 @@ describe('one-click moves (BL-11)', () => {
 
   it('Stuck cards show the question in red with its date; Answer only when unlocked (BL-16)', () => {
     showAs(owner({ unlocked: false }).o, '#/');
-    const notes = within(lane('stuck')).getAllByTestId('blocked-note');
+    const notes = within(turn()).getAllByTestId('blocked-note');
     expect(notes.map((n) => n.textContent)).toEqual(["waiting for the owner's colour choice.", 'needs a key.']);
-    expect(within(lane('stuck')).getAllByTestId('answer-locked').map((n) => n.textContent)).toEqual(['Unlock as owner to answer', 'Unlock as owner to answer']);
-    expect(within(lane('stuck')).queryAllByTestId('answer')).toEqual([]);
+    expect(within(turn()).getAllByTestId('answer-locked').map((n) => n.textContent)).toEqual(['Unlock as owner to answer', 'Unlock as owner to answer']);
+    expect(within(turn()).queryAllByTestId('answer')).toEqual([]);
     cleanup();
     show('#/'); // moves off: neither
     expect(screen.queryAllByTestId('answer-locked')).toEqual([]);
@@ -470,7 +469,7 @@ describe('one-click moves (BL-11)', () => {
   it('Answer: empty Save is refused inline; Save sends the answer; Cancel closes (BL-16)', async () => {
     const { o, moves } = owner();
     showAs(o, '#/');
-    const card = within(lane('stuck')).getAllByTestId('stuck-card')[0]!;
+    const card = within(turn()).getAllByTestId('stuck-card')[0]!;
     fireEvent.click(within(card).getByTestId('answer'));
     fireEvent.click(within(card).getByRole('button', { name: 'Save' }));
     expect(within(card).getByTestId('answer-error').textContent).toBe('Type an answer first.');
@@ -484,7 +483,7 @@ describe('one-click moves (BL-11)', () => {
 
   it('Answer: a refusal from the server shows next to the box', async () => {
     showAs(owner({ move: async () => 'Already answered — reload' }).o, '#/');
-    const card = within(lane('stuck')).getAllByTestId('stuck-card')[0]!;
+    const card = within(turn()).getAllByTestId('stuck-card')[0]!;
     fireEvent.click(within(card).getByTestId('answer'));
     fireEvent.change(within(card).getByLabelText('Answer for DM-2'), { target: { value: 'x' } });
     fireEvent.click(within(card).getByRole('button', { name: 'Save' }));
@@ -576,21 +575,47 @@ describe('a clearer Stuck section (BL-24, was BL-21)', () => {
   it('three groups in order, each with its heading, count and plain line; each keeps its order', () => {
     showWait('#/');
     const groups = within(lane('stuck')).getAllByTestId(/^stuck-group-/);
-    expect(groups.map((g) => g.querySelector('h3')!.textContent)).toEqual(['Ready to go again (2)', 'Still waiting (3)', 'Needs your answer (1)']);
+    expect(groups.map((g) => g.querySelector('h3')!.textContent)).toEqual(['Ready to go again (2)', 'Still waiting (3)']);
     expect(groups.map((g) => g.querySelector('.stuck-help')!.textContent)).toEqual([
       'Everything these waited for is done. They go back in the plan by themselves at the next build. Or press Unstick now.',
       "These wait for something that isn't built yet.",
-      'These need you to decide something. Press Answer.',
     ]);
-    expect(groups.map(ids)).toEqual([['FK-61', 'FK-62'], ['AL-2', 'AL-3', 'HT-4'], ['AL-1']]);
+    expect(groups.map(ids)).toEqual([['FK-61', 'FK-62'], ['AL-2', 'AL-3', 'HT-4']]);
+    expect(ids(turn())).toEqual(['AL-1']); // BL-33: the question is in Your turn
+  });
+  it('BL-33: "Your turn" is on top with two parts, questions first; the question is not in Waiting any more', () => {
+    showWait('#/');
+    const box = screen.getByTestId('your-turn');
+    expect(box.querySelector('h2')!.textContent).toBe('Your turn');
+    expect(within(box).getAllByTestId(/^turn-/).map((p) => p.dataset.testid)).toEqual(['turn-answer', 'turn-run']);
+    expect(within(box).getAllByTestId(/^turn-/).map((p) => p.querySelector('h3')!.textContent)).toEqual(['Answer these (1)', 'Run these (2)']);
+    // Above the numbers and the lanes.
+    expect(box.compareDocumentPosition(screen.getByTestId('strip')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // The question card has its project, sentence, question and Answer (locked: how to answer).
+    const card = within(turn()).getByTestId('stuck-card');
+    expect(row(card.querySelector('summary')!)).toBe('alpha | Alpha waits for a person* | AL-1');
+    expect(within(card).getByTestId('blocked-note').textContent).toBe('the owner picks a colour.');
+    expect(within(lane('stuck')).queryByText('AL-1')).toBeNull();
+    expect(screen.queryByTestId('stuck-group-answer')).toBeNull();
+    expect(lane('stuck').querySelector('h2')!.textContent).toMatch(/^Waiting 5/);
+  });
+  it('BL-33: an empty part says so in one line', () => {
+    showWait('#/?p=footy'); // footy asks nothing
+    expect(within(turn()).getByTestId('answers-empty').textContent).toBe('No questions for you.');
+    expect(within(turn()).queryAllByTestId('stuck-card')).toEqual([]);
+    cleanup();
+    showWait('#/?p=alpha'); // everything planned in alpha is stuck
+    expect(within(screen.getByTestId('turn-run')).getByTestId('sessions-empty').textContent).toBe('Nothing to run yet.');
+    expect(within(screen.getByTestId('turn-run')).queryByText('Nothing to run yet', { selector: 'h4' })).toBeNull(); // not said twice
   });
   it('an empty group is hidden', () => {
-    show('#/'); // both stuck items here are questions
-    expect(within(lane('stuck')).getAllByTestId(/^stuck-group-/).map((g) => g.dataset.testid)).toEqual(['stuck-group-answer']);
+    show('#/'); // both stuck items here are questions: Waiting has no group at all
+    expect(within(lane('stuck')).queryAllByTestId(/^stuck-group-/)).toEqual([]);
   });
   it('each card shows a "Waits for:" checklist instead of the red sentence: shipped, planned, idea, not found', () => {
     showWait('#/');
-    const [fk61, fk62, al2, al3, ht4, al1] = within(lane('stuck')).getAllByTestId('stuck-card') as [HTMLElement, HTMLElement, HTMLElement, HTMLElement, HTMLElement, HTMLElement];
+    const [fk61, fk62, al2, al3, ht4] = within(lane('stuck')).getAllByTestId('stuck-card') as [HTMLElement, HTMLElement, HTMLElement, HTMLElement, HTMLElement];
+    const al1 = within(turn()).getByTestId('stuck-card');
     expect(within(fk61).getByTestId('checklist').querySelector('.checklist-title')!.textContent).toBe('Waits for:');
     expect(checks(fk61)).toEqual(['HT-1 — halftime — built 2026-11-20']);
     expect(checks(fk62)).toEqual(['HT-1 — halftime — built 2026-11-20', 'HT-3 — halftime — built 2026-11-18']);
@@ -618,12 +643,12 @@ describe('a clearer Stuck section (BL-24, was BL-21)', () => {
     expect(within(card).queryByTestId('answer')).toBeNull();
     // Other groups keep Answer.
     expect(within(screen.getByTestId('stuck-group-waiting')).getAllByTestId('answer')).toHaveLength(3);
-    expect(within(screen.getByTestId('stuck-group-answer')).getAllByTestId('answer')).toHaveLength(1);
+    expect(within(turn()).getAllByTestId('answer')).toHaveLength(1);
   });
   it('locked: "Unlock as owner to unstick"', () => {
     showWait('#/', wd, ownerOf(false).o);
     expect(within(screen.getByTestId('stuck-group-ready')).getAllByTestId('answer-locked').map((n) => n.textContent)).toEqual(['Unlock as owner to unstick', 'Unlock as owner to unstick']);
-    expect(within(screen.getByTestId('stuck-group-answer')).getByTestId('answer-locked').textContent).toBe('Unlock as owner to answer');
+    expect(within(turn()).getByTestId('answer-locked').textContent).toBe('Unlock as owner to answer');
   });
   it('Unstick opens the answer box already filled in; it can be edited; Save sends it as the answer', async () => {
     const { o, moves } = ownerOf();
@@ -641,7 +666,7 @@ describe('a clearer Stuck section (BL-24, was BL-21)', () => {
   it('the counts: strip and heading say "2 ready to go again · 3 still waiting"; project cards say "ready to go again"', () => {
     showWait('#/');
     expect(screen.getByTestId('strip-unblock').textContent).toBe('2 ready to go again · 3 still waiting');
-    expect(lane('stuck').querySelector('h2')!.textContent).toBe('Stuck – needs you 6: 2 ready to go again · 3 still waiting');
+    expect(lane('stuck').querySelector('h2')!.textContent).toBe('Waiting 5: 2 ready to go again · 3 still waiting');
     cleanup();
     showWait('#/projects');
     expect(within(screen.getByTestId('card-footy')).getByTestId('counts').textContent).toBe('Stuck 2 (2 ready to go again) · Will be built next 1 · Waiting for your OK 0 · Ideas 1');
@@ -655,7 +680,7 @@ describe('a clearer Stuck section (BL-24, was BL-21)', () => {
   });
   it("the owner's screenshot: 3 ready, GT-21 still waiting, and its row says to unstick GT-14 first, with a link to it", () => {
     showWait('#/', shot);
-    expect(lane('stuck').querySelector('h2')!.textContent).toBe('Stuck – needs you 4: 3 ready to go again · 1 still waiting');
+    expect(lane('stuck').querySelector('h2')!.textContent).toBe('Waiting 4: 3 ready to go again · 1 still waiting');
     expect(ids(screen.getByTestId('stuck-group-ready'))).toEqual(['GT-14', 'GT-16', 'GT-22']);
     const gt21 = within(screen.getByTestId('stuck-group-waiting')).getByTestId('stuck-card');
     expect(checks(gt21)).toEqual(['GT-14 — gauntlet — is stuck but ready: unstick it first']);
