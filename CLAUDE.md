@@ -79,6 +79,17 @@ missing, and continue with the next one. Don't add, rewrite or reorder backlog i
 ones, add `Blocked:` notes and turn them into `**Unblocked**` lines (see "backlogkit formats"). End with a short report: built / blocked / ideas added / what the owner must test by
 hand (only what couldn't be automated). Also save that report at the top of `REPORTS.md` (newest first: date, item IDs, the report text) in the same commit, so the owner's Claude chat can read it without a paste. A pasted prompt overrides this section.
 
+## backlogkit is the control panel for batches (owner's rule, 2026-12-05)
+
+backlogkit is how the owner controls what every repo builds and in which session. The owner: it "has to be insane
+and easy to follow", and "the best app we have usability wise". For every feature here:
+- One look answers "what do I run next, where, and what do I type". The owner never has to open a repo file to find out.
+- Every action is one click (or one drag), saved at once, shown without a reload, and confirmed in one plain sentence
+  with an Undo.
+- Anything the site cannot know (for example whether a Claude Code chat is running) is said in plain words, never guessed.
+- A warning always comes with the button that fixes it.
+- If the owner has to ask what something on the page means, the feature is not done.
+
 ## Batches: one session builds one batch (owner's rule, 2026-12-05; same text in every repo)
 
 Why: a session that builds many items fills its context, gets summarised, forgets its own earlier decisions and
@@ -105,6 +116,8 @@ costs the owner far more usage. Short sessions are cheaper and make fewer mistak
 - Closeout, once per batch: full check, one push, one live version check if the repo has a live site (inside the
   Vercel budget, where this file has one), the lists and the report as this file asks, then a report to the owner
   of at most ten lines.
+- Where the repo has a `REPORTS.md`, the report's heading there names the batch:
+  `## <YYYY-MM-DD> — Batch A: <the IDs built>` (backlogkit reads it).
 
 ## backlogkit formats (owner's rule, 2026-11-19; same text in every repo)
 
