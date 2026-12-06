@@ -16,7 +16,7 @@ import { BatchWarnings } from './BatchWarnings';
 import { batchProblems } from '../lib/moves.mjs';
 import { CodeBox } from './CodeBox';
 import { OrderPage } from './OrderPage';
-import { YourTurn } from './SessionsToRun';
+import { LastSessions, YourTurn } from './SessionsToRun';
 import { ListHealth } from './ListHealth';
 import { ReasonSelect } from './ReasonSelect';
 import { codePrefixes, lookupCode, parseCode } from './code';
@@ -650,6 +650,7 @@ export function Home({ data, q, selected: valid, sort, now }: { data: Data; q: s
       {code && <CodeBox query={code} hits={codeHits} />}
       {!searching && <YourTurn data={data} sort={sort} selected={valid} answers={grouped(answers)} answerCount={answers.length} />}
       <NumberStrip counts={counts} answers={answers.length} unblock={unblock} fresh={!searching && fresh.length > 0} />
+      {!searching && <LastSessions data={data} sort={sort} selected={valid} />}
       <div className="board">
         <Lane k="stuck" count={counts.stuck}>
           <StuckGroups items={stuckWaiting} />

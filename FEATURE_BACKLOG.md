@@ -9,16 +9,6 @@ results in one line). Everything automatable is tested automatically; no manual 
 
 ## Ready
 
-### BL-35 — "Last sessions": one short line per project, below the numbers
-**In short:** What each project's last session did is one short line each, under the big numbers instead of on top of the page.
-**Batch:** C
-- "Last sessions" becomes its own box right under the number strip.
-- Each row is one line that never wraps or cuts mid-sentence: project, day ("today" / "Thu 3 Dec"), batch, the IDs.
-  No report text in the row. A report whose heading has no batch or IDs shows its heading text instead (at most 60
-  characters, cut at a word).
-- As today: clicking the row opens the whole report, a shipped ID opens its card, and IDs still planned say "Still to build: …".
-**Estimate:** build ~5–10 min · suite ~1 min
-
 ### BL-39 — Search answers "is it planned or built?" in one line per feature
 **In short:** Typing a few words about a feature shows, at the top, one plain line per match saying if it is built, planned or only an idea, and says so clearly when nothing matches.
 **Batch:** C

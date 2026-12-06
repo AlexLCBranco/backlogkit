@@ -22,20 +22,38 @@ test.describe('last sessions (BL-30)', () => {
         'BUILT.md': `# Built — alpha\n\n## ${day(0)}\n- AL-9 — Shipped thing (v1.2.0)\n  You see the shipped thing.\n`,
         'REPORTS.md': `# Reports — alpha\n\n## ${day(0)} — Batch A: AL-9, AL-1\n\n**Built**\n- AL-9 — Shipped thing (v1.2.0).\n\n**Blocked:** AL-1 needs a colour.\n**Test by hand:** nothing.\n\n## ${day(3)} — AL-8\n\nOlder.\n`,
       },
+      // BL-35: a heading with no batch and no IDs shows the heading, cut at a word.
+      beta: { ...BATCH_FILES.beta, 'REPORTS.md': `# Reports — beta\n\n## ${day(1)} — Moved the tests around and fixed the flaky marquee check in the end-to-end suite\n\nA long report text that must not be in the row.\n` },
     };
     await page.route('**/api/projects', async (r) => r.fulfill({ json: await batchData(files) }));
     await page.goto('/');
     const part = page.getByTestId('last-sessions');
-    await expect(part.locator('h3')).toHaveText('Last sessions 1');
+    await expect(part.locator('h2')).toHaveText('Last sessions 2');
+    // BL-35: its own box, right under the number strip and above the lanes; not inside "Your turn".
+    const y = async (id: string) => (await page.getByTestId(id).boundingBox())!.y;
+    expect(await y('strip')).toBeLessThan(await y('last-sessions'));
+    expect(await y('last-sessions')).toBeLessThan(await y('lane-stuck'));
+    await expect(page.getByTestId('your-turn').getByTestId('last-sessions')).toHaveCount(0);
     const rows = part.getByTestId('report-row');
-    await expect(rows).toHaveCount(1); // beta, gamma, delta have no REPORTS.md: no row
+    await expect(rows).toHaveCount(2); // gamma, delta have no REPORTS.md: no row
     const row = rows.first();
     await expect(row).toHaveAttribute('data-repo', 'alpha');
     await expect(row).toContainText('today');
     await expect(row).toContainText('Batch A');
     await expect(row.getByTestId('report-ids')).toHaveText('AL-9, AL-1');
-    await expect(row.getByTestId('report-first')).toHaveText('Built: AL-9 — Shipped thing (v1.2.0).');
     await expect(row.getByTestId('report-still')).toHaveText('Still to build: AL-1');
+    // One line each, no report text in the row; a heading with no batch or IDs shows itself, cut at a word.
+    await expect(row.locator('summary')).not.toContainText('Shipped thing');
+    await expect(row.getByTestId('report-heading')).toHaveCount(0);
+    const beta = rows.nth(1);
+    await expect(beta).toContainText('yesterday');
+    await expect(beta.getByTestId('report-heading')).toHaveText('Moved the tests around and fixed the flaky marquee check in…');
+    await expect(beta.locator('summary')).not.toContainText('must not be in the row');
+    for (const w of [1440, 700]) {
+      await page.setViewportSize({ width: w, height: 900 });
+      for (const r of [row, beta]) expect((await r.locator('summary').boundingBox())!.height).toBeLessThan(30);
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
     const text = row.getByTestId('report-text');
     await expect(text).toBeHidden();
     await row.locator('summary').click();

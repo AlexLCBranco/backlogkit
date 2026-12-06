@@ -1,12 +1,12 @@
 // BL-33: "Your turn" on top of the home page: only what waits for the owner. "Answer these": stuck items that ask the
 // owner something. "Run these" (BL-26): the Claude Code chats to open next, one row per project's top batch, then the
 // projects whose planned items are all stuck. Then (BL-30) "Last sessions": what each project's last chat reported in
-// its REPORTS.md. Logic: batches.ts.
+// its REPORTS.md, in its own box under the numbers (BL-35). Logic: batches.ts.
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { NavLink, ProjectLabel } from './App';
 import { CopyMessage } from './CopyButton';
 import { BatchWarnings } from './BatchWarnings';
-import { lastSessions, loadStarted, pruneStarted, REPORT_DAYS, saveStarted, sessionsPlan, startedText, type SessionReport, type SessionRow, type Started } from './batches';
+import { lastSessions, loadStarted, shortHeading, pruneStarted, REPORT_DAYS, saveStarted, sessionsPlan, startedText, type SessionReport, type SessionRow, type Started } from './batches';
 import { plainReportLine } from '../lib/lists.mjs';
 import type { SortKey } from './sort';
 import type { Data } from './types';
@@ -90,7 +90,9 @@ function ReportRow({ r, sort }: { r: SessionReport; sort: SortKey }) {
               Still to build: {r.still.join(', ')}
             </span>
           )}
-          <span className="muted report-first" data-testid="report-first">{r.first ?? r.heading}</span>
+          {!r.batch && !r.ids.length && (
+            <span className="muted report-heading" data-testid="report-heading">{shortHeading(r.heading)}</span>
+          )}
         </summary>
         <div className="report-text" data-testid="report-text">
           {r.text.split('\n').map((l) => plainReportLine(l)).join('\n') || 'This report has no text under its heading.'}
@@ -100,13 +102,14 @@ function ReportRow({ r, sort }: { r: SessionReport; sort: SortKey }) {
   );
 }
 
-function LastSessions({ data, sort, selected }: { data: Data; sort: SortKey; selected: string[] }) {
+/** BL-35: its own box under the number strip; one short line per project (no report text in the row). */
+export function LastSessions({ data, sort, selected }: { data: Data; sort: SortKey; selected: string[] }) {
   const list = useMemo(() => lastSessions(data, sort, selected), [data, sort, selected]);
   return (
-    <div className="last-sessions" data-testid="last-sessions">
-      <h3>
+    <section className="sessions last-sessions" data-testid="last-sessions">
+      <h2>
         Last sessions <span className="muted count">{list.length}</span>
-      </h3>
+      </h2>
       <p className="muted sessions-help">ⓘ What each project's last Claude Code chat said it did, from the last {REPORT_DAYS} days. Click a row to read the whole report.</p>
       {list.length ? (
         <ul className="report-list">
@@ -117,7 +120,7 @@ function LastSessions({ data, sort, selected }: { data: Data; sort: SortKey; sel
       ) : (
         <p className="muted empty" data-testid="last-sessions-empty">No chat wrote a report in the last {REPORT_DAYS} days.</p>
       )}
-    </div>
+    </section>
   );
 }
 
@@ -199,7 +202,6 @@ export function YourTurn({ data, sort, selected, answers, answerCount }: { data:
         </div>
       )}
       </div>
-      <LastSessions data={data} sort={sort} selected={selected} />
     </section>
   );
 }

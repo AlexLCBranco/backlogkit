@@ -1,7 +1,7 @@
 // BL-30: REPORTS.md parsed, and "Last sessions" picked from it.
 import { describe, expect, it } from 'vitest';
 import { parseReports } from '../lib/lists.mjs';
-import { lastSessions } from '../src/batches';
+import { lastSessions, shortHeading } from '../src/batches';
 import { batchData, BATCH_FILES } from './batch-fixtures';
 
 const REPORTS = [
@@ -46,6 +46,26 @@ describe('parseReports (BL-30)', () => {
   });
   it('CRLF reads the same', () => {
     expect(parseReports(REPORTS.replace(/\n/g, '\r\n'))).toEqual(parseReports(REPORTS));
+  });
+});
+
+describe('shortHeading (BL-35): a heading with no batch or IDs, at most 60 characters, cut at a word', () => {
+  it('a short heading stays as it is (spaces tidied)', () => {
+    expect(shortHeading('Cleanup of the tests')).toBe('Cleanup of the tests');
+    expect(shortHeading('  Two   spaces ')).toBe('Two spaces');
+    expect(shortHeading('x'.repeat(60))).toBe('x'.repeat(60));
+  });
+  it('a long one is cut at the last whole word, never mid-word, and is at most 60 characters with its "…"', () => {
+    const long = 'Moved the tests around and fixed the flaky marquee check in the end-to-end suite today';
+    const out = shortHeading(long);
+    expect(out).toBe('Moved the tests around and fixed the flaky marquee check in…');
+    expect(out.length).toBeLessThanOrEqual(60);
+    expect(long.startsWith(out.slice(0, -1))).toBe(true);
+    expect(long[out.length - 1]).toBe(' '); // the cut is at a space
+  });
+  it('no dangling punctuation before the "…"; one huge word is cut hard', () => {
+    expect(shortHeading('Housekeeping, ' + 'tidy '.repeat(9) + 'and the rest of it, more and more')).not.toMatch(/[,\s]…$/);
+    expect(shortHeading('y'.repeat(80))).toBe('y'.repeat(59) + '…');
   });
 });
 

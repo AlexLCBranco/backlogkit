@@ -353,13 +353,12 @@ button.batch-menu-button:hover:not(:disabled) { border-color: var(--accent); col
 .session-main .batch-warnings { margin: 4px 0 0; }
 
 /* BL-30: Last sessions (REPORTS.md) */
-.last-sessions { margin-top: 10px; }
-.last-sessions h3 { margin: 6px 0 2px; font-size: 14px; }
 .report-list { list-style: none; margin: 0; padding: 0; }
 .report-list > li { padding: 5px 0; border-top: 1px solid var(--line); }
 .report-list > li:first-child { border-top: none; }
-.report summary { cursor: pointer; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
-.report-first { flex: 1 1 260px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* BL-35: one line per row that never wraps; on a very narrow window the row scrolls sideways instead of cutting words. */
+.report summary { cursor: pointer; display: flex; flex-wrap: nowrap; align-items: baseline; gap: 6px; white-space: nowrap; overflow-x: auto; }
+.report summary > * { flex: none; }
 .report-still { color: var(--warn); font-size: 12.5px; }
 .report-text { white-space: pre-wrap; margin: 6px 0 2px 4px; padding: 8px 10px; border-left: 2px solid var(--line); font-size: 13px; line-height: 1.45; max-height: 420px; overflow: auto; }
 a.id-link { color: var(--accent); text-decoration: none; }

@@ -319,6 +319,16 @@ export interface SessionReport {
 
 const dayOf = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
+/** BL-35: a report heading with no batch or IDs, at most `max` characters, cut at a word ("…" when cut). */
+export function shortHeading(text: string, max = 60): string {
+  const t = text.trim().replace(/\s+/g, ' ');
+  if (t.length <= max) return t;
+  const room = max - 1; // the "…" is one of the characters
+  const cut = t.slice(0, room);
+  const at = /\s/.test(t[room] ?? '') ? room : cut.lastIndexOf(' '); // a word that ends exactly at the limit is kept whole
+  return `${(at > 0 ? cut.slice(0, at) : cut).replace(/[\s,;:—–-]+$/, '')}…`;
+}
+
 /** BL-30: the newest report of each project from the last 7 days, newest first (same day: in project order). */
 export function lastSessions(data: Data, sort: SortKey, selected: string[] = [], now: Date = new Date()): SessionReport[] {
   const from = dayOf(new Date(now.getFullYear(), now.getMonth(), now.getDate() - (REPORT_DAYS - 1)));

@@ -5,7 +5,9 @@ New entries name their backlog ID (see CLAUDE.md, "Feature backlog, built list a
 Suite time: last ~1.0 min (2026-12-06) · longest ~1.0 min (2026-12-06)
 
 ## 2026-12-06
-- BL-34 — Number strip: red only for what needs you, nothing said twice (v1.35.0) (took 3 min, suite 1.0 min)
+- BL-35 — "Last sessions": one short line per project, below the numbers (v1.36.0) (took 1 min, suite 1.0 min)
+  "Last sessions" is its own box right under the big numbers, with one line per project that never wraps: project, day, batch and IDs (or the report's heading, cut at a word, when it names neither); clicking a row still opens the whole report.
+- BL-34 — Number strip: red only for what needs you, nothing said twice (v1.35.0) (took 2 min, suite 1.0 min)
   The big numbers now start with "Needs your answer" (red only when above 0, a click goes to "Your turn"), then "Waiting" in a plain colour with "3 ready to go again · 3 still waiting" under it; the Waiting heading no longer repeats that line, and "Done" is a plain tile whose number is green only while something is new.
 - BL-33 — "Your turn": one box on top with only what waits for you (v1.34.0) (took 5 min, suite 1.0 min)
   The home page starts with "Your turn": "Answer these" lists every item that asks you something, with its Answer button, then "Run these" lists the chats to open. The Stuck section below is now called "Waiting", is no longer red, and keeps only "Ready to go again" and "Still waiting".
