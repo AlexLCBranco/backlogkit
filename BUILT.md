@@ -2,7 +2,11 @@
 
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 New entries name their backlog ID (see CLAUDE.md, "Feature backlog, built list and ideas").
-Suite time: last ~0.9 min (2026-12-06) · longest ~1.0 min (2026-12-06)
+Suite time: last ~0.8 min (2026-12-07) · longest ~1.0 min (2026-12-06)
+
+## 2026-12-07
+- BL-40 — A feature that vanished from every list is flagged (v1.38.0) (took 8 min, suite 0.8 min)
+  The "Lists" line on top of Home now says when a project's item number is in none of its lists, such as "footykit FK-41 is in no list.", with a "Copy fix" sentence to paste in that project's chat; numbers on a "Dropped:" line in the backlog's header are fine.
 
 ## 2026-12-06
 - BL-39 — Search answers "is it planned or built?" in one line per feature (v1.37.0) (took 7 min, suite 0.9 min)

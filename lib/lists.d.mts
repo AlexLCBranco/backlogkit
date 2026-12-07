@@ -16,6 +16,8 @@ export interface Counts { ready: number; held: number; planned: number; blocked:
 export function splitId(text: string): { id: string | null; title: string }
 export function sectionKind(name: string): SectionKind
 export function parseBacklog(text: string): Section[]
+export function parseDropped(text: string | null | undefined): string[]
+export function parseInternalIds(text: string | null | undefined): string[]
 export function parseShort(body: string): string | null
 export function parseBatch(body: string): string | null
 export function parseBlocked(body: string): BlockedNote | null

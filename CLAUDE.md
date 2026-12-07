@@ -149,6 +149,10 @@ backlogkit (the owner's site that shows every repo's lists) reads these lines; k
   `[why: decision]` needs the owner to decide something, `[why: too-big]` needs splitting first, `[why: later]` not
   important yet, `[why: never]` probably never. Tag only from what the owner said; if he gave no reason, leave the tag
   off (backlogkit shows it under "No reason yet"). The owner can also set it from backlogkit.
+- Dropped (rule of 2026-12-07): an item the owner dropped on purpose, never built, is named on one line in
+  `FEATURE_BACKLOG.md`'s header (above `## Ready`): `Dropped: BT-12 (why), BT-19 (why)`. backlogkit says
+  "<repo> <ID> is in no list" for every number, from 1 to the highest one the lists name, that is not an item in
+  `FEATURE_BACKLOG.md` or `BUILT.md` and not on that line. Only the owner decides what goes on it; its IDs are never reused.
 
 ## A 5-year-old must understand it (owner's rule, 2026-11-20; same text in every repo)
 

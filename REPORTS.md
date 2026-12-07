@@ -2,6 +2,24 @@
 
 Claude Code's end-of-run reports, newest first (rules: CLAUDE.md, "Feature backlog, built list and ideas").
 
+## 2026-12-07 — Batch A: BL-40
+
+**Built**
+- BL-40 — A feature that vanished from every list is flagged (v1.38.0). The "Lists" line on Home, this repo's `check-lists` and the daily
+  all-built check now say "<repo> <ID> is in no list." for every number, from 1 to the highest one the lists name, that is not an item
+  in `FEATURE_BACKLOG.md` or `BUILT.md` and not on the header's `Dropped:` line. Each row has "Copy fix".
+- First run on the real repos, 5 numbers in no list (nothing added to any Dropped line; the owner decides each):
+  statmuse-builder SM-2 · footykit FK-41, FK-63 · boardkit BD-2 · halftime-timer HT-2. The daily all-built run will fail until they are settled.
+- Three readings of the spec, said here: the "Item IDs are XX-1, XX-2, ..." line does not count as naming items (else every new repo
+  shows XX-2 missing); a built line under "### Internal" counts as built (footykit FK-26); statmuse-builder's existing line
+  "Dropped, never built, IDs not to be reused: SM-9 (...)" is read as a Dropped line.
+- The `Dropped:` format is in CLAUDE.md, "backlogkit formats". Every other repo still needs that bullet copied, and its own
+  `scripts/check-lists.mjs` does not have the rule yet (not edited from here): plan it per repo.
+
+**Blocked** none · **Ideas added** none · **By hand** nothing · **Batches waiting** none (Ready is empty)
+- Not done here: "Place this bet" next to "Place this leg" in What if. That is bettracker (`src/components/WhatIf.tsx`), not this repo.
+- Suite: 319 unit + 57 e2e passed (3 live-only skipped), ~0.8 min.
+
 ## 2026-12-06 — Batch C: BL-33, BL-34, BL-35, BL-39
 
 **Built**

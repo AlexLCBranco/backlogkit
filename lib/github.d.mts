@@ -26,6 +26,10 @@ export interface LoadedProject {
   suite: SuiteRecord | null
   /** BL-37: the repo's item ID letters ("BL"), or null. */
   prefix: string | null
+  /** BL-40: the highest item number the repo's lists name (0 when it declares no ID letters). */
+  highest: number
+  /** BL-40: IDs that are fine in no list: FEATURE_BACKLOG.md's "Dropped:" line, and BUILT.md's "### Internal" lines. */
+  dropped: string[]
   /** BL-38: the parser threw on this repo's lists (the message), else null. */
   parseError: string | null
   counts: Counts

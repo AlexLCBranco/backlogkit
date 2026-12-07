@@ -63,7 +63,7 @@ export function ListHealth({ data, sort }: { data: Data; sort: SortKey }) {
             <li key={`${p.repo}:${p.kind}:${p.file}:${p.id}`} className="health-row" data-testid="health-row" data-kind={p.kind}>
               <span className="health-text" data-testid="health-text">
                 {p.repo ?? 'Unassigned ideas'}{' '}
-                {/^[A-Z]{1,4}-\d/.test(p.id) ? (
+                {/^[A-Z]{1,4}-\d/.test(p.id) && p.kind !== 'missing' /* an item in no list has no card to open */ ? (
                   <NavLink className="id" testId="health-id" to={{ page: 'board', p: [], q: p.repo ? `${p.repo} ${p.id}` : p.id, sort }}>
                     {p.id}
                   </NavLink>

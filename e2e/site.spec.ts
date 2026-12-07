@@ -817,6 +817,27 @@ test.describe('lists health line (BL-37; BL-32 moved here)', () => {
     await expect(page.getByTestId('health-row')).toHaveCount(0);
   });
 
+  test('BL-40: an item number in no list is said in one row, with the sentence to paste', async ({ page, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    // BT-1 is built, BT-3 is planned, BT-2 is nowhere; BT-4 is on the Dropped line, so it is fine.
+    const backlog = '# Backlog\n\nItem IDs are BT-1.\nDropped: BT-4 (not worth it)\n\n## Ready\n\n### BT-3 — Still to do\n**In short:** A plain sentence.\n\n### BT-5 — Later one\n**In short:** Another.\n';
+    const data = await load({ 'FEATURE_BACKLOG.md': backlog, 'BUILT.md': BUILT_ONE, 'IDEAS.md': '# Ideas\n' });
+    await page.route('**/api/projects', (r) => r.fulfill({ json: data }));
+    await page.goto('/');
+    const box = page.getByTestId('list-health');
+    await expect(box.getByTestId('list-health-title')).toHaveText('⚠ Lists: 1 problem');
+    await expect(box.getByTestId('health-text')).toHaveText(['bettracker BT-2 is in no list.']);
+    await expect(box.getByTestId('health-row')).toHaveAttribute('data-kind', 'missing');
+    await expect(box.getByTestId('health-id')).toHaveCount(0); // no card to open: it is in no list
+    await expect(box.getByTestId('health-how')).toHaveCount(0);
+    const copy = box.getByTestId('copy-message');
+    await expect(copy).toHaveText('Copy fix');
+    await copy.click();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+      'In bettracker: BT-2 is not in FEATURE_BACKLOG.md or BUILT.md. Find it in git history (`git log -S"BT-2" -- FEATURE_BACKLOG.md BUILT.md`). If it shipped, add its line to BUILT.md; if it was never built, put its spec back in FEATURE_BACKLOG.md; if I dropped it on purpose, add it to the Dropped line. Then push.',
+    );
+  });
+
   test('locked: a red line with one plain row per problem, each with "Copy fix"; the ID opens its card', async ({ page, context }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     const data = await load({ 'FEATURE_BACKLOG.md': BAD_BACKLOG, 'BUILT.md': BUILT_ONE, 'IDEAS.md': IDEAS_BAD });
@@ -861,7 +882,7 @@ test.describe('lists health line (BL-37; BL-32 moved here)', () => {
   });
 
   test('owner: pick a reason, it is saved at once, the row goes away, and the message has Undo', async ({ page }) => {
-    const data = await load({ 'FEATURE_BACKLOG.md': GOOD_BACKLOG, 'IDEAS.md': IDEAS_BAD });
+    const data = await load({ 'FEATURE_BACKLOG.md': GOOD_BACKLOG, 'BUILT.md': BUILT_ONE, 'IDEAS.md': IDEAS_BAD }); // BT-1 built: no number is in no list (BL-40)
     let ideas = IDEAS_BAD;
     const sent: unknown[] = [];
     await page.route('**/api/projects', (r) => r.fulfill({ json: data }));
