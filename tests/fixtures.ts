@@ -54,7 +54,8 @@ export interface Repo { name: string; private?: boolean; pushed_at?: string; cre
 export type Files = Record<string, Record<string, string>>; // repo → path → text
 export type Fails = Record<string, number>; // repo (or "list", "projects", "commits:<repo>") → HTTP status
 
-export function mockGithub({ repos, files, fails = {}, projectsJson }: { repos: Repo[]; files: Files; fails?: Fails; projectsJson?: string }) {
+// snapshotAt: the date the commits API answers for backlogkit's ALL_*.md files (BL-41).
+export function mockGithub({ repos, files, fails = {}, projectsJson, snapshotAt }: { repos: Repo[]; files: Files; fails?: Fails; projectsJson?: string; snapshotAt?: string }) {
   const calls: { url: string; headers: Record<string, string> }[] = [];
   const fetchImpl = async (input: string | URL | Request, init?: RequestInit) => {
     const url = String(input);
@@ -73,7 +74,9 @@ export function mockGithub({ repos, files, fails = {}, projectsJson }: { repos: 
     if (c) {
       const repo = c[1]!;
       if (fails[`commits:${repo}`]) return text('{}', fails[`commits:${repo}`]);
-      if (new URLSearchParams(c[2]).get('path') !== 'FEATURE_BACKLOG.md') return text('unexpected path', 500);
+      const path = new URLSearchParams(c[2]).get('path') ?? '';
+      if (repo === 'backlogkit' && /^ALL_\w+\.md$/.test(path)) return text(JSON.stringify(snapshotAt ? [{ commit: { committer: { date: snapshotAt } } }] : []));
+      if (path !== 'FEATURE_BACKLOG.md') return text('unexpected path', 500);
       const date = repos.find((r) => r.name === repo)?.backlog_changed;
       return text(JSON.stringify(date ? [{ commit: { committer: { date } } }] : []));
     }

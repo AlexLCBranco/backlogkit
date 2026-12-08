@@ -18,6 +18,7 @@ import { CodeBox } from './CodeBox';
 import { OrderPage } from './OrderPage';
 import { LastSessions, YourTurn } from './SessionsToRun';
 import { ListHealth } from './ListHealth';
+import { AddedToday, CardAdded } from './AddedToday';
 import { ReasonSelect } from './ReasonSelect';
 import { codePrefixes, lookupCode, parseCode } from './code';
 import { ANSWER_MAX, answerLines, moreText, nothingText, type AnswerLine } from './answer';
@@ -179,6 +180,7 @@ export function Card({ p, onOpen, sort, unblock = 0 }: { p: Project; onOpen?: ()
           </>
         )}
       </p>
+      <CardAdded p={p} />
     </article>
   );
 }
@@ -724,6 +726,7 @@ export function Home({ data, q, selected: valid, sort, now }: { data: Data; q: s
       <SelectionStyle store={selection} />
       <SelectionBar store={selection} text={copyText} />
       <ListHealth data={data} sort={sort} />
+      {!searching && <AddedToday data={data} selected={valid} sort={sort} now={today} />}
       <SearchBox q={q} selected={valid} sort={sort} />
       {code ? <CodeBox query={code} hits={codeHits} /> : searching && <AnswerBox q={q} lines={answerLines(visible, visibleIdeas, items)} sort={sort} />}
       {!searching && <YourTurn data={data} sort={sort} selected={valid} answers={grouped(answers)} answerCount={answers.length} />}

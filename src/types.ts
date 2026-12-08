@@ -1,6 +1,8 @@
 // What /api/projects answers (lib/github.mjs: loadAll).
+import type { AddedToday } from '../lib/added.mjs';
 import type { BuiltDay, Counts, Idea, Report, Section, SuiteRecord } from '../lib/lists.mjs';
 
+export type { AddedToday, AddedItem, AddedIdea } from '../lib/added.mjs';
 export type { Report, Why, BlockedNote, BuiltDay, BuiltItem, Counts, Duration, Estimate, Idea, PlannedItem, Section, SuiteRecord } from '../lib/lists.mjs';
 
 export interface Project {
@@ -25,6 +27,8 @@ export interface Project {
   suite: SuiteRecord | null;
   /** BL-30: REPORTS.md's newest reports (none when the repo has no such file). */
   reports: Report[];
+  /** BL-41: what was added to its lists since the last daily snapshot; null = can't tell. */
+  addedToday?: AddedToday | null;
   /** BL-37: the repo's item ID letters ("BL"), or null. */
   prefix: string | null;
   /** BL-40: the highest item number the repo's lists name (0 when it declares no ID letters). */
@@ -43,6 +47,8 @@ export interface Data {
   problems: string[];
   /** UNASSIGNED_IDEAS.md in this repo (BL-7): file = it exists. */
   unassigned: { file: boolean; ideas: Idea[] };
+  /** BL-41: the last daily snapshot: readable = the plan and built files were read; ideas = so was ALL_IDEAS.md; since = its commit time. */
+  snapshot?: { readable: boolean; ideas: boolean; since: string | null };
   projects: Project[];
   /** One-click moves are set up on the server (BL-11: OWNER_PASSWORD and GITHUB_WRITE_TOKEN). */
   canMove?: boolean;

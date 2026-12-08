@@ -373,6 +373,21 @@ a.id-link:hover { text-decoration: underline; }
 .health-row { margin: 3px 0; color: var(--text); }
 .health-row select.reason, .health-row .copy-msg, .health-row .move { margin-left: 6px; }
 .health-how { margin: 4px 0 0; }
+/* BL-41: "Added today", right under the health line; the same list on a project card. */
+.added { margin: 0 0 10px; font-size: 0.9em; }
+.added-unknown, .added-stale { color: var(--warn); }
+.added-stale { margin: 4px 0 0; }
+.added-some { border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
+.added-some > summary, .card-added > summary { cursor: pointer; font-weight: 600; }
+.added-since, .added-help, .added-note { margin: 4px 0 0; }
+.added > .added-note:first-child { margin-top: 0; }
+.added-group h3 { margin: 10px 0 2px; font-size: 1em; }
+.added-items { margin: 0; padding-left: 18px; }
+.added-items li { margin: 2px 0; overflow-wrap: anywhere; }
+.added-items .id { color: var(--muted); }
+.added-built { margin-left: 6px; color: var(--ok); }
+.added-ideas-head { margin: 6px 0 2px; }
+.card-added { margin: 6px 0 0; font-size: 0.9em; }
 
 /* BL-39: the big search box on top of Home, and the one-line answers while searching words. */
 .big-search { display: flex; align-items: center; gap: 8px; margin: 0 0 14px; padding: 0 6px 0 14px; height: 48px; border-radius: 10px; border: 1px solid #34466e; background: var(--panel); color: var(--muted); }

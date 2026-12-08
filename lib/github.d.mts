@@ -1,3 +1,4 @@
+import type { AddedToday } from './added.mjs'
 import type { BuiltDay, Counts, Idea, Section, SuiteRecord } from './lists.mjs'
 
 export const OWNER: string
@@ -24,6 +25,8 @@ export interface LoadedProject {
   latestVersion: string | null
   latestBuiltDate: string | null
   suite: SuiteRecord | null
+  /** BL-41: what was added to its lists since the last daily snapshot; null = can't tell. */
+  addedToday: AddedToday | null
   /** BL-37: the repo's item ID letters ("BL"), or null. */
   prefix: string | null
   /** BL-40: the highest item number the repo's lists name (0 when it declares no ID letters). */
@@ -35,7 +38,7 @@ export interface LoadedProject {
   counts: Counts
 }
 
-export interface Loaded { generatedAt: string; tokenSet: boolean; owner: string; problems: string[]; unassigned: { file: boolean; ideas: Idea[] }; projects: LoadedProject[] }
+export interface Loaded { generatedAt: string; tokenSet: boolean; owner: string; problems: string[]; unassigned: { file: boolean; ideas: Idea[] }; snapshot: { readable: boolean; ideas: boolean; since: string | null }; projects: LoadedProject[] }
 
 export function makeGithub(opts?: { token?: string; fetchImpl?: typeof fetch }): {
   repos(): Promise<Array<{ name: string; html_url: string; private: boolean; pushed_at?: string; created_at?: string; default_branch?: string; archived?: boolean }>>

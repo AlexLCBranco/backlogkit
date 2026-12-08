@@ -2,6 +2,30 @@
 
 Claude Code's end-of-run reports, newest first (rules: CLAUDE.md, "Feature backlog, built list and ideas").
 
+## 2026-12-08 — Batch A: BL-41
+
+**Built**
+- BL-41 — Each project says how many items were added to its plan today (v1.39.0). Home, under the "Lists" line: "Added today: 27 in
+  3 projects · Ideas added today: 3" (hidden at 0). A click opens the list by project ("bettracker · 12", then each `ID — title`, "built"
+  on the shipped ones), with "Since 06:17 today (the last daily snapshot)" in your time and the help line. With one project chosen it
+  counts that project; each card on Projects has its own "Added today: 12". `/api/projects` returns `addedToday` per project and
+  `snapshot`; the snapshot is read in the same round (up to 6 more GitHub requests per round, none per visitor).
+- The daily run now also writes `ALL_IDEAS.md`. Until its first run the site says "Can't tell which ideas were added today yet."
+- Can't tell is never 0: an unreadable snapshot says "Can't tell what was added today" with "Make a new copy" (the all-built run on
+  GitHub); a project unread now or by the snapshot is named.
+- Added beyond the spec, said here: when the snapshot is older than 36 hours the open list says "That is more than a day ago, so this
+  list holds more than today." with the same link. Items with no ID are not counted (nothing to compare).
+
+**Needs you**
+- The daily snapshot is not daily. The `ALL_BUILT_TOKEN` secret is empty in this repo, so the run reads GitHub with no login and is
+  often refused (7 Dec: "GitHub repo list not read: HTTP 403", nothing written). The last snapshot is from 6 Dec 17:57 UTC, so today
+  the line says "Added today: 38 in 6 projects" (everything since 6 Dec). Fix: set the secret (Settings → Secrets → Actions), then
+  run all-built once. The run also starts hours after 09:17 UTC (17:57–22:58 on the last four days).
+- selfchat shows 13 "added": it is in no snapshot yet. The first good run settles it.
+
+**Blocked** none · **Ideas added** none · **By hand** nothing · **Batches waiting** none (Ready is empty)
+- Suite: 331 unit + 63 e2e passed (3 live-only skipped), ~0.9 min.
+
 ## 2026-12-07 — Batch A: BL-40
 
 **Built**

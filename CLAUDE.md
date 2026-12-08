@@ -55,7 +55,7 @@ never reused. Work shipped without a backlog item (a direct request, a fix) gets
 `- title (v<version>)`. Housekeeping the owner can't see (handoff notes, pins, test-only or CI fixes, docs) goes under a
 `### Internal` subheading at the bottom of that day, not in the main list. The same format is used in every one of
 the owner's repos, so they can be merged into one `ALL_BUILT.md`.
-`ALL_BUILT.md` and `ALL_BACKLOG.md` are generated here by `scripts/all-built.mjs` (the `all-built` workflow, daily and on
+`ALL_BUILT.md`, `ALL_BACKLOG.md` and `ALL_IDEAS.md` (the daily snapshot "Added today" compares with, BL-41) are generated here by `scripts/all-built.mjs` (the `all-built` workflow, daily and on
 demand) from every repo on GitHub plus `projects.json`. Never edit them by hand.
 Time estimates (BL-8; the site shows them):
 - Each planned item carries a line `**Estimate:** build ~N min · suite ~M min` (build = a Claude Code session building

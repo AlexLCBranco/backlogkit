@@ -2,7 +2,11 @@
 
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 New entries name their backlog ID (see CLAUDE.md, "Feature backlog, built list and ideas").
-Suite time: last ~0.8 min (2026-12-07) · longest ~1.0 min (2026-12-06)
+Suite time: last ~0.9 min (2026-12-08) · longest ~1.0 min (2026-12-06)
+
+## 2026-12-08
+- BL-41 — Each project says how many items were added to its plan today (v1.39.0) (took 8 min, suite 0.9 min)
+  Under the "Lists" line, Home says "Added today: 27 in 3 projects" (hidden at 0); a click lists them by project as "ID — title", with "built" on the shipped ones, "Since 06:17 today (the last daily snapshot)" and a line on what to count them against; each project's card has its own "Added today: 12", and new ideas are counted apart.
 
 ## 2026-12-07
 - BL-40 — A feature that vanished from every list is flagged (v1.38.0) (took 8 min, suite 0.8 min)
