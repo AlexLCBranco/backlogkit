@@ -10,7 +10,7 @@ import type { Data, Estimate, Idea, Project } from './types';
 import { SiteVersion } from './SiteVersion';
 import { BUILD_INFO } from './build-info';
 import { CopyButton, CopyMessage } from './CopyButton';
-import { BATCH_HELP, batchChoices, batchesOf, batchName, batchPlaces, batchRef, projectBatchLine, type Batch } from './batches';
+import { BATCH_HELP, batchChoices, batchesOf, batchName, batchPlaces, NO_BATCH_NOTE, batchRef, projectBatchLine, type Batch } from './batches';
 import { BatchMenu, dropBatch, dragged, setDragged } from './BatchMenu';
 import { BatchWarnings } from './BatchWarnings';
 import { batchProblems } from '../lib/moves.mjs';
@@ -522,7 +522,7 @@ function DoneGroup({ repo, items }: { repo: string; items: BoardItem[] }) {
 
 /**
  * "Will be built next" (BL-25): each project's items under batch headings, in file order. The top batch says "Next
- * session" and is drawn stronger; a Ready item with no letter is "No batch yet · built alone" in amber. Each heading
+ * session" and is drawn stronger; a Ready item with no letter is "Not in a batch yet · gets its own session" in amber. Each heading
  * copies what to type in a new Claude Code chat. `all` is every board item, so the top batch and the counts stay
  * right while a search or filter hides some items.
  */
@@ -580,6 +580,11 @@ function NextLane({ items, again, all }: { items: BoardItem[]; again: BoardItem[
                     <CopyMessage text={b.message} copy={b.copy} repo={repo} />
                     <BatchOrder repo={repo} b={b} first={runs[0] === b} last={runs.at(-1) === b} ready={again} />
                   </div>
+                  {!b.letter && (
+                    <p className="batch-note" data-testid="batch-note">
+                      {NO_BATCH_NOTE}
+                    </p>
+                  )}
                   {b.letter && <BatchWarnings repo={repo} letter={b.letter} problem={problems.get(b.letter)} />}
                   {list.map((i) => (
                     <ItemDetails key={i.key} item={i} first={false} drag />

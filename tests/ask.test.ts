@@ -66,7 +66,7 @@ describe('"Run these" (BL-42)', () => {
   it('a Held item that asks nothing and waits for nothing more gets its own row, after its project\'s batch row', () => {
     const rows = sessionsPlan(data, 'name-asc').rows;
     expect(rows.map((r) => [r.repo, r.label, r.items.map((i) => i.id), r.message, r.why])).toEqual([
-      ['bettracker', 'No batch yet · BT-90', ['BT-90'], 'Build the backlog.', 'First in this project’s plan'],
+      ['bettracker', 'Not in a batch yet · BT-90', ['BT-90'], 'Build the backlog.', 'First in this project’s plan'],
       ['bettracker', 'BT-46 alone', ['BT-46'], 'Build BT-46.', 'Everything it waited for is built: gauntlet GT-23'],
       ['gauntlet', 'Batch A', ['GT-25'], 'Build the backlog.', 'First in this project’s plan'],
     ]);

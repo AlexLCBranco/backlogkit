@@ -2,9 +2,11 @@
 
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 New entries name their backlog ID (see CLAUDE.md, "Feature backlog, built list and ideas").
-Suite time: last ~0.9 min (2026-12-08) · longest ~1.0 min (2026-12-06)
+Suite time: last ~0.8 min (2026-12-08) · longest ~1.0 min (2026-12-06)
 
 ## 2026-12-08
+- BL-43 — "No batch yet · built alone" says what it means (v1.41.0) (took 3 min, suite 0.8 min)
+  An item nobody put in a batch is now under "Not in a batch yet · gets its own session", with one line saying what to do, and its button reads "Pick a batch ▾".
 - On a phone the six number tiles on Home sit three per row (v1.40.1) (took 3 min, suite 0.9 min)
   They were all in one row and the last one ("Done") could stick out of a narrow window; this also turns the CI check green again.
 - BL-42 — "Answer these" shows the question, and only real questions (v1.40.0) (took 11 min, suite 0.9 min)

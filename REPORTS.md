@@ -2,6 +2,22 @@
 
 Claude Code's end-of-run reports, newest first (rules: CLAUDE.md, "Feature backlog, built list and ideas").
 
+## 2026-12-08 — Batch A: BL-43
+
+**Built**
+- BL-43 — "No batch yet · built alone" says what it means (v1.41.0).
+  - Heading: "Not in a batch yet · gets its own session", with the line "Nobody picked a batch for this one. Pick one with the
+    button on the right, or leave it and it is built by itself." under it. Button: "Pick a batch ▾".
+  - Move messages: "<ID> is now on its own (not in a batch)." and "<ID> is already on its own (not in a batch)."
+  - The spec gave no words for five more places, so they follow the same words (say if you want others): the top-batch label
+    "Not in a batch yet · BT-90", the Build order tag "Not in a batch yet", the menu choice "On its own (not in a batch)",
+    search's "Planned · not in a batch", and "DM-5 (on its own) is now 3rd." in the order messages and warnings.
+  - The copied build text still says "(no batch)", as the spec asks.
+- Tests: the old words are in no file the site is built from and on no page; heading, line, button, both move messages.
+
+**Blocked:** nothing. **Ideas added:** none. **Batches still waiting:** none (Ready is empty).
+**To test by hand:** nothing.
+
 ## 2026-12-08 — Fix: number tiles on a phone, CI green again (v1.40.1)
 
 - Cause: the "three tiles per row on small screens" rule in `src/styles.css` came before the six-per-row rule, so it never

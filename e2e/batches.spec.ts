@@ -26,7 +26,11 @@ test.describe('batches (BL-25)', () => {
     await expect(heads.nth(0)).toContainText('Next session');
     await expect(heads.nth(1)).toContainText('Batch B · 1 item');
     await expect(heads.nth(1)).toContainText('2nd');
-    await expect(heads.nth(2)).toContainText('No batch yet · built alone');
+    await expect(heads.nth(2)).toContainText('Not in a batch yet · gets its own session');
+    // BL-43: one plain line under that heading, and only there; the old words are gone.
+    await expect(alpha.getByTestId('batch-note')).toHaveText(['Nobody picked a batch for this one. Pick one with the button on the right, or leave it and it is built by itself.']);
+    await expect(alpha.getByTestId('batch').nth(2).getByTestId('batch-note')).toBeVisible();
+    await expect(page.locator('body')).not.toContainText(/no batch yet|built alone|(no batch)/i);
     // Items sit under their batch, in file order.
     const ids = (n: number) => alpha.getByTestId('batch').nth(n).locator('summary .id').allTextContents();
     expect(await ids(0)).toEqual(['AL-1', 'AL-2']);
@@ -57,7 +61,7 @@ test.describe('batches (BL-25)', () => {
     await page.getByTestId('where-order').click();
     const row = (id: string) => page.locator(`[data-testid="order-row"][data-id="${id}"]`);
     await expect(row('AL-1').getByTestId('batch-tag')).toHaveText('Batch A');
-    await expect(row('AL-5').getByTestId('batch-tag')).toHaveText('No batch yet');
+    await expect(row('AL-5').getByTestId('batch-tag')).toHaveText('Not in a batch yet');
     await expect(row('AL-6')).toBeVisible();
     await expect(row('AL-6').getByTestId('batch-tag')).toHaveCount(0);
   });

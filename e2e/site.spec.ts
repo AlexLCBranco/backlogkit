@@ -255,7 +255,7 @@ test.describe('mocked GitHub', () => {
     await page.screenshot({ path: 'test-results/screens/bl39-home.png', fullPage: true }); // for the build report
     await box.fill('thing');
     const answer = page.getByTestId('answer-box');
-    await expect(answer.getByTestId('answer-line').first()).toHaveText('demo First thing Planned · no batch');
+    await expect(answer.getByTestId('answer-line').first()).toHaveText('demo First thing Planned · not in a batch');
     await expect(answer.getByTestId('answer-state').first()).toHaveCSS('font-weight', '700');
     expect((await answer.boundingBox())!.y).toBeLessThan((await page.getByTestId('lane-stuck').boundingBox())!.y);
     await page.screenshot({ path: 'test-results/screens/bl39-search.png' });

@@ -70,7 +70,7 @@ test.describe('change an item\'s batch (BL-27)', () => {
     await expect(menu.locator('[data-batch="B"]')).toContainText('Batch B · 2 items');
     await expect(menu.locator('[data-batch="B"]')).toContainText('AL-3 Stuck in B · AL-4 Open in B');
     await expect(menu.locator('[data-batch="new"]')).toContainText('New batch');
-    await expect(menu.locator('[data-batch="none"]')).toContainText('Built alone (no batch)');
+    await expect(menu.locator('[data-batch="none"]')).toContainText('On its own (not in a batch)');
 
     await menu.locator('[data-batch="B"]').click();
     await expect(page.getByTestId('notice')).toContainText('AL-1 is now in Batch B.');
@@ -110,6 +110,8 @@ test.describe('change an item\'s batch (BL-27)', () => {
     const { sent } = await ownerSite(page);
     await page.goto('/#/order');
     const row = (id: string) => page.locator(`[data-testid="order-row"][data-id="${id}"]`);
+    await expect(row('AL-5').getByTestId('batch-menu-button')).toHaveText('Pick a batch ▾'); // BL-43
+    await expect(page.locator('body')).not.toContainText(/no batch yet|built alone|(no batch)/i);
     await row('AL-5').getByTestId('batch-menu-button').click();
     await row('AL-5').locator('[data-batch="B"]').click();
     await expect(page.getByTestId('notice')).toContainText('AL-5 is now in Batch B.');
@@ -136,7 +138,7 @@ test.describe('choose which batch runs next (BL-28)', () => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     const { sent } = await ownerSite(page, 'demo', FILES);
     await page.goto('/');
-    await expect.poll(() => heads(page)).toEqual(['Batch A · 2 items | Next session', 'Batch B · 1 item | 2nd', 'Batch C · 1 item | 3rd', 'No batch yet · built alone | 4th']);
+    await expect.poll(() => heads(page)).toEqual(['Batch A · 2 items | Next session', 'Batch B · 1 item | 2nd', 'Batch C · 1 item | 3rd', 'Not in a batch yet · gets its own session | 4th']);
     const head = (letter: string) => page.getByTestId('lane-next').locator(`[data-testid="batch"][data-batch="${letter}"] [data-testid="batch-head"]`);
     await expect(head('A').getByTestId('run-next')).toHaveCount(0); // already first
     await expect(head('A').getByTestId('batch-up')).toBeDisabled();
@@ -145,7 +147,7 @@ test.describe('choose which batch runs next (BL-28)', () => {
     await head('C').getByTestId('run-next').click();
     await expect(page.getByTestId('notice')).toContainText('Batch C runs next.');
     expect(sent).toEqual([{ action: 'batch-order', repo: 'demo', batch: 'C', to: 'top' }]);
-    await expect.poll(() => heads(page)).toEqual(['Batch C · 1 item | Next session', 'Batch A · 2 items | 2nd', 'Batch B · 1 item | 3rd', 'No batch yet · built alone | 4th']);
+    await expect.poll(() => heads(page)).toEqual(['Batch C · 1 item | Next session', 'Batch A · 2 items | 2nd', 'Batch B · 1 item | 3rd', 'Not in a batch yet · gets its own session | 4th']);
     await head('C').getByTestId('copy-message').click();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('Build the backlog. backlogkit says the top batch is Batch C: DM-7. If you read a different top batch or different items on main, build nothing and tell me the difference.');
     await head('A').getByTestId('copy-message').click();
@@ -155,7 +157,7 @@ test.describe('choose which batch runs next (BL-28)', () => {
 
     await page.getByTestId('undo').click();
     await expect(page.getByTestId('notice')).toContainText('Undone');
-    await expect.poll(() => heads(page)).toEqual(['Batch A · 2 items | Next session', 'Batch B · 1 item | 2nd', 'Batch C · 1 item | 3rd', 'No batch yet · built alone | 4th']);
+    await expect.poll(() => heads(page)).toEqual(['Batch A · 2 items | Next session', 'Batch B · 1 item | 2nd', 'Batch C · 1 item | 3rd', 'Not in a batch yet · gets its own session | 4th']);
     await expect(page.getByTestId('session-row')).toContainText('Batch A');
   });
 
@@ -165,10 +167,10 @@ test.describe('choose which batch runs next (BL-28)', () => {
     const head = (letter: string) => page.getByTestId('lane-next').locator(`[data-testid="batch"][data-batch="${letter}"] [data-testid="batch-head"]`);
     await head('B').getByTestId('batch-up').click();
     await expect(page.getByTestId('notice')).toHaveText(/Batch B runs next\.\s*DM-3 waits for DM-1 \(Batch A\)\. It will be skipped if Batch B runs first\./);
-    await expect.poll(() => heads(page)).toEqual(['Batch B · 1 item | Next session', 'Batch A · 2 items | 2nd', 'Batch C · 1 item | 3rd', 'No batch yet · built alone | 4th']);
+    await expect.poll(() => heads(page)).toEqual(['Batch B · 1 item | Next session', 'Batch A · 2 items | 2nd', 'Batch C · 1 item | 3rd', 'Not in a batch yet · gets its own session | 4th']);
     await head('C').getByTestId('batch-down').click();
     await expect(page.getByTestId('notice')).toContainText('Batch C is now 4th.');
-    await expect.poll(() => heads(page)).toEqual(['Batch B · 1 item | Next session', 'Batch A · 2 items | 2nd', 'No batch yet · built alone | 3rd', 'Batch C · 1 item | 4th']);
+    await expect.poll(() => heads(page)).toEqual(['Batch B · 1 item | Next session', 'Batch A · 2 items | 2nd', 'Not in a batch yet · gets its own session | 3rd', 'Batch C · 1 item | 4th']);
     expect(sent).toEqual([{ action: 'batch-order', repo: 'demo', batch: 'B', to: 'up' }, { action: 'batch-order', repo: 'demo', batch: 'C', to: 'down' }]);
   });
 

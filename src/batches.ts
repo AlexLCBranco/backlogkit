@@ -94,8 +94,10 @@ export const sessionsLeft = (batches: Batch[]) => batches.filter((b) => b.open.l
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-/** A batch heading's name: "Batch A · 2 items", or "No batch yet · built alone". */
-export const batchName = (b: Pick<Batch, 'letter' | 'open'>) => (b.letter ? `Batch ${b.letter} · ${plural(b.open.length, 'item')}` : 'No batch yet · built alone');
+/** A batch heading's name: "Batch A · 2 items", or "Not in a batch yet · gets its own session". */
+export const batchName = (b: Pick<Batch, 'letter' | 'open'>) => (b.letter ? `Batch ${b.letter} · ${plural(b.open.length, 'item')}` : 'Not in a batch yet · gets its own session');
+/** BL-43: the line under a "Not in a batch yet" heading. */
+export const NO_BATCH_NOTE = 'Nobody picked a batch for this one. Pick one with the button on the right, or leave it and it is built by itself.';
 /** A project's heading in "Will be built next": "5 items · 3 sessions". */
 export const projectBatchLine = (batches: Batch[]) => `${plural(batches.reduce((n, b) => n + b.open.length, 0), 'item')} · ${plural(sessionsLeft(batches), 'session')}`;
 
@@ -118,7 +120,7 @@ export interface SessionRow {
   key: string;
   repo: string;
   letter: string | null;
-  /** "Batch A", or "No batch yet · <ID>". */
+  /** "Batch A", or "Not in a batch yet · <ID>". */
   label: string;
   items: SessionItem[];
   /** Blocked items of this batch that the chat will skip. */
@@ -218,7 +220,7 @@ function topRow(p: Project, ready: ReadyMember[], top: Batch<ReadyMember>, stuck
       key: `${p.repo}:${top.letter ?? top.items[0]!.id ?? top.items[0]!.key}`,
       repo: p.repo,
       letter: top.letter,
-      label: top.letter ? `Batch ${top.letter}` : `No batch yet · ${top.items[0]!.id ?? top.items[0]!.title}`,
+      label: top.letter ? `Batch ${top.letter}` : `Not in a batch yet · ${top.items[0]!.id ?? top.items[0]!.title}`,
       items: top.open.map((i) => ({ id: i.id, text: i.short ?? i.title })),
       skips: top.items.filter((i) => !builds(i)).map((i) => i.id ?? i.title),
       message: top.message,

@@ -42,8 +42,8 @@ function Row({ item, depth = 0, why = false, sort, choices }: { item: OrderItem;
       Batch {item.batch}
     </span>
   ) : (
-    <span className="tag batch-tag batch-tag-none" data-testid="batch-tag" title="This item has no batch letter: a chat builds it alone">
-      No batch yet
+    <span className="tag batch-tag batch-tag-none" data-testid="batch-tag" title="Nobody picked a batch for this one: it gets its own session">
+      Not in a batch yet
     </span>
   );
   const missing = item.waits?.refs.filter((r) => r.state === 'missing') ?? [];

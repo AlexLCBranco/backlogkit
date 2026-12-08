@@ -39,7 +39,7 @@ export function plannedState(i: BoardItem, all: BoardItem[]): string {
     if (asksOwner(i.blockedNote?.text) || !blockedIds(i.blockedNote?.text, i.id).length || !open.length) return 'Planned · needs your answer';
     return `Planned · waiting for ${open.join(', ')}`;
   }
-  if (!i.batch) return 'Planned · no batch';
+  if (!i.batch) return 'Planned · not in a batch';
   const batches = batchesOf(all.filter((x) => x.repo === i.repo && x.section === 'ready'));
   const b = batches.find((x) => x.items.some((m) => m.key === i.key));
   const place = b && batchPlaces(batches).get(b.key);

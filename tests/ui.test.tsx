@@ -298,7 +298,7 @@ describe('search answers "is it planned or built?" (BL-39)', () => {
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search' }), { target: { value: 'thing' } });
     expect(address()).toBe('#/?q=thing');
     expect(answer()).toEqual([
-      'demo First thing Planned · no batch',
+      'demo First thing Planned · not in a batch',
       'demo Stuck thing Planned · needs your answer',
       'demo Later thing Waiting for your OK',
       'demo Newest thing Built 17 Nov (v1.3.0)',
@@ -340,7 +340,7 @@ describe('search answers "is it planned or built?" (BL-39)', () => {
     expect(states).toMatchObject({
       'alpha AL-1': 'Planned · Batch A, next session',
       'alpha AL-4': 'Planned · Batch B, 2nd session',
-      'alpha AL-5': 'Planned · no batch',
+      'alpha AL-5': 'Planned · not in a batch',
       'alpha AL-3': 'Planned · needs your answer',
       'beta BE-1': 'Planned · waiting for AL-4',
       'alpha AL-6': 'Waiting for your OK',

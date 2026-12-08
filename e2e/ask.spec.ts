@@ -31,7 +31,7 @@ test.describe('Answer these: the question, and only real questions (BL-42)', () 
     const run = page.getByTestId('turn-run');
     await expect(run.locator('h3')).toHaveText('Run these (3)');
     const rows = run.getByTestId('session-row');
-    await expect(rows.locator('.session-label')).toHaveText(['No batch yet · BT-90', 'BT-46 alone', 'Batch A']);
+    await expect(rows.locator('.session-label')).toHaveText(['Not in a batch yet · BT-90', 'BT-46 alone', 'Batch A']);
     await expect(rows.getByTestId('row-why')).toHaveText(['First in this project’s plan', 'Everything it waited for is built: gauntlet GT-23', 'First in this project’s plan']);
     const bt46 = rows.nth(1);
     await expect(bt46).toHaveAttribute('data-repo', 'bettracker');

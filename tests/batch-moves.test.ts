@@ -50,7 +50,7 @@ describe('setBatch (BL-27)', () => {
     const out = setBatch({ backlog: FILE, id: 'DM-3', batch: 'none' });
     expect(ready(out.backlog)).toEqual(['DM-1:A', 'DM-2:A', 'DM-4:B', 'DM-5:-', 'DM-3:-']);
     expect(out.backlog).toContain('### DM-3 — Title DM-3\n**In short:** DM-3 in plain words.\nBlocked: waits for DM-1\nSpec text.\n\n\n## Held');
-    expect(out.message).toBe('DM-3 is now built alone (no batch).');
+    expect(out.message).toBe('DM-3 is now on its own (not in a batch).');
   });
   it('keeps CRLF files CRLF', () => {
     const out = setBatch({ backlog: FILE.replace(/\n/g, '\r\n'), id: 'DM-1', batch: 'B' });
@@ -60,7 +60,7 @@ describe('setBatch (BL-27)', () => {
     expect(() => setBatch({ backlog: FILE, id: 'DM-6', batch: 'A' })).toThrow('DM-6 is waiting for your OK, so it cannot be in a batch yet. Give it your OK first.');
     expect(() => setBatch({ backlog: FILE, id: 'DM-9', batch: 'A' })).toThrow(/DM-9 is not in FEATURE_BACKLOG.md any more/);
     expect(() => setBatch({ backlog: FILE, id: 'DM-1', batch: 'A' })).toThrow('DM-1 is already in Batch A.');
-    expect(() => setBatch({ backlog: FILE, id: 'DM-5', batch: 'none' })).toThrow('DM-5 is already built alone (no batch).');
+    expect(() => setBatch({ backlog: FILE, id: 'DM-5', batch: 'none' })).toThrow('DM-5 is already on its own (not in a batch).');
     expect(() => setBatch({ backlog: FILE, id: 'DM-1', batch: 'Q' })).toThrow('There is no Batch Q under Ready. Pick "New batch" instead.');
     expect(() => setBatch({ backlog: FILE, id: 'DM-1', batch: 'AB' })).toThrow(/is not a batch/);
   });

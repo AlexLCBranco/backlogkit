@@ -29,7 +29,7 @@ describe('orderBatch (BL-28)', () => {
   it('a no-letter item moves as a batch of its own, named by its ID', () => {
     const out = run('DM-5', 'up');
     expect(out.backlog).toBe(orderFile(['DM-1', 'DM-2', 'DM-3', 'DM-4', 'DM-5', 'DM-7']));
-    expect(out.message).toBe('DM-5 (built alone) is now 3rd.');
+    expect(out.message).toBe('DM-5 (on its own) is now 3rd.');
   });
   it('up / down skip a batch whose items are all blocked (no chat builds it)', () => {
     const f = orderFile(['DM-1', 'DM-2', 'DM-3', 'DM-7', 'DM-5']); // B is only DM-3, which is blocked
@@ -39,7 +39,7 @@ describe('orderBatch (BL-28)', () => {
   it('refuses in plain words: up on the first, down on the last, top on the first, unknown batch', () => {
     expect(() => run('A', 'up')).toThrow('Batch A is already first.');
     expect(() => run('A', 'top')).toThrow('Batch A is already first.');
-    expect(() => run('DM-5', 'down')).toThrow('DM-5 (built alone) is already last.');
+    expect(() => run('DM-5', 'down')).toThrow('DM-5 (on its own) is already last.');
     expect(() => run('Q', 'up')).toThrow('Batch Q is not under Ready any more. Reload the page.');
     expect(() => run('A', 'left' as 'up')).toThrow(/is not a place/);
   });

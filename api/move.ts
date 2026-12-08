@@ -155,7 +155,7 @@ export async function move(req: MoveRequest, { token, fetchImpl = fetch, now = (
       const head = await gh.head(repo);
       const [backlog, ideas] = await Promise.all([gh.file(repo, FILES.backlog, head.sha), gh.file(repo, FILES.ideas, head.sha)]);
       const out = setBatch({ backlog, id, batch });
-      const after = await gh.commit(repo, head, { [FILES.backlog]: out.backlog }, `backlogkit: ${id} → ${out.letter ? `Batch ${out.letter}` : 'no batch'}`);
+      const after = await gh.commit(repo, head, { [FILES.backlog]: out.backlog }, `backlogkit: ${id} → ${out.letter ? `Batch ${out.letter}` : 'not in a batch'}`);
       return { ok: true, message: out.message, updates: [projectUpdate(repo, out.backlog, ideas)], undo: { repo, before: head.sha, after } };
     });
   }

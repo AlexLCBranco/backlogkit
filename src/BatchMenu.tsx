@@ -65,7 +65,7 @@ export function BatchMenu({ repo, id, current, choices, children }: { repo: stri
         disabled={busy}
         onClick={() => setOpen(!open)}
       >
-        {busy ? '…' : current ? `Batch ${current}` : 'No batch'} ▾
+        {busy ? '…' : current ? `Batch ${current}` : 'Pick a batch'} ▾
       </button>
       {open && (
         <div className="batch-menu" role="menu" aria-label={`Batch for ${id}`} data-testid="batch-menu">
@@ -87,7 +87,7 @@ export function BatchMenu({ repo, id, current, choices, children }: { repo: stri
             <span className="choice-items">A chat of its own, after the others.</span>
           </button>
           <button type="button" role="menuitemradio" aria-checked={!current} disabled={busy || !current} data-testid="batch-choice" data-batch="none" onClick={() => void pick('none')}>
-            <span className="choice-name">Built alone (no batch){!current && <span className="choice-now"> · {id} is here now</span>}</span>
+            <span className="choice-name">On its own (not in a batch){!current && <span className="choice-now"> · {id} is here now</span>}</span>
             <span className="choice-items">A chat builds just this item.</span>
           </button>
         </div>

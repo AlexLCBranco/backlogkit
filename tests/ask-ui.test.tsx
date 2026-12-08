@@ -67,7 +67,7 @@ describe('"Run these" (BL-42)', () => {
     show();
     const rows = within(run()).getAllByTestId('session-row');
     expect(rows.map((r) => [r.dataset.repo, r.querySelector('.session-label')!.textContent, within(r).getByTestId('row-why').textContent])).toEqual([
-      ['bettracker', 'No batch yet · BT-90', 'First in this project’s plan'],
+      ['bettracker', 'Not in a batch yet · BT-90', 'First in this project’s plan'],
       ['bettracker', 'BT-46 alone', 'Everything it waited for is built: gauntlet GT-23'],
       ['gauntlet', 'Batch A', 'First in this project’s plan'],
     ]);

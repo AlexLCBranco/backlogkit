@@ -289,6 +289,7 @@ button.copy-order[data-copied] { color: var(--ok); border-color: #2c5a3e; }
 .batch-top .batch-when { color: var(--accent); font-weight: 600; }
 .batch-none { border-color: #5a4a22; }
 .batch-none .batch-name { color: var(--warn); }
+.batch-note { margin: 0 2px 6px; color: var(--muted); font-size: 12.5px; }
 .batch .bitem:first-of-type { border-top: none; }
 button.copy-msg { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; padding: 2px 9px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); font: 12.5px ui-monospace, 'Cascadia Mono', Consolas, monospace; cursor: pointer; }
 button.copy-msg:hover { border-color: var(--accent); }

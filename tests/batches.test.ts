@@ -23,7 +23,7 @@ describe('batches of a project (BL-25)', () => {
     ]);
     expect(sessionsLeft(b)).toBe(3);
     expect(projectBatchLine(b)).toBe('4 items · 3 sessions');
-    expect(b.map(batchName)).toEqual(['Batch A · 2 items', 'Batch B · 1 item', 'No batch yet · built alone']);
+    expect(b.map(batchName)).toEqual(['Batch A · 2 items', 'Batch B · 1 item', 'Not in a batch yet · gets its own session']);
   });
 
   it('Held items have no batch, even with a Batch line', () => {
