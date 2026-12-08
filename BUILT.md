@@ -5,6 +5,8 @@ New entries name their backlog ID (see CLAUDE.md, "Feature backlog, built list a
 Suite time: last ~0.9 min (2026-12-08) · longest ~1.0 min (2026-12-06)
 
 ## 2026-12-08
+- On a phone the six number tiles on Home sit three per row (v1.40.1) (took 3 min, suite 0.9 min)
+  They were all in one row and the last one ("Done") could stick out of a narrow window; this also turns the CI check green again.
 - BL-42 — "Answer these" shows the question, and only real questions (v1.40.0) (took 11 min, suite 0.9 min)
   Every row under "Answer these" says "Asks you 3 things" and shows each question word for word with its own Answer button; an item that asks nothing and has nothing left to wait for is under "Run these" instead, with "Build BT-46." to copy, and every row there says why it is there.
 - BL-41 — Each project says how many items were added to its plan today (v1.39.0) (took 8 min, suite 0.9 min)

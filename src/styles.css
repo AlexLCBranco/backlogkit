@@ -20,7 +20,7 @@ a:hover { text-decoration: underline; }
 .muted { color: var(--muted); }
 
 main { padding: 10px 24px 48px; max-width: 1600px; margin: 0 auto; }
-@media (max-width: 700px) { main { padding: 10px 12px 48px; } .strip { grid-template-columns: repeat(3, 1fr); } }
+@media (max-width: 700px) { main { padding: 10px 12px 48px; } }
 h2 { font-size: 16px; margin: 18px 0 10px; }
 h3 { font-size: 15px; margin: 0; }
 h4 { font-size: 13px; margin: 14px 0 6px; color: var(--muted); text-transform: none; }
@@ -94,6 +94,9 @@ ul.idea-list li { margin: 3px 0; }
 main:has(.board-page) { max-width: none; }
 .board { display: flex; flex-direction: column; gap: 14px; }
 .strip { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; margin: 4px 0 14px; }
+/* Small screens: three tiles per row. This rule must come after the one above, or that one wins and all six stay in one
+   row (they did, and stuck out of a 390 px window with wider fonts). minmax(0, …): a long label wraps, never widens. */
+@media (max-width: 700px) { .strip { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .strip-n { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 8px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--text); font: inherit; cursor: pointer; }
 .strip-n:hover { border-color: #3d4556; background: var(--panel-2); }
 .strip-n:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

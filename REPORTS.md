@@ -2,6 +2,17 @@
 
 Claude Code's end-of-run reports, newest first (rules: CLAUDE.md, "Feature backlog, built list and ideas").
 
+## 2026-12-08 — Fix: number tiles on a phone, CI green again (v1.40.1)
+
+- Cause: the "three tiles per row on small screens" rule in `src/styles.css` came before the six-per-row rule, so it never
+  applied. At 390 px all six tiles were in one row with 5 px to spare on Windows; CI's Linux fonts are wider, so "Done" stuck out
+  22 px and `e2e/nav.spec.ts` ("390 px wide … no sideways scroll") failed on every push since BL-34 added the sixth tile
+  (2026-12-06). A red test job also made CI skip its live smoke job.
+- Fix: the small-screen rule now comes after, so a phone shows three tiles per row.
+- Test: a new e2e test checks three per row at 390 px, and no sideways scroll on any page with wider letters (stands in for
+  other fonts). It fails on the old styles.
+- To test by hand: nothing.
+
 ## 2026-12-08 — Batch A: BL-42
 
 **Built**

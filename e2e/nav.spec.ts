@@ -208,6 +208,25 @@ test.describe('shared layout (BL-19)', () => {
     }
   });
 
+  test('390 px wide: the number tiles are three per row, and wider letters (other fonts) still cause no sideways scroll', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.goto('/#/');
+    await ready(page);
+    const tops = await page.getByTestId('strip').locator('button').evaluateAll((bs) => bs.map((b) => Math.round(b.getBoundingClientRect().top)));
+    expect(tops).toHaveLength(6);
+    expect(new Set(tops.slice(0, 3)).size).toBe(1);
+    expect(new Set(tops.slice(3)).size).toBe(1);
+    expect(tops[3]!).toBeGreaterThan(tops[0]!);
+    // CI's fonts are wider than Windows' ones: stand in for them with wider letters on every page.
+    for (const hash of PAGES) {
+      await page.goto('/' + hash);
+      await ready(page);
+      await page.addStyleTag({ content: '* { letter-spacing: 0.6px !important; }' });
+      const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(wide, hash).toBeLessThanOrEqual(0);
+    }
+  });
+
   test('390 px wide: the header fits, every place visible, no hamburger, no sideways scroll', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 800 });
     for (const hash of [...PAGES, '#/ideas/later?p=demo']) {
