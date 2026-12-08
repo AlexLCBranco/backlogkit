@@ -668,7 +668,7 @@ describe('a clearer Stuck section (BL-24, was BL-21)', () => {
     const box = screen.getByTestId('your-turn');
     expect(box.querySelector('h2')!.textContent).toBe('Your turn');
     expect(within(box).getAllByTestId(/^turn-/).map((p) => p.dataset.testid)).toEqual(['turn-answer', 'turn-run']);
-    expect(within(box).getAllByTestId(/^turn-/).map((p) => p.querySelector('h3')!.textContent)).toEqual(['Answer these (1)', 'Run these (2)']);
+    expect(within(box).getAllByTestId(/^turn-/).map((p) => p.querySelector('h3')!.textContent)).toEqual(['Answer these (1)', 'Run these (4)']); // BL-42: FK-61 and FK-62 (Held, all they waited for is built) each get a row
     // Above the numbers and the lanes.
     expect(box.compareDocumentPosition(screen.getByTestId('strip')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     // The question card has its project, sentence, question and Answer (locked: how to answer).

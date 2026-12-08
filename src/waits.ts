@@ -3,6 +3,7 @@
 // named ID has shipped the stuck item is "ready to go again" (BL-24: Stuck shows it in its own group, with a ✓/⏳ checklist
 // and an Unstick button that fills in the owner's answer box). The site only edits a repo when the owner saves.
 import type { Data } from './types';
+import { noteQuestions } from '../lib/lists.mjs';
 
 const ID_IN_TEXT = /\b[A-Z]{1,4}-\d+[a-z]?\b/g;
 
@@ -82,8 +83,24 @@ export interface Waits {
   question?: boolean;
 }
 
-/** A Blocked note that asks the owner something. One that only names items ("waits for footykit FK-76") has no "?". */
-export const asksOwner = (note: string | null | undefined): boolean => String(note ?? '').includes('?');
+/**
+ * A Blocked note that asks the owner something. One that only names items ("waits for footykit FK-76") has no "?".
+ * BL-42: only a "?" that ends a word counts, not one inside a web address ("/?date=2026-12-08").
+ */
+export const asksOwner = (note: string | null | undefined): boolean => noteQuestions(note).length > 0;
+
+/** BL-42: what an "Answer these" row asks: every question, word for word; a note with no question is shown whole. */
+export function askLines(note: string | null | undefined): { questions: string[]; asks: boolean } {
+  const questions = noteQuestions(note);
+  const whole = String(note ?? '').replace(/\s+/g, ' ').trim();
+  return questions.length ? { questions, asks: true } : { questions: whole ? [whole] : [], asks: false };
+}
+
+/** BL-42: the one plain line that says why a row is under "Answer these". */
+export const askWhy = (a: { questions: string[]; asks: boolean }): string =>
+  a.asks ? `Asks you ${a.questions.length} ${a.questions.length === 1 ? 'thing' : 'things'}` : 'It is stuck and asks nothing. Type what you decided.';
+/** BL-42: the same line for a row under "Run these" that was stuck. */
+export const BUILT_WHY = 'Everything it waited for is built';
 
 /** Ideas are numbered per repo (I-1 is in many), so an ID found in several repos means the stuck item's own repo first. */
 const pick = <T>(list: T[], repoOf: (x: T) => string | null, own: string): T => list.find((x) => repoOf(x) === own) ?? list[0]!;

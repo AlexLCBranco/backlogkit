@@ -8,7 +8,7 @@
 // it never writes a letter.
 import type { Data, Estimate, Project } from './types';
 import { sortProjects, type SortKey } from './sort';
-import { asksOwner, blockedIds, codeIndex, stuckCardId, waitRef, waitsFor, type CodeIndex } from './waits';
+import { BUILT_WHY, asksOwner, blockedIds, codeIndex, stuckCardId, waitRef, waitsFor, type CodeIndex } from './waits';
 import { estimateTotal, formatDuration } from '../lib/lists.mjs';
 import { batchProblems, ordinal, type BatchProblem } from '../lib/moves.mjs';
 
@@ -134,6 +134,8 @@ export interface SessionRow {
   ids: string[];
   /** BL-29: too big for one chat, or in two places in the file; undefined when fine. */
   problem?: BatchProblem;
+  /** BL-42: one plain line on why the row is here. */
+  why: string;
 }
 export interface WaitingProject {
   repo: string;
@@ -189,12 +191,20 @@ export function sessionsPlan(data: Data, sort: SortKey, selected: string[] = [])
   const stuck = data.projects.flatMap((p) => p.planned.filter((s) => s.kind !== 'other').flatMap((s) => s.items.filter((i) => i.blocked).map((i) => ({ repo: p.repo, i }))));
   for (const p of projects) {
     const ready = readyMembers(p, index);
-    if (!ready.length) continue;
     const top = batchesOf(ready).find((b) => b.top);
-    if (!top) {
-      waiting.push({ repo: p.repo, reasons: ready.map((i) => ({ id: i.id, ...waitReason(data, index, p.repo, i) })) });
-      continue;
-    }
+    if (ready.length && !top) waiting.push({ repo: p.repo, reasons: ready.map((i) => ({ id: i.id, ...waitReason(data, index, p.repo, i) })) });
+    if (top) rows.push(topRow(p, ready, top, stuck, index));
+    rows.push(...heldReadyRows(p, index));
+  }
+  return { rows, waiting };
+}
+
+type ReadyMember = ReturnType<typeof readyMembers>[number];
+type StuckItem = { repo: string; i: Project['planned'][number]['items'][number] };
+
+/** The row of a project's top batch. */
+function topRow(p: Project, ready: ReadyMember[], top: Batch<ReadyMember>, stuck: StuckItem[], index: CodeIndex): SessionRow {
+  {
     const ids = top.open.map((i) => i.id).filter((x): x is string => !!x);
     const inBatch = new Set(ids);
     const unblocks = stuck
@@ -204,7 +214,7 @@ export function sessionsPlan(data: Data, sort: SortKey, selected: string[] = [])
         return named.some((x) => inBatch.has(x)) && named.every((x) => inBatch.has(x) || (index.get(x)?.built.length ?? 0) > 0);
       })
       .map(({ repo, i }) => `${repo} ${i.id ?? i.title}`);
-    rows.push({
+    return {
       key: `${p.repo}:${top.letter ?? top.items[0]!.id ?? top.items[0]!.key}`,
       repo: p.repo,
       letter: top.letter,
@@ -217,9 +227,37 @@ export function sessionsPlan(data: Data, sort: SortKey, selected: string[] = [])
       unblocks,
       ids: top.items.map((i) => i.id).filter((x): x is string => !!x),
       ...(top.letter && batchProblems(ready).has(top.letter) ? { problem: batchProblems(ready).get(top.letter) } : {}),
+      why: 'First in this project’s plan',
+    };
+  }
+}
+
+/**
+ * BL-42: a "## Held" item whose Blocked line asks nothing and names only items that have shipped. It needs no answer:
+ * one chat builds it alone ("build BT-46"). Each one is its own row, right after its project's batch row.
+ */
+export function heldReadyRows(p: Project, index: CodeIndex): SessionRow[] {
+  const rows: SessionRow[] = [];
+  for (const i of p.planned.filter((s) => s.kind === 'held').flatMap((s) => s.items)) {
+    const waits = i.id && i.blocked ? waitsFor(i.blockedNote?.text, i.id, p.repo, index) : null;
+    if (!i.id || !waits?.ready) continue;
+    const built = waits.refs.map((r) => `${r.repo} ${r.id}`).join(', ');
+    rows.push({
+      key: `${p.repo}:${i.id}`,
+      repo: p.repo,
+      letter: null,
+      label: `${i.id} alone`,
+      items: [{ id: i.id, text: i.short ?? i.title }],
+      skips: [],
+      message: `Build ${i.id}.`,
+      copy: `Build ${i.id}. backlogkit says ${i.id} waited only for ${built}, and that is built now. If you read something else on main, build nothing and tell me the difference.`,
+      time: aboutTime([i]),
+      unblocks: [],
+      ids: [i.id],
+      why: `${BUILT_WHY}: ${built}`,
     });
   }
-  return { rows, waiting };
+  return rows;
 }
 
 // ---- BL-26: the "Started" tick, kept in this browser only ----

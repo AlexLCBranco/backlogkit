@@ -85,6 +85,7 @@ describe('Sessions to run (BL-26)', () => {
         time: 'about 30–40 min',
         unblocks: ['beta BE-2'],
         ids: ['AL-1', 'AL-2'],
+        why: 'First in this project’s plan',
       },
     ]);
   });

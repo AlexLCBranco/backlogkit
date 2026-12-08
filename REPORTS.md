@@ -2,6 +2,34 @@
 
 Claude Code's end-of-run reports, newest first (rules: CLAUDE.md, "Feature backlog, built list and ideas").
 
+## 2026-12-08 — Batch A: BL-42
+
+**Built**
+- BL-42 — "Answer these" shows the question, and only real questions (v1.40.0).
+  - Why BT-46 was there: its `Blocked:` note was read past the blank line into the spec text under it, and that text has a web
+    address with a "?" in it (`/?date=`), which counted as a question. Now a blank line ends the note, and only a "?" that ends a
+    word counts.
+  - Why GT-24 showed no question: a note that names an item (GT-25) showed only "Waits for". Now every row under "Answer these"
+    says "Asks you 3 things" and lists each question word for word, one per line, each with its own Answer button. Saving one
+    answer cuts that question from the `Blocked:` line and writes its own `**Answered**` line; the others stay open, no reload.
+  - A Held item that asks nothing and whose waits have all shipped gets its own row under "Run these", right after its
+    project's batch row: "BT-46 alone", the button "Build BT-46.", and "Everything it waited for is built: gauntlet GT-23".
+  - Every row under "Run these" says why it is there ("First in this project's plan").
+- Tests: 23 new unit and UI tests and 2 e2e tests on the two rows of the screenshot; they fail on the old code
+  ("Answer these (2)"). Full local suite: 354 unit, 65 e2e, 0.9 min.
+
+**My own calls (say if you want them different)**
+- A `Blocked:` line with no "?" that names no item (like "the owner picks a colour.") stays under "Answer these", shown whole,
+  with "It is stuck and asks nothing. Type what you decided.": no chat can build it until you answer.
+- A Ready item that is ready to go again is not given a row of its own: it is built with its batch, as before (BL-31).
+- The Held item also stays in "Waiting › Ready to go again" with its Unstick button, as before.
+- BL-42 had no `**Estimate:**` line. My guess was build ~40–60 min; it took less. The line was not written, since the item
+  left the backlog in the same commit.
+
+**Blocked**: none. **Ideas added**: none. **Batches still waiting**: none (Ready is empty).
+
+**To test by hand**: nothing.
+
 ## 2026-12-08 — Batch A: BL-41
 
 **Built**

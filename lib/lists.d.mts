@@ -21,6 +21,7 @@ export function parseInternalIds(text: string | null | undefined): string[]
 export function parseShort(body: string): string | null
 export function parseBatch(body: string): string | null
 export function parseBlocked(body: string): BlockedNote | null
+export function noteQuestions(note: string | null | undefined): string[]
 export function blockedSpan(lines: string[], from?: number, to?: number): { start: number; end: number; text: string } | null
 export function parseBuiltDays(text: string): BuiltDay[]
 export function parseBuilt(text: string): Record<string, string[]>

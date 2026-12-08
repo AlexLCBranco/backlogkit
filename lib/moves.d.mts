@@ -6,7 +6,8 @@ export function ideaToHeld(a: { ideasText: string | null; ideaId: string; backlo
 export function cutIdea(ideasText: string | null, ideaId: string): { ideas: string; text: string }
 export function heldToReady(a: { backlog: string | null; id: string }): { backlog: string; title: string }
 export const ALREADY_ANSWERED: string
-export function answerBlocked(a: { backlog: string | null; id: string; answer: string; date: string }): { backlog: string; question: string }
+export const QUESTION_CHANGED: string
+export function answerBlocked(a: { backlog: string | null; id: string; answer: string; date: string; question?: string }): { backlog: string; question: string; left: number }
 export const REASONS: string[]
 export function setWhy(ideasText: string | null, ideaId: string, why: string): { ideas: string; changed: boolean }
 export const LETTERS: string

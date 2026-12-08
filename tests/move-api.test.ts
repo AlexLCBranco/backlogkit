@@ -186,6 +186,23 @@ describe('/api/move (BL-11)', () => {
     expect(gh.calls.every((c) => c.auth === `Bearer ${TOKEN}`)).toBe(true);
   });
 
+  it('answer with a question: only that question is answered, and the message says how many are left (BL-42)', async () => {
+    const backlog = '## Ready\n\n### DM-9 — Nine\nBlocked: red or blue? big or small?\n';
+    const gh = fakeGithub({ demo: { ...demo(), 'FEATURE_BACKLOG.md': backlog } });
+    vi.stubGlobal('fetch', gh.fetchImpl);
+    const { move } = await import('../api/move');
+    const opts = { token: TOKEN, fetchImpl: gh.fetchImpl, now: () => new Date('2026-12-09T10:00:00Z') };
+    const one = await move({ action: 'answer', repo: 'demo', id: 'DM-9', answer: 'Blue.', question: 'red or blue?' }, opts);
+    expect(one.message).toBe('Answer saved for DM-9 in demo. It still asks you 1 thing.');
+    expect(gh.file('demo', 'FEATURE_BACKLOG.md')).toBe('## Ready\n\n### DM-9 — Nine\nBlocked: big or small?\n**Answered (2026-12-09):** red or blue? → Blue.\n');
+    expect(one.updates[0]!.planned![0]!.items[0]!.blocked).toBe(true);
+    await expect(move({ action: 'answer', repo: 'demo', id: 'DM-9', answer: 'x', question: 'red or blue?' }, opts)).rejects.toThrow('That question changed — reload');
+    const two = await move({ action: 'answer', repo: 'demo', id: 'DM-9', answer: 'Big.', question: 'big or small?' }, opts);
+    expect(two.message).toBe('DM-9 answered in demo');
+    expect(two.updates[0]!.planned![0]!.items[0]!.blocked).toBe(false);
+    expect(gh.log('demo')).toEqual(['backlogkit: answer DM-9', 'backlogkit: answer DM-9', 'init']);
+  });
+
   it('answer: refused when already answered, empty or too long; nothing written (BL-16)', async () => {
     const gh = fakeGithub({ demo: demo() });
     vi.stubGlobal('fetch', gh.fetchImpl);

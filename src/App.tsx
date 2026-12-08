@@ -22,7 +22,7 @@ import { AddedToday, CardAdded } from './AddedToday';
 import { ReasonSelect } from './ReasonSelect';
 import { codePrefixes, lookupCode, parseCode } from './code';
 import { ANSWER_MAX, answerLines, moreText, nothingText, type AnswerLine } from './answer';
-import { checkRow, codeIndex, readyText, stuckCardId, stuckGroup, stuckGroups, stuckSummary, unstickText } from './waits';
+import { askLines, askWhy, checkRow, codeIndex, readyText, stuckCardId, stuckGroup, stuckGroups, stuckSummary, unstickText } from './waits';
 import { MoveButton, NoticeBar, OwnerContext, OwnerControl, useOwner, useOwnerState } from './owner';
 import { saveSort, sortProjects, type SortKey } from './sort';
 import { estimateTotal, formatDuration, ideaMarkdown } from '../lib/lists.mjs';
@@ -214,7 +214,7 @@ export function ProjectsPage({ data, nav, go }: { data: Data; nav: Nav; go: (n: 
  * Answering a stuck item (BL-16): "Answer" opens a text box; Save writes the answer into the repo's
  * FEATURE_BACKLOG.md (one commit) and the item leaves Stuck. Locked: a line saying how to answer. Moves off: nothing.
  */
-function StuckAnswer({ item }: { item: BoardItem }) {
+function StuckAnswer({ item, question, n = 0 }: { item: BoardItem; question?: string; n?: number }) {
   const o = useOwner();
   // BL-24: a stuck item whose every wait has shipped gets "Unstick": the same box, filled in, still editable.
   const ready = !!item.waits?.ready;
@@ -224,7 +224,7 @@ function StuckAnswer({ item }: { item: BoardItem }) {
   const [busy, setBusy] = useState(false);
   if (!o.canMove || !item.id) return null;
   if (!o.unlocked)
-    return (
+    return n > 0 ? null : (
       <p className="muted answer-locked" data-testid="answer-locked">
         {ready ? 'Unlock as owner to unstick' : 'Unlock as owner to answer'}
       </p>
@@ -259,12 +259,12 @@ function StuckAnswer({ item }: { item: BoardItem }) {
         if (!text.trim()) return setErr('Type an answer first.');
         setBusy(true);
         setErr(null);
-        const error = await o.move({ action: 'answer', repo: item.repo, id: item.id!, answer: text });
+        const error = await o.move({ action: 'answer', repo: item.repo, id: item.id!, answer: text, ...(question ? { question } : {}) });
         setBusy(false);
         setErr(error); // on success the item has left Stuck and this form is gone
       }}
     >
-      <textarea aria-label={`Answer for ${item.id}`} rows={2} value={text} onChange={(e) => setText(e.target.value)} autoFocus />
+      <textarea aria-label={question ? `Answer for ${item.id}, question ${n + 1}` : `Answer for ${item.id}`} rows={2} value={text} onChange={(e) => setText(e.target.value)} autoFocus />
       <button type="submit" disabled={busy}>{busy ? '…' : 'Save'}</button>
       <button type="button" className="cancel" onClick={cancel} disabled={busy}>
         Cancel
@@ -278,8 +278,35 @@ function StuckAnswer({ item }: { item: BoardItem }) {
   );
 }
 
+/**
+ * BL-42: what a row under "Answer these" asks: one line on why it is there, then every question of its Blocked line,
+ * word for word, each with its own Answer box. A note that asks nothing is shown whole, with one box.
+ */
+function AskBlock({ item }: { item: BoardItem }) {
+  const ask = askLines(item.blockedNote?.text);
+  const several = ask.asks && ask.questions.length > 1;
+  return (
+    <div className="ask" data-testid="ask">
+      <p className="row-why" data-testid="row-why">{askWhy(ask)}</p>
+      <ul className="ask-list">
+        {(ask.questions.length ? ask.questions : [null]).map((q, n) => (
+          <li key={`${n}:${q ?? ''}`} data-testid="question">
+            {q ? (
+              <span className="blocked-note" data-testid="blocked-note">{q}</span>
+            ) : (
+              <span className="muted">Its “Blocked:” line is empty: it does not say why it is stuck.</span>
+            )}
+            <StuckAnswer item={item} question={several ? q! : undefined} n={n} />
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 function BoardLine({ item, first }: { item: BoardItem; first: boolean }) {
-  if (item.lane === 'stuck')
+  if (item.lane === 'stuck') {
+    const asks = stuckGroup(item.waits) === 'answer';
     return (
       <div
         id={item.id ? stuckCardId(item.repo, item.id) : undefined}
@@ -287,10 +314,12 @@ function BoardLine({ item, first }: { item: BoardItem; first: boolean }) {
         data-testid="stuck-card"
       >
         <ItemDetails item={item} first={false} />
+        {asks && <AskBlock item={item} />}
         {item.waits && <WaitsChecklist item={item} />}
-        <StuckAnswer item={item} />
+        {!asks && <StuckAnswer item={item} />}
       </div>
     );
+  }
   return <ItemDetails item={item} first={first} />;
 }
 
@@ -345,12 +374,6 @@ function ItemDetails({ item, first, drag = false }: { item: BoardItem; first: bo
             </BatchMenu>
           ) : (
             stuckTag
-          )}
-          {item.lane === 'stuck' && !item.waits && item.blockedNote && (
-            <span className="blocked-note" data-testid="blocked-note">
-              {item.blockedNote.text}
-              {item.blockedNote.date && <span className="note-date">{item.blockedNote.date}</span>}
-            </span>
           )}
         </span>
         {item.lane === 'waiting' && item.id && (

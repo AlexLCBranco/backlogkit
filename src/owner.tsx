@@ -9,7 +9,7 @@ export const OWNER_STORAGE_KEY = 'backlogkit.owner';
 
 export interface UndoRef { repo: string; before: string; after: string }
 export type MoveRequest =
-  | { action: 'idea' | 'ready' | 'answer' | 'reason'; repo: string; id: string; from?: 'unassigned'; answer?: string; why?: string }
+  | { action: 'idea' | 'ready' | 'answer' | 'reason'; repo: string; id: string; from?: 'unassigned'; answer?: string; question?: string; why?: string }
   | { action: 'batch'; repo: string; id: string; batch: string }
   | { action: 'unplan'; repo: string; id: string }
   | { action: 'batch-order'; repo: string; batch: string; to: 'top' | 'up' | 'down'; ready?: string[] }

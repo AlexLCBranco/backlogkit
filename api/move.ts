@@ -6,6 +6,7 @@
 //   { action: "reason", repo, id: "I-n", why }            → the idea's [why: …] tag set or removed ("none") (BL-17)
 //   { action: "reason", id: "U-n", why, from: "unassigned" } → the same in UNASSIGNED_IDEAS.md here
 //   { action: "answer", repo, id: "XX-n", answer }        → its Blocked note → "**Answered (date):** … → answer" (BL-16)
+//      with question: "<one question of the note>"     → only that question is answered; the others stay (BL-42)
 //   { action: "batch", repo, id: "XX-n", batch }          → the Ready item's batch: a letter, "new" or "none" (BL-27)
 //   { action: "batch-order", repo, batch, to, ready? }    → a Ready batch (letter, or the ID of a no-letter item) moved
 //                                                           as one block: "top", "up" or "down" (BL-28)
@@ -47,6 +48,8 @@ export interface MoveRequest {
   id?: string;
   from?: 'unassigned';
   answer?: string;
+  /** BL-42: the one question of the Blocked note this answer is for, word for word. */
+  question?: string;
   why?: string;
   batch?: string;
   to?: 'top' | 'up' | 'down';
@@ -197,9 +200,10 @@ export async function move(req: MoveRequest, { token, fetchImpl = fetch, now = (
     return withRetry(async () => {
       const head = await gh.head(repo);
       const [backlog, ideas] = await Promise.all([gh.file(repo, FILES.backlog, head.sha), gh.file(repo, FILES.ideas, head.sha)]);
-      const out = answerBlocked({ backlog, id, answer, date });
+      const out = answerBlocked({ backlog, id, answer, date, question: typeof req.question === 'string' ? req.question : undefined });
       await gh.commit(repo, head, { [FILES.backlog]: out.backlog }, `backlogkit: answer ${id}`);
-      return { ok: true, message: `${id} answered in ${repo}`, updates: [projectUpdate(repo, out.backlog, ideas)] };
+      const message = out.left ? `Answer saved for ${id} in ${repo}. It still asks you ${out.left} ${out.left === 1 ? 'thing' : 'things'}.` : `${id} answered in ${repo}`;
+      return { ok: true, message, updates: [projectUpdate(repo, out.backlog, ideas)] };
     });
   }
 

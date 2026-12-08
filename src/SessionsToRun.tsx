@@ -45,6 +45,7 @@ function Row({ row, started, toggle }: { row: SessionRow; started: Started[strin
           </ul>
           {row.skips.length > 0 && <p className="muted session-skips">The chat skips {row.skips.join(', ')}: stuck, so they are in “Your turn” or “Waiting”.</p>}
         </details>
+        <p className="row-why" data-testid="row-why">{row.why}</p>
         {row.letter && <BatchWarnings repo={row.repo} letter={row.letter} problem={row.problem} />}
       </div>
       <CopyMessage text={row.message} copy={row.copy} repo={row.repo} />
@@ -150,7 +151,7 @@ export function YourTurn({ data, sort, selected, answers, answerCount }: { data:
         </h3>
         {answerCount ? (
           <>
-            <p className="muted sessions-help">ⓘ These wait for you to decide something. Press Answer and type what you decided.</p>
+            <p className="muted sessions-help">ⓘ Each one asks you something. Read the question, press Answer under it and type what you decided.</p>
             {answers}
           </>
         ) : (
