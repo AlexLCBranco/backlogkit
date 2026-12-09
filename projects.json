@@ -47,6 +47,16 @@
       ]
     },
     {
+      "repo": "cartolakit",
+      "description": "Planning board for Cartola FC: power rankings, team on a pitch, round archive (public, in Portuguese)",
+      "url": null,
+      "status": "active",
+      "devices": [
+        "desktop",
+        "mobile"
+      ]
+    },
+    {
       "repo": "statmuse-builder",
       "description": "Builds NBA stat questions for StatMuse",
       "url": "https://statmuse-builder.vercel.app",
