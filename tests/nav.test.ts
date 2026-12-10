@@ -60,6 +60,7 @@ describe('the header', () => {
       ['Ideas', '#/ideas?p=demo', true],
       ['Built', '#/built?p=demo', false],
       ['Build order', '#/order?p=demo', false],
+      ['Graveyard', '#/graveyard', false],
     ]);
     expect(project!.items.map((i) => [i.label, hrefOf(i.to)])).toEqual([
       ['All projects', '#/ideas/later'],

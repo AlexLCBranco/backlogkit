@@ -16,6 +16,8 @@ import { BatchWarnings } from './BatchWarnings';
 import { batchProblems } from '../lib/moves.mjs';
 import { CodeBox } from './CodeBox';
 import { OrderPage } from './OrderPage';
+import { GraveyardPage } from './GraveyardPage';
+import { isDead, living } from './graveyard';
 import { LastSessions, YourTurn } from './SessionsToRun';
 import { ListHealth } from './ListHealth';
 import { AddedToday, CardAdded } from './AddedToday';
@@ -710,7 +712,7 @@ const grouped = (list: BoardItem[]) => list.map((i, n) => <BoardLine key={i.key}
  * The home page (BL-14): the number strip, then the five lanes in fixed order, for the projects chosen in the What
  * chips (BL-19: in the address). While searching, Done looks through every day and Ideas lists the matching ideas.
  */
-export function Home({ data, q, selected: valid, sort, now }: { data: Data; q: string; selected: string[]; sort: SortKey; now?: Date }) {
+export function Home({ data, all = data, q, selected: valid, sort, now }: { data: Data; all?: Data; q: string; selected: string[]; sort: SortKey; now?: Date }) {
   const searching = !!q.trim();
   const today = now ?? new Date();
   const cutoff = newCutoff(today);
@@ -718,8 +720,16 @@ export function Home({ data, q, selected: valid, sort, now }: { data: Data; q: s
   const [seen, setSeen] = useState<string[] | null>(loadSeen);
   const ideas = useMemo(() => boardIdeas(data, sort), [data, sort]);
   // A search that is exactly a code (BL-20): explained in a box on top; the results below are that code's items.
-  const code = useMemo(() => parseCode(q, data.projects.map((p) => p.repo), codePrefixes(data)), [data, q]);
-  const codeHits = useMemo(() => (code ? lookupCode(data, code, valid) : []), [data, code, valid]);
+  // BL-44: a dead project's code is still explained (with a line pointing to the Graveyard), but only when no living one has it.
+  const code = useMemo(() => parseCode(q, all.projects.map((p) => p.repo), codePrefixes(all)), [all, q]);
+  const codeHits = useMemo(() => {
+    if (!code) return [];
+    const hits = lookupCode(all, code, valid);
+    const dead = new Set(all.projects.filter(isDead).map((p) => p.repo));
+    const alive = hits.filter((h) => h.repo === null || !dead.has(h.repo));
+    return alive.length ? alive : hits;
+  }, [all, code, valid]);
+  const deadRepos = useMemo(() => all.projects.filter(isDead).map((p) => p.repo), [all]);
   const text = code ? code.code : q;
   const inRepo = (i: { repo: string | null }) => !code?.repo || i.repo === code.repo;
   const visible = items.filter((i) => inFilter(i, valid) && inRepo(i) && matches(i, text));
@@ -756,7 +766,7 @@ export function Home({ data, q, selected: valid, sort, now }: { data: Data; q: s
       <ListHealth data={data} sort={sort} />
       {!searching && <AddedToday data={data} selected={valid} sort={sort} now={today} />}
       <SearchBox q={q} selected={valid} sort={sort} />
-      {code ? <CodeBox query={code} hits={codeHits} /> : searching && <AnswerBox q={q} lines={answerLines(visible, visibleIdeas, items)} sort={sort} />}
+      {code ? <CodeBox query={code} hits={codeHits} dead={deadRepos} /> : searching && <AnswerBox q={q} lines={answerLines(visible, visibleIdeas, items)} sort={sort} />}
       {!searching && <YourTurn data={data} sort={sort} selected={valid} answers={grouped(answers)} answerCount={answers.length} />}
       <NumberStrip counts={counts} answers={answers.length} unblock={unblock} fresh={!searching && fresh.length > 0} />
       {!searching && <LastSessions data={data} sort={sort} selected={valid} />}
@@ -969,7 +979,8 @@ export function Notices({ data }: { data: Data }) {
 }
 
 /** Everything below the header, for a given state (no fetching; tests render this directly). A search shows Home. */
-export function View({ data, nav, go, now }: { data: Data; nav: Nav; go: (n: Nav, replace?: boolean) => void; now?: Date }) {
+export function View({ data: all, nav, go, now }: { data: Data; nav: Nav; go: (n: Nav, replace?: boolean) => void; now?: Date }) {
+  const data = useMemo(() => living(all), [all]); // BL-44: dead projects show only on the Graveyard
   const repos = useMemo(() => sortProjects(data.projects.filter((p) => !p.noFiles), nav.sort).map((p) => p.repo), [data, nav.sort]);
   const place = shownPlace(nav);
   const selected = hasProjects(place) ? resolveProjects(nav.p, repos) : [];
@@ -982,8 +993,10 @@ export function View({ data, nav, go, now }: { data: Data; nav: Nav; go: (n: Nav
       <BuiltPage data={data} selected={selected} sort={nav.sort} />
     ) : place === 'order' ? (
       <OrderPage data={data} selected={selected} sort={nav.sort} />
+    ) : place === 'graveyard' ? (
+      <GraveyardPage data={all} />
     ) : (
-      <Home data={data} q={nav.q} selected={selected} sort={nav.sort} now={now} />
+      <Home data={data} all={all} q={nav.q} selected={selected} sort={nav.sort} now={now} />
     );
   return (
     <GoContext.Provider value={go}>
@@ -1008,6 +1021,7 @@ export function App() {
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState<string | null>(null);
   const owner = useOwnerState(data, setData);
+  const shown = useMemo(() => (data ? living(data) : null), [data]); // BL-44: the header and menus never see dead projects
   const cur = useRef(trail);
   cur.current = trail;
 
@@ -1073,7 +1087,7 @@ export function App() {
   // Projects' order included.
   useEffect(() => {
     if (!data) return;
-    const repos = data.projects.filter((p) => !p.noFiles).map((p) => p.repo);
+    const repos = data.projects.filter((p) => !p.noFiles && !isDead(p)).map((p) => p.repo);
     const canon = { ...nav, p: hasProjects(shownPlace(nav)) ? resolveProjects(nav.p, repos) : [] };
     const href = hrefOf(canon);
     if (href !== currentHash()) {
@@ -1091,10 +1105,10 @@ export function App() {
 
   return (
     <OwnerContext.Provider value={owner}>
-      <DataContext.Provider value={data}>
+      <DataContext.Provider value={shown}>
       <Header
         nav={nav}
-        data={data}
+        data={shown}
         history={pageHistory}
         go={go}
         end={

@@ -2,7 +2,11 @@
 
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 New entries name their backlog ID (see CLAUDE.md, "Feature backlog, built list and ideas").
-Suite time: last ~0.8 min (2026-12-08) · longest ~1.0 min (2026-12-06)
+Suite time: last ~0.7 min (2026-12-09) · longest ~1.0 min (2026-12-06)
+
+## 2026-12-09
+- BL-44 — Graveyard: dead projects leave every page (v1.42.0) (took 6 min, suite 0.7 min)
+  cartolakit is gone from Home, Projects, Ideas, Built, Build order and every menu; a new last tab, "Graveyard", shows its tombstone (what killed it, when, its counts), and a click shows its lists, read only.
 
 ## 2026-12-08
 - BL-43 — "No batch yet · built alone" says what it means (v1.41.0) (took 3 min, suite 0.8 min)

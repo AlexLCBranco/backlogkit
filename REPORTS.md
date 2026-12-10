@@ -2,6 +2,22 @@
 
 Claude Code's end-of-run reports, newest first (rules: CLAUDE.md, "Feature backlog, built list and ideas").
 
+## 2026-12-09 — Batch A: BL-44
+
+**Built**
+- BL-44 — Graveyard: dead projects leave every page (v1.42.0).
+  - `projects.json`: cartolakit is `dead`, with `killedBy` and `diedOn`; the `_note` lists `dead`.
+  - Every page, the header, the project chips, Go anywhere and every check on Home use the data without dead projects.
+  - New last tab "Graveyard" (`#/graveyard`): one tombstone per dead project; a click shows its lists, read only.
+  - Searching CT-3 still shows the code box, plus "cartolakit is in the Graveyard." linking there. A code that a
+    living project also has (like I-1) shows only the living one.
+  - The header now has six tabs (NAV_PATTERN.md says at most 5); the spec asked for the Graveyard last, so it is the sixth.
+- Tests: the dead project is on none of the five pages, the menus or Go anywhere; the Graveyard, its empty page,
+  dashes, read-only lists; the search line (unit + Playwright).
+
+**Blocked:** nothing. **Ideas added:** none. **Batches still waiting:** none (Ready is empty).
+**To test by hand:** nothing.
+
 ## 2026-12-08 — Batch A: BL-43
 
 **Built**

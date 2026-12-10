@@ -1,5 +1,5 @@
 {
-  "_note": "Hand-edited. null = not filled in yet (the site shows a dash). status: active | paused | retired.",
+  "_note": "Hand-edited. null = not filled in yet (the site shows a dash). status: active | paused | retired | dead. A dead project also has killedBy (text) and diedOn (YYYY-MM-DD) and shows only on the Graveyard page.",
   "projects": [
     {
       "repo": "gauntlet",
@@ -50,7 +50,9 @@
       "repo": "cartolakit",
       "description": "Planning board for Cartola FC: power rankings, team on a pitch, round archive (public, in Portuguese)",
       "url": null,
-      "status": "active",
+      "status": "dead",
+      "killedBy": "Globo ended Cartola FC. There is no 2027 season.",
+      "diedOn": "2026-12-09",
       "devices": [
         "desktop",
         "mobile"

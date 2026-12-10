@@ -9,12 +9,14 @@ export async function fixtureData() {
       { name: 'broken', private: true },
       { name: 'bare' },
       { name: 'alpha', backlog_changed: '2026-11-17T10:00:00Z', created_at: '2024-01-01T00:00:00Z' },
+      { name: 'tomb' },
       { name: 'zulu', backlog_changed: '2026-11-10T10:00:00Z', created_at: '2026-06-01T00:00:00Z' },
     ],
     files: {
       demo: { 'FEATURE_BACKLOG.md': BACKLOG, 'BUILT.md': BUILT, 'IDEAS.md': IDEAS },
       alpha: { 'FEATURE_BACKLOG.md': '## Ready\n\n### AL-1 — Alpha item\n**In short:** Alpha gets a plain sentence.\nText.\n**Estimate:** build ~5 min · suite ~1 min\n\n### AL-2 — Odd estimate\n**Estimate:** soon-ish\n' },
       zulu: { 'FEATURE_BACKLOG.md': '## Ready\n\n### ZU-2 — A very long title that keeps going well past the width of a narrow window so it has to wrap onto a second line\nText.\n', 'BUILT.md': '# Built — zulu\n\n## 2026-11-12\n- ZU-1 — Timed thing (v0.2.0) (took 25 min, suite 4 min)\n\n## 2026-10-01\n- CK-17 — Week view (v0.1.0)\n  The calendar shows one week at a time.\n','IDEAS.md': '# Ideas — zulu\n\nNone yet.\n' },
+      tomb: { 'FEATURE_BACKLOG.md': '## Ready\n\n### TB-1 — Ghost feature\n**In short:** A ghost walks.\n', 'BUILT.md': '## 2026-11-12\n- TB-2 — Ghost built (v0.1.0)\n' },
       backlogkit: { 'UNASSIGNED_IDEAS.md': '# Unassigned ideas\n\n- U-1 — Orphan gadget for no repo (2026-11-18) [why: decision]\n' },
     },
     fails: { broken: 403 },
@@ -22,6 +24,7 @@ export async function fixtureData() {
       { repo: 'demo', description: 'Demo app', url: 'https://demo.vercel.app', status: 'active', devices: ['desktop'] },
       { repo: 'broken', description: 'Locked away', url: null, status: 'active', devices: ['desktop'] },
       { repo: 'alpha', description: 'First by name', url: null, status: 'active', devices: null },
+      { repo: 'tomb', description: 'Haunted app', url: null, status: 'dead', devices: null, killedBy: 'The ghost season ended.', diedOn: '2026-12-09' },
       { repo: 'zulu', description: 'Last by name', url: null, status: 'active', devices: null },
     ]),
   });

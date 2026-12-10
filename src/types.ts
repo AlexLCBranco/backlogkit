@@ -11,6 +11,9 @@ export interface Project {
   url: string | null;
   status: string | null;
   devices: string[] | null;
+  /** BL-44: status "dead" only: what killed it, and when (YYYY-MM-DD). null = nobody wrote it. */
+  killedBy?: string | null;
+  diedOn?: string | null;
   inProjectsJson: boolean;
   github: { url: string; private: boolean; pushedAt: string | null; createdAt: string | null; defaultBranch: string | null; archived: boolean } | null;
   backlogChangedAt: string | null;

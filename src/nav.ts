@@ -1,12 +1,12 @@
 // BL-19: the shared layout's state (NAV_PATTERN.md §3). Everything on screen comes from the address:
-//   #/ (Home), #/projects, #/ideas[/<reason>], #/built, #/order (Build order, BL-23), plus ?p=<repo>,<repo> (the What chips: which projects),
+//   #/ (Home), #/projects, #/ideas[/<reason>], #/built, #/order (Build order, BL-23), #/graveyard (dead projects, BL-44), plus ?p=<repo>,<repo> (the What chips: which projects),
 //   ?q=<search> and, on Projects, ?sort=<key> (the How switch).
 // Old addresses still work: #/p/<repo> opens Home with that project, #/all opens Home.
 import { LANES, WHY_GROUPS, boardIdeas, boardItems, isWhyKey, type WhyKey } from './board';
 import { SORT_OPTIONS, loadSort, type SortKey } from './sort';
 import type { Data } from './types';
 
-export type Place = 'board' | 'projects' | 'ideas' | 'built' | 'order';
+export type Place = 'board' | 'projects' | 'ideas' | 'built' | 'order' | 'graveyard';
 
 export interface Nav {
   page: Place;
@@ -18,17 +18,18 @@ export interface Nav {
   sort: SortKey;
 }
 
-/** The Where tabs: the site's real pages, in order (at most 5). */
+/** The Where tabs: the site's real pages, in order (NAV_PATTERN.md's 5, plus the Graveyard last, BL-44). */
 export const WHERE: { place: Place; label: string; tip: string }[] = [
   { place: 'board', label: 'Home', tip: 'Home: every project’s lists in five lanes' },
   { place: 'projects', label: 'Projects', tip: 'Projects: one card per project' },
   { place: 'ideas', label: 'Ideas', tip: 'Ideas: every idea, grouped by why it isn’t planned' },
   { place: 'built', label: 'Built', tip: 'Built: everything built, by day' },
   { place: 'order', label: 'Build order', tip: 'Build order: what to build first, across every project' },
+  { place: 'graveyard', label: 'Graveyard', tip: 'Graveyard: projects that died. They are hidden everywhere else.' },
 ];
 export const placeLabel = (p: Place) => WHERE.find((w) => w.place === p)!.label;
 /** Pages whose What row is the project chips. */
-export const hasProjects = (p: Place) => p !== 'projects';
+export const hasProjects = (p: Place) => p !== 'projects' && p !== 'graveyard';
 
 const isSort = (s: string | null): s is SortKey => SORT_OPTIONS.some((o) => o.value === s);
 
@@ -45,6 +46,7 @@ export function parseHash(hash: string, rememberedSort: () => SortKey = loadSort
   if (parts[0] === 'ideas') return { page: 'ideas', ...(isWhyKey(parts[1]) ? { group: parts[1] } : {}), p, q, sort };
   if (parts[0] === 'built') return { page: 'built', p, q, sort };
   if (parts[0] === 'order') return { page: 'order', p, q, sort };
+  if (parts[0] === 'graveyard') return { page: 'graveyard', p: [], q, sort };
   return { page: 'board', p, q, sort }; // also the old #/all
 }
 
