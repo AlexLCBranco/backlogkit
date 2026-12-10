@@ -30,6 +30,16 @@ Ideas only (not planned), by repo.
 - I-8 — A playoff race section like footykit's relegation race (FK-72): the teams around the 6th-place line (straight to the playoffs) and the 10th-place line (last play-in spot) with the gap, games left, last 5, next 3 and the games they still play each other, tiebreakers in plain words; suggested in chat, owner unsure ("idk man") (2026-12-05) [why: decision]
 - I-9 — A Watch button on every NBA game that sends you to where the game can be watched: games stay saved on League Pass, and hoopsjunkie has this feature; owner doesn't know yet if it can be done here (the schedule feed's own video links are US broadcasters, not League Pass; a link that opens a game on League Pass is unverified). NBA only: football matches mostly don't stay saved (2026-12-05) [why: waiting]
 
+## cartolakit
+
+- I-1 — Send the planned team to Cartola for real, from our site (the owner: "if the feature of actually substituting the cartola interface to send the actual teams is available then so be it"). Chapeleiro, Cartomante and Guru do Cartola did it in 2026, so it is possible; it means users log in to Globo through our site, a trust and security matter. Not in the first version (2026-12-09, chat) [why: later]
+- I-2 — Referee of each game in the game's details (the owner: "ref isnt as important as it used to be"); no free source known (2026-12-09, chat) [why: later]
+- I-3 — Images in the results page's own summary (the owner put "whatever i decided was funny" in his screenshots); needs file storage; text and emoji are in CT-19 (2026-12-09, chat)
+- I-4 — Bring in every team of one of your leagues at once for "teams you follow" (CT-27); needs a Globo login, so it waits for I-1 (2026-12-09, chat) [why: waiting]
+- I-5 — Confirmed starters ticked by themselves from the clubs' lineup posts; X's data is paid and lineups are posted as images, so CT-15 ticks by hand (2026-12-09, chat) [why: waiting]
+- I-6 — More boards from the owner's old Excel versions: he had five tabs in the version he looked at and said "ill eventually get all my boards in front of me but for now lets just stick with this version" (2026-12-09, chat) [why: later]
+- I-7 — Weather forecast for kickoff on each game (from CT-16): Open-Meteo's free plan is for non-commercial use only and counts sites with ads or subscriptions as commercial (its terms, read 2026-12-09), so CT-16 shipped the stadium only; needs a paid weather plan or another free source that allows a money-making site (2026-12-09, CT-16) [why: waiting]
+
 ## footykit
 
 - I-1 — Called-up players per club (national-team call-ups and which club matches they miss); needs a data source (PLAN.md "Later list") [why: waiting]
@@ -46,6 +56,7 @@ Ideas only (not planned), by repo.
 - I-14 — World Cup 2030 qualifiers and the 2030 tournament live in the World Cup section once qualifying starts (2026-11-19, chat) [why: waiting]
 - I-15 — Relegation odds: each team's odds of going down (decimal) as a column in the relegation race section (FK-72); waits for the owner's paid odds API (2026-11-20, chat) [why: waiting]
 - I-16 — Paywall: pregame bookmaker odds (decimal) on past World Cup matches, each knockout tie's odds to go through, pre-tournament odds to win the cup, and a "Resimulate randomly" button in the simulator that plays matches from those odds. No bookmaker odds that may be published were found for free (checked 2026-11-20: Footiqo's export is personal use only, Hugging Face's set has licence "other" and a 7-match sample, SharpAPI has one 2026 snapshot); FiveThirtyEight's 2018 and 2022 model forecasts were turned down by the owner. Waits for a paid or publishable source of bookmaker odds (was FK-63, from I-13; moved from the backlog 2026-11-21, chat; the full spec is in git history) [why: waiting]
+- I-17 — A football version of rotationkit: for a club, match by match, who started, who came on and off and at what minute, and how the starting eleven changes between the weekend and midweek windows; not checked yet whether the data source gives line-ups and substitution minutes for every competition followed; owner only asked if it is possible (2026-12-09, chat)
 
 ## gauntlet
 
