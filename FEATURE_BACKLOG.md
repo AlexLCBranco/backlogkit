@@ -39,6 +39,11 @@ low caps feels stupid".
   reads say "BacklogKit". Where the word is a project's name in a list or a chip (the repo "backlogkit" next to
   "footykit", "gauntlet"), it stays as the repo is named.
 - Nothing in addresses, file names, the repo name or `projects.json` keys changes.
+- **Answered (2026-12-10):** "ok and that should be a standard for all apps with like first letter caps in that situation
+  and if theres a secondary letter that deserves caps do that too". The rule for every app of the owner: where an app
+  shows its own name, the first letter is a capital, and so is the first letter of a second word inside the name
+  (BacklogKit, CalendarKit, FootyKit, BetTracker, SelfChat, StatMuse Builder). calendarkit CK-57 and footykit FK-115
+  carry it there; BetTracker, Gauntlet, SelfChat and StatMuse Builder already write theirs that way.
 **Tests:** unit for the page titles; e2e: the tab title on Home and on a search reads "BacklogKit · …".
 
 ## Held (needs the owner's "go"; never built from "build the backlog")
