@@ -8,31 +8,272 @@ Planned items only, by repo.
 
 ### Ready
 
-#### BL-44 — Graveyard: dead projects leave every page
-**In short:** cartolakit vanishes from Home, Projects, Ideas, Built and Build order, and shows only on a new "Graveyard" page, on a tombstone that says what killed it.
+#### BL-45 — Home: "Will be built next" shows on the first screen
+**In short:** When the site opens, the list of what will be built next is on screen at once, without scrolling.
 **Batch:** A
+From the owner, 2026-12-10, with a screenshot of Home at 1909×898: "the will be built next section on backlogkit has to
+appear on the first load of the page so like maybe the your turn section should be smaller i dont really know but the
+will be built next section has to be somewhere in here cause thats the main purpose of me loading the website".
+Today: Home shows the project chips, the lists check, "Added today", the search box, "Your turn" (Answer these, Run
+these), six number tiles and "Last sessions"; the items that will be built next are only a number on a tile ("9").
+- "Your turn" gets small: "Answer these" is one line when it has nothing ("No questions for you"), with no heading
+  block around it; each "Run these" row is one line (project, batch, IDs, the copy button, the "Started" box); the
+  explaining sentence moves into a hover on an ⓘ.
+- Right under it, a "Will be built next" list: every item that is ready to build, in build order (the same order as the
+  Build order page), one line each: project, ID, title, batch. A click opens the item as elsewhere. It follows the
+  project chips at the top.
+- The six tiles shrink to one thin line of numbers under that list (each still clickable); "Last sessions" stays last.
+- At 1909×898 with 9 items waiting, the whole "Will be built next" list is visible without scrolling. With more items
+  than fit, the list shows as many as fit and a "+ n more" link; it never pushes "Your turn" off the screen.
+**Tests:** unit for the list's items and order (equal to Build order's); e2e at 1909×898 with fixture data (2 runs, 0
+questions, 9 ready items): the last ready item's bottom edge is inside the window without scrolling; with 3 questions
+"Your turn" grows and the list still starts on the first screen.
 
-Why: Globo ended Cartola FC on 2026-12-09 (no 2027 season), so cartolakit has nothing to plan for. The owner: "I don't
-want to see any cartola shit on the main page, hide all that."
+#### BL-46 — The name is written "BacklogKit"
+**In short:** Everywhere the site shows its own name it reads "BacklogKit", with the two capital letters.
+**Batch:** A
+From the owner, 2026-12-10, with a screenshot of the browser tab "backlogkit · Home": "should be written like BacklogKit
+low caps feels stupid".
+- The browser tab's title (`index.html`, `src/nav.ts`), the header, the login screen and any other text the owner
+  reads say "BacklogKit". Where the word is a project's name in a list or a chip (the repo "backlogkit" next to
+  "footykit", "gauntlet"), it stays as the repo is named.
+- Nothing in addresses, file names, the repo name or `projects.json` keys changes.
+- **Answered (2026-12-10):** "ok and that should be a standard for all apps with like first letter caps in that situation
+  and if theres a secondary letter that deserves caps do that too". The rule for every app of the owner: where an app
+  shows its own name, the first letter is a capital, and so is the first letter of a second word inside the name
+  (BacklogKit, CalendarKit, FootyKit, BetTracker, SelfChat, StatMuse Builder). calendarkit CK-57 and footykit FK-115
+  carry it there; BetTracker, Gauntlet, SelfChat and StatMuse Builder already write theirs that way.
+**Tests:** unit for the page titles; e2e: the tab title on Home and on a search reads "BacklogKit · …".
 
-- `projects.json`: new status `dead` and two new optional fields, `killedBy` (text) and `diedOn` (YYYY-MM-DD). Set
-  cartolakit to `"status": "dead", "killedBy": "Globo ended Cartola FC. There is no 2027 season.", "diedOn": "2026-12-09"`.
-  Add `dead` to the `_note` line.
-- A dead project, and everything read from its repo, is shown nowhere outside the Graveyard: not in Home's lanes, the
-  Projects cards, Ideas, Built, Build order, "Your turn", Stuck, batches, sessions to run and their copy buttons,
-  "Added today", list-health warnings ("is in no list" too), the project filter menu, or the jump/search entries.
-- New page "Graveyard", last in the page menu, at `#/graveyard`. One tombstone card per dead project: 🪦, the repo name,
-  "Killed by: <killedBy>", "Died: <diedOn>", the description, and one line of counts:
-  "N planned, N built, N ideas. None will be built." A missing field shows a dash.
-- Clicking a tombstone opens that project's planned, built and idea lists below it, read only: no copy button, no
-  move, no reason picker, no "Started".
-- No dead project: the page says "Nobody has died yet."
-- Searching a dead project's code (for example CT-3) still shows the code box with what the item is, plus one line:
-  "cartolakit is in the Graveyard." linking to `#/graveyard`. No other result for it.
-- `ALL_BUILT.md`, `ALL_BACKLOG.md` and `ALL_IDEAS.md` stay as they are (every repo, dead ones too).
-- Automated tests: a dead project appears on none of the five pages and on the Graveyard; the search line; the empty page.
+## bettracker
 
-**Estimate:** build ~40–60 min · suite ~? min (a guess)
+### Ready
+
+#### BT-88 — Dutch row: the word "Dutch" is back, with its type beside it and the name to its right
+**In short:** A dutch's row starts with "Dutch · Single player" again, and the dutch's name sits right after it.
+**Batch:** A
+From the owner, 2026-12-10, with a screenshot of a dutch row ("Jenkins 20 pts or 6 ass ×2", and under it the tags
+SINGLE PLAYER · Pistons @ 76ers · BOX · HJ · NBA · DUTCH pts/ASS · E2E Book): "i still want it written dutch here like it
+was before but with the name by its right side" and "the single player has to be by the dutch side like Dutch - Single
+Player".
+Today (BT-84, BT-85, `src/components/BetTable.tsx`, `src/lib/dutchName.ts`): the name replaced the word "Dutch" at the
+start of the row, and the type ("Single player") is a tag of its own on the muted line under it.
+- The row's first line starts with one tag that reads "Dutch · Single player" or "Dutch · Multi player" (just "Dutch"
+  when the dutch has no type). Right after it, on the same line: the dutch's name, then "×2" as today.
+- The separate type tag on the muted line goes away (the type is said once, in the first tag). Nothing else on the
+  muted line changes.
+- Same in every place a dutch's header row is drawn (Bets tabs, Banked, the cards of BT-75/BT-80 if they show the name).
+- The table's alignment stays exactly as it is (owner's rule): the tag sits inside the bet-text column, nothing shifts.
+**Tests:** unit for the tag's text for the three cases; e2e: a single-player dutch, a multi-player dutch and an untyped
+one show the tag, then the name; no type tag is left on the muted line; the column positions equal those before.
+
+#### BT-89 — Rollover row says "Rollover", then bet 1 + bet 2
+**In short:** A rollover's row starts with the word "Rollover" and then names its bets joined by "+".
+**Batch:** A
+From the owner, 2026-12-10: "same with the rollover i want the rollover to say rollover then have the bet 1 + bet 2".
+- The rollover's header row (`RolloverGroup` in `src/components/BetTable.tsx`, text from `rolloverLabel` /
+  `chainSummary`) starts with a "Rollover" tag built like BT-88's "Dutch" tag, and right after it the chain's bets in
+  order, joined by " + " (the first bet's text + the second's, and so on; a dutch placed as a leg is said by its name).
+- A name typed for the rollover (if one is set today) shows in place of the joined text; the tag stays.
+- Text is never cut with "…": it wraps, as dutch rows do. Alignment of the table does not change.
+**Tests:** unit for the joined text (two bets, three bets, a dutch as a leg, a typed name); e2e: the row shows
+"Rollover" then "bet 1 + bet 2".
+
+#### BT-90 — A new dutch starts at 1000 (1u), not 100
+**In short:** The dutch helper's stake box starts at 1000 instead of 100.
+**Batch:** A
+From the owner, 2026-12-10: "default amount for the dutch should be 1000(1u) not 100".
+Today: `src/app/(app)/betting-tool/page.tsx` starts with `stake: '100'`.
+- The total stake a new dutch starts with is 1000, in the dutch helper and in every other place a new dutch gets a
+  prefilled total (check `DutchFormModal.tsx` and the target-odds mode, BT-40). Its units preview shows as the page
+  already does.
+- Only the start value changes: editing a saved dutch keeps its own stake.
+**Tests:** e2e: open the dutch helper, the stake box reads 1000; unit where the start value lives.
+
+#### BT-95 — Bets page tabs: All · Open · Settled · Banked
+**In short:** "To settle" and "Upcoming" become one "Open" tab, with the bets ready to settle at its top, and a new "Settled" tab shows the finished ones.
+**Batch:** A
+From the owner, 2026-12-10, with a screenshot of the tabs "To settle 3 | Upcoming": "these names could be better or like
+better distributed", then "what do the usual betting log websites do here". The usual pattern (checked in chat: Betfair
+has Open / Settled, RotoWire has Active Bets / Settled Bets): one tab for bets not settled yet, one for settled ones,
+never split by date. The owner's "go": 2026-12-10.
+Today (`src/lib/view.ts`): All · To settle (pending bets whose game date is today or earlier) · Upcoming (pending bets on
+games after today) · Banked.
+- The tabs become All · Open · Settled · Banked.
+- Open: every pending bet. First, under a small "Ready to settle" line, the bets whose game date is today or earlier
+  (what "To settle" holds today, same order, same keyboard settle queue); then, under a "Later" line, the bets on games
+  after today (what "Upcoming" holds today). A line with nothing under it is not shown.
+- The count badge stays on the Open tab and still counts only the ready-to-settle bets (the amber number of today), and
+  the header's "n to settle" link and the menu's badge open the Open tab.
+- Settled: every settled bet, newest day first, with the same rows, filters and totals as All.
+- Banked does not change. A bet cashed out today stays on Open as it stays on To settle / Upcoming today.
+- Old addresses keep working: `?tab=settle`, `?tab=upcoming` and `?tab=pending` open Open.
+- Hover texts say each tab in plain words; the table's alignment does not change.
+**Tests:** unit for which bets each tab holds and the two groups' order, and for the old addresses; e2e: a bet due today
+and one due next week sit under the right line of Open, the badge counts one, settling moves the bet to Settled, the
+header link and old addresses land on Open.
+
+#### BT-91 — Calendar: click a day and see that day's bets as cards
+**In short:** Clicking a day on the Calendar opens a panel with every bet of that day drawn as a card.
+**Batch:** B
+From the owner, 2026-12-10, with a screenshot of Analytics → Calendar (December 2026): "clicking a day on this tab
+should give me the bets of that day in a card format like a prettier setting be creative here cause im not sure about
+the design yet".
+Today (BT-69, `src/components/CalendarView.tsx`): a month grid with each day's net and record. The bet cards already
+exist (`src/betkit/Cards.tsx`, used by BT-75 and by the gauntlet's Bets widget).
+- A click on a day with bets opens a panel on the right side of the Calendar (the grid stays visible and narrows; the
+  clicked day stays outlined). The panel's top: the date, the day's net, its record, wagered, and the links the day
+  header on Bets already has (whiteboard page, NBA Slate, football day).
+- Under it: that day's bets as cards, the same cards as `src/betkit/Cards.tsx` draws (one look everywhere), grouped
+  as the Bets page groups them (a dutch with its splits, a rollover with its bets). Every kind of money shows, each
+  marked as the cards already mark it.
+- ← and → move to the previous / next day that has bets, Esc or a click on the day again closes the panel, and a click
+  on a card opens that bet on the Bets page.
+- A day with no bets: the panel says "No bets on <date>". The panel has its own scroll; the page itself never scrolls.
+- **Answered (2026-12-10):** the owner's "ok", with: "try to make the design more compact and gauntlet friendly in space
+  and alignment cause i want the cards to be consistent in some level". So: the cards in the panel are the very same
+  drawing, sizes and spacing as the Bets widget on the gauntlet's whiteboard (`src/betkit/Cards.tsx`, no second card
+  style, no extra padding around them), packed tightly in aligned columns, so a day looks the same here and on the
+  whiteboard. If the panel needs the cards smaller, scale the whole card as the widget does, never restyle it.
+- This is a first design the owner will judge live: keep the panel one component so it is easy to change.
+**Tests:** unit for which bets belong to a day (the app's day ends at 5 am, BT-43); e2e: click a day → panel with the
+right cards and totals, ←/→, Esc, a card click lands on the bet, an empty day.
+
+#### BT-92 — Calendar: bigger cells that fill the screen, with buttons inside each day
+**In short:** The calendar's days grow to use the whole screen, and each day gets small buttons such as that day's Slate.
+**Batch:** B
+From the owner, 2026-12-10, same screenshot: "those calendar cells could be bigger cause theres some dead space at the
+bottom of the screen and inside the cell there could be buttons with the combined slate of the day and whatever u
+think would fit there again im not sure about the design yet".
+- The month grid fills the height left under the header at the owner's window (about 1909×898 with the bookmarks bar
+  on): the rows share that height evenly, no dead band at the bottom and no page scroll. The Week column grows with it.
+- With the room gained, each day's net and record are larger, and a row of small buttons sits at the cell's bottom:
+  - Slate: opens the combined Slate of that day (the same targets as BT-48's day-header links: NBA Slate and football day).
+  - Whiteboard: opens that day's gauntlet page (BT-46), shown only when the day has one.
+  - Note: shows when the day has a note (BT-93); a click opens it.
+  - The number of bets that day (e.g. "12 bets"), a click opens the day's cards (BT-91).
+- The dot some cells have in their top-right corner today keeps its meaning; say in the report what it marks, and if
+  one of the new buttons says the same thing, drop the dot.
+- Buttons are icons with a hover text, shown all the time on days with bets (never only on hover), and a click on a
+  button never also opens the day panel.
+- First design, to be judged live by the owner.
+**Tests:** e2e at 1909×898 and 1366×768: no page scroll, the grid's bottom edge is within 16 px of the window's bottom,
+each button opens its target; unit for which buttons a day gets.
+
+#### BT-93 — A note for each day
+**In short:** Every day can carry a short note you write, seen on the Calendar and on the Bets log.
+**Batch:** B
+From the owner, 2026-12-10: "notes option for each day on the calendar section and maybe on the regular bets log
+section".
+- One free-text note per day (the app's day, ending at 5 am). It is the same note in both places:
+  - Calendar: written and read at the top of the day panel (BT-91); the cell shows the Note button (BT-92) when one exists.
+  - Bets page: a small "+ note" in the day header next to the day's links; with a note set, its first line shows there
+    and a click opens the whole text.
+- Saved on click-away as well as Enter (owner's rule: never need Enter to save). One undo step. Empty text removes the note.
+- Stored in the database with the bets, so the nightly backup (BT-70) and export / import carry it.
+- Notes never change any number.
+**Tests:** unit for the note's day key around 5 am; database test for save, change, remove and backup/restore; e2e:
+write on the Calendar → shows in the Bets day header and the other way round; click-away saves; undo.
+
+#### BT-94 — Second-half, fourth-quarter and "more X" bets get their own numbers in Analytics
+**In short:** Bets on one half, one quarter or "X more from here" are marked with a click instead of by how you type them, and Analytics shows how each kind does.
+**Batch:** C
+From the owner, 2026-12-10: "2h and 4q and the more x (something left in da something) on bettracker should get
+something on the analytics page and i know that the way i name them sucks so im open to suggestions to facilitate stats
+and disp-laying them in general especially the more at some point in the game that isnt in a round situation like 2h or
+4q".
+**Answered (2026-12-10):** is "2h" / "4q" a bet on that half / quarter only, or any bet placed at that moment? → "2h means
+that the bet is for the entire 2nd half only and 4q means that the bet is for the entire 4th quarter only and the more
+points is for however amount of time i put behind the parenthesises".
+- A bet (and each leg) gets an optional "Part of game" field, picked with one click from chips: Full game (the start
+  value) · 1H · 2H · 1Q · 2Q · 3Q · 4Q · OT · More.
+  - 1H, 2H, 1Q to 4Q, OT: the bet counts only what happens in that whole half or quarter.
+  - More: "X more from here", for the time that was left when he placed it. It opens one small box, "Time left", free
+    text as he writes it in his parentheses today (e.g. "5 min left in 3Q"), optional.
+- Typing stays fast: in the quick-add line and the bet form, ending the text with `@2h`, `@4q` or `@more 5 min left in
+  3q` sets the field and is cut from the bet's text, so "Shai 12 pts @2h" is saved as "Shai 12 pts" + 2H.
+- Shown as a small tag on the bet's muted line ("2H", "4Q", "More · 5 min left in 3Q"), never inside the bet text. The
+  table's alignment does not change.
+- Analytics: a "By part of game" table with the same columns as the other breakdowns (bets, record, wagered, net, ROI,
+  break-even win rate), one row per value in use. Bets with no value count as Full game.
+- Old bets: a one-time "Fix old bets" list that finds bets whose text has 2h / 4q / "more" with parentheses in it and
+  offers the value for each (for More, the text inside the parentheses becomes "Time left"), accepted one by one or all
+  at once. Nothing changes without a click, and one undo brings a change back.
+- Not asked, so not built: any grouping of "More" bets by how much time was left. The time left is kept as he typed it.
+**Tests:** unit for the `@` endings and for the old-bets finder (2h, 4q, "more ... (…)", texts that only look alike);
+database test for the field; e2e: set each chip, the tag shows, the Analytics table has the row with the right numbers,
+fix old bets one by one and all at once, undo.
+
+## calendarkit
+
+### Ready
+
+#### CK-55 — Slate: mark a game with the eyes, stay away and more
+**In short:** Each game on the Slate gets one small spot, under the switch-description button, where you mark "I'll watch this", "I watched it", "stay away" and a few more.
+**Batch:** A
+From the owner, 2026-12-10, with a screenshot of two Slate cards (one with the note "stay away"): "i need a cartoony
+clever eyes icon on the slate that i can select to explicit say that i watched/plan to watch this game either live or
+recorded i feel like theres a lot of potential here that im not seeing u can be really creative here", and "there
+should be an inverse of the watch thing on the slate like a stay away button buttons like that have a lot of potential
+im open to sugestions like 2h watch or 4q watch or th 1 bet on this game and those buttons probably under the switch
+description button".
+**Answered (2026-12-10):** "imma need a smooth design here that doesnt increase the size of the cards or the slate in
+general just use that dead space under the description switcher button", and on the other marks: "these should also be
+on that space so i have clashing stuff". So everything lives in that one dead space, and nothing grows.
+- The spot: the dead space under the switch-description button (⇄) on each card. Measure it first; the design must fit
+  it as it is. The card, the note and the Slate keep their exact sizes (a test compares before and after).
+- Because several marks share one small spot, the spot holds one thing: the game's marks drawn as tiny icons, and a
+  click on the spot opens a small menu that floats over the card (it takes no room) where marks are set and cleared.
+  - No mark set: a single faint pair of cartoon eyes (our own drawn icon, not an emoji). That is the whole footprint.
+  - Marks set: their icons, bright, side by side, at most three shown; with more, the third place is "+1".
+  - Hovering the spot says the marks in words ("Will watch live · 2H only · Stay away").
+- The marks in the menu (one click each, a second click clears):
+  - Watch, one choice of: "Will watch live", "Will watch recorded", "Watched live", "Watched recorded". For the two
+    "will watch" ones, a second choice: "Whole game · 2H only · 4Q only". Drawn as the eyes: open and outlined =
+    planned, filled with a tick = watched, a small dot = recorded, "2H" / "4Q" as tiny letters on them.
+  - Stay away (a crossed circle, red). It also dims the card's team names and odds a little. It does not touch the
+    eyes: a game can be watched and stayed away from.
+  - One bet (a target): "the one bet on this game".
+- Marks are saved per game in the same place and way as the game's notes (so they follow the game everywhere: the Slate,
+  the gauntlet's widget once gauntlet GT-41 is built, the notes' backup), and survive a reload.
+- Counts ("eyes 3 · stay away 2 · one bet 1", a click shows only those games, a second click shows all) go inside the
+  Slate's existing top bar only if they fit in its free space; they never add a row or make the Slate taller or wider.
+  If they do not fit, leave them out and say so in the report.
+- "Copy as image" draws the set marks, not the faint unset eyes.
+- No slowdown: marks are read with the notes, no extra request. Keep the list of marks in one place in the code so
+  marks are easy to add or rename.
+**Tests:** unit for the mark states, the "+1" rule and the filter; e2e: the card's and the Slate's sizes equal the sizes
+before with no mark, one mark and four marks; set and clear each mark from the menu, reload keeps it, hover text, stay
+away dims the card, copy as image shows set marks only, the existing Slate speed tests pass.
+
+#### CK-56 — Slate notes: colour or style only the words you selected
+**In short:** In a game's note, select a few words and make just those red, bold and so on.
+**Batch:** A
+From the owner, 2026-12-10, with a screenshot of Slate notes (one with words typed in capitals to stand out): "i should
+get the option of changing the color and other forms of changing the text inside the slate ... not just the full text
+but like a portion of the text that i select with the cursor and find a way of doing that for the slates of claendarkit
+and footykit".
+- While writing a note, selecting part of it shows a small bar above the selection: colour (a short fixed row: white,
+  red, yellow, green, blue, grey), bold, italic, underline, strikethrough, highlight. Only the selected words change.
+- The note keeps its fixed size and its own scroll bar. Saving on click-away stays.
+- Notes written before this item open unchanged (plain text is still a valid note). The pregame, live and postgame
+  spaces each keep their own styled text.
+- The same styled note shows in the Slate widget on the gauntlet (gauntlet GT-41) and in "Copy as image".
+- Keep it light: no heavy editor library if the styling can be done without one; the Slate speed tests must still pass.
+**Tests:** unit for reading old plain notes and for saving / reading styled ones; e2e: colour two words, reload → kept,
+rest untouched; each button; click-away saves; an old note still opens; copy as image shows the colours.
+
+#### CK-57 — The name is written "CalendarKit"
+**In short:** Everywhere the site shows its own name it reads "CalendarKit", with the two capital letters.
+**Batch:** A
+From the owner, 2026-12-10, about backlogkit BL-46 ("should be written like BacklogKit low caps feels stupid"): "that
+should be a standard for all apps with like first letter caps in that situation and if theres a secondary letter that
+deserves caps do that too".
+Today: the browser tab reads "calendarkit — NBA schedule" (`index.html`) and "calendarkit — Slate part" (`slate.html`).
+- The browser tab's titles (the two files above and `pageTitle`), the header and any other text the owner reads say
+  "CalendarKit".
+- Nothing in addresses, file names, the repo name, package names or storage keys changes.
+**Tests:** unit for the page titles; e2e: the tab title on the schedule and on the Slate starts with "CalendarKit".
 
 ## cartolakit
 
@@ -143,46 +384,98 @@ From the owner, 2026-12-09, after trying v0.21.0 on his PC: "looks ugly as fuck"
   - Bigger places on the pitch, less empty field.
 - Tests: no player name is cut at 1920×1080 and at 1366×768; at least ten players show per list at 1920×1080 without scrolling; every existing Playwright test still passes.
 
+## footykit
+
+### Ready
+
+#### FK-113 — Slate: mark a match with the eyes, stay away and more
+**In short:** Each match on the Slate gets the same mark buttons as the NBA Slate: "I'll watch", "I watched", "stay away", "one bet".
+**Batch:** A
+From the owner, 2026-12-10 (the request names the Slates of calendarkit and footykit): see calendarkit CK-55, whose
+spec is the design. Read it with `git -C ../calendarkit show origin/main:FEATURE_BACKLOG.md` or, once built, its BUILT.md
+and code.
+Blocked: waits for calendarkit CK-55
+- The same single spot under the switch-description button, the same menu, marks, look, hover texts, counts rule,
+  storage next to the match's notes and "Copy as image" behaviour as CK-55 (owner, 2026-12-10: no card and no Slate
+  may grow; everything sits in that dead space), on every football Slate (the full Slate, the per-competition Slates, My Slate).
+- Football has no quarters: the "will watch" choice is "whole match · 2nd half only".
+- Card size does not change; the Slate speed tests still pass.
+**Tests:** as CK-55, on the full Slate and on My Slate.
+
+#### FK-114 — Slate notes: colour or style only the words you selected
+**In short:** In a match's note, select a few words and make just those red, bold and so on, as on the NBA Slate.
+**Batch:** A
+From the owner, 2026-12-10: see calendarkit CK-56, whose spec is the design.
+Blocked: waits for calendarkit CK-56
+- The same bar, the same styles, the same saved form as CK-56 (a note styled on one site must read right in the
+  gauntlet's widgets of both), on every football Slate that has notes.
+- Old notes open unchanged; the note keeps its fixed size and own scroll.
+**Tests:** as CK-56.
+
+#### FK-115 — The name is written "FootyKit"
+**In short:** Everywhere the site shows its own name it reads "FootyKit", with the two capital letters.
+**Batch:** B
+From the owner, 2026-12-10, about backlogkit BL-46 ("should be written like BacklogKit low caps feels stupid"): "that
+should be a standard for all apps with like first letter caps in that situation and if theres a secondary letter that
+deserves caps do that too".
+Today: the browser tab's base title is "footykit" (`index.html`, `pageTitle`).
+- The browser tab's titles, the header and any other text the owner reads say "FootyKit".
+- Nothing in addresses, file names, the repo name, package names or storage keys changes.
+**Tests:** unit for the page titles; e2e: the tab title on two pages starts with "FootyKit".
+
 ## gauntlet
 
 ### Ready
 
-#### GT-32 — Saved boards stay alive: a library to open them, and a way to put them back
-**In short:** A saved board opens with every widget working as on the day you made it, nothing frozen, from a list of all your saved boards.
-**Batch:** C
-From the owner, 2026-12-08: "the saves needs improvement in general it should never freeze anything it should save a
-live copy of the thing that i can access through a secondary vieweing app and or a put it back in the gauntlet im
-open to suggestions cause revisiting boards is very important". Today (GT-10, `src/archive/`): "Save board to file"
-writes a file; opening it adds frozen copies with an archive badge. Claude's proposal, with the owner's answers below; his "go": 2026-12-08.
-- A "Saved boards" page inside gauntlet (its own address, a second app for looking): every saved board listed by its
-  day and name, newest first, with a search. One click opens it.
-- An opened board is the whiteboard itself, alive: hovers, clicks, notes, links all work; nothing is frozen and there
-  is no archive badge. A Slate shows the day it was saved for, with what is known now (final scores), and falls
-  back to what the file holds when the source no longer has that day.
-- "Put back in the whiteboard" adds the board as a page of the main whiteboard, alive.
-- Saving is not a button to remember: each page is saved to the library on its own (the backup folder already
-  exists). The main whiteboard can then hold only recent pages and stay fast.
-- **Answered (2026-12-08):** should old boards be editable or look-only by default? → "look only at first but
-  hoverable and slightly editable through an add changes button but subtle changes like writing stuff on top like on
-  excaildraw slideshow so to make real changes i would have to open that board in the gauntlet". So: an opened saved
-  board is look-only and fully hoverable and clickable. An "Add changes" button turns on marking only: write and draw
-  on top (text, pen, arrows, the red laser marks that stay), saved with that board. Nothing under the marks can be
-  moved, edited or deleted there. Real changes need "Put back in the whiteboard".
-  Only the marks are saved into the board's file, never anything into today's whiteboard.
-- **Answered (2026-12-08):** how many pages stay in the main whiteboard? → "i have 26 pages currently so put 30
-  right now so it doesnt glitch" (screenshot: page 25 / 26). So: the newest 30 pages stay. Only when there are more
-  than 30 do the oldest leave the main whiteboard on their own, each one only after its copy in the library has been
-  checked. Nothing leaves at the moment this ships (26 pages today). The number is a setting he can change, and a
-  page he pins stays (the setting and the pin are Claude's additions, 2026-12-08).
-- Build order inside this item, one step at a time, each with its report: (1) pages save themselves to the library,
-  with the check that a copy is whole; (2) the "Saved boards" page and the look-only, alive view; (3) "Add changes";
-  (4) "Put back in the whiteboard"; (5) pages past the newest 30 leave the main whiteboard.
-- The old "Save board to file" / "Open board file…" and its frozen copies (GT-10) keep working until step 2 is
-  live; say in the report when they can go, do not remove them unasked.
-- Tests: e2e for each step: a page appears in the library after an edit; an opened board hovers and clicks and
-  cannot be edited; marks from "Add changes" survive a reload and move nothing; put back gives a live page; with 31
-  pages the oldest leaves only after its copy is checked, and a pinned page stays. Speed: the main whiteboard's
-  existing speed tests still pass.
+#### GT-39 — Hover popups grow and shrink with their widget
+**In short:** A popup that opens when you hover something in a widget is as big as the widget is drawn, not always full size.
+**Batch:** F
+From the owner, 2026-12-10, with a screenshot of a football Slate scaled small on the whiteboard and its streak popup
+("MON · 3 wins in a row") drawn much larger than the cards around it: "popups have to be dynamic with widget sizes".
+- Every hover popup of every widget (NBA Slate, Football Slate, My Slate, NBA + Football Slate, Bets, Stats when it
+  exists, boards) is drawn at the same scale as its widget: the widget's own scale times the page zoom. A Slate drawn at
+  half size shows popups at half size.
+- A floor keeps them readable: the popup's text is never drawn smaller than 11 px on screen; below that the popup stops
+  shrinking.
+- The popup still stays inside the window (flips side or moves up when it would be cut) and still sits next to what
+  was hovered.
+- If the popups are drawn by the Slate code that comes from calendarkit / footykit and cannot be scaled from here, do
+  not patch around it: stop, and say in the report what those repos must expose.
+**Tests:** e2e: a Slate at 50 %, 100 % and 150 % → the popup's width divided by a card's width is the same in all three
+(within 5 %); at 20 % the popup's text is 11 px; a popup near the window's edge is fully visible; the Slate speed tests
+still pass.
+
+#### GT-40 — Colour or style only the part of a text you selected
+**In short:** Select a few words inside a text with the cursor and change just those words' colour, bold and so on.
+**Batch:** F
+From the owner, 2026-12-10, with a screenshot of Slate notes on the whiteboard: "i should get the option of changing
+the color and other forms of changing the text inside the slate inside the gauntlet and on the whiteboard in general and
+not just the full text but like a portion of the text that i select with the cursor".
+This item is the whiteboard's own text (text boxes, card text, list titles). Slate notes are calendarkit CK-56 and
+footykit FK-114, and arrive here with GT-41.
+- While editing a text, selecting part of it shows a small bar above the selection: colour (the whiteboard's own
+  colours, the dark ones and the custom colour included), bold, italic, underline, strikethrough, highlight. It
+  changes only the selected part. With nothing selected the style panel changes the whole text as today.
+- First check what tldraw 5.5.2's text editor already allows per selection (read its source, as CLAUDE.md asks) and
+  report it in one line before building; use its own way where it has one.
+- Saved with the page, kept by copy / paste and duplicate, kept by the saved boards (GT-32) and drawn right in the PNG
+  export. One undo step per change.
+- Old texts open unchanged.
+**Tests:** e2e: colour two words of a text box, reload → still coloured, the rest untouched; the same inside a board
+card; copy / paste keeps it; export shows it; undo; a text made before this item still opens.
+
+#### GT-41 — Slate widgets: game marks and styled notes arrive on the whiteboard
+**In short:** The eyes, stay-away and other game marks, and coloured words in notes, work in the Slates on the whiteboard exactly as on the sites.
+**Batch:** G
+From the owner, 2026-12-10 (same messages as calendarkit CK-55, CK-56 and footykit FK-113, FK-114).
+Blocked: waits for calendarkit CK-55, calendarkit CK-56, footykit FK-113, footykit FK-114
+- Bring the new Slate code in (the pinned packages, as every Slate update before).
+- Marks set on the whiteboard show on the sites and the other way round (same storage as notes). The mark buttons sit
+  where they sit on the site, scale with the widget, and each change is one undo step.
+- Notes' styled words (CK-56 / FK-114) show and can be edited in the widget; the note keeps its fixed size and own scroll.
+- NBA + Football Slate and My Slate included.
+**Tests:** e2e: set each mark on a whiteboard Slate → reload keeps it, the site shows it; a note with a coloured word
+shows coloured; the Slate speed tests still pass.
 
 ### Held (needs the owner's "go"; never built from "build the backlog")
 
@@ -206,31 +499,33 @@ answering, don't build: put a `Blocked:` note with this question.
 
 #### Design
 1. **One writer, in the cloud.** A cloud server is the only writer. It keeps the same append-only, checksum-chained log the PC has today, and hash-named, verified attachment files. PC and phone open the same web address.
-2. **Host: Cloudflare free plan** (Workers for the server, D1 for the log, R2 for attachments). Limits read from Cloudflare's docs on 2026-12-09: 100,000 requests/day; 10 ms CPU per request; D1 500 MB per database, 100,000 rows written/day, 5 million rows read/day, 7-day point-in-time recovery, 2 MB max row; R2 10 GB; 100 MB max upload. Over a daily cap, queries fail until 00:00 UTC; nothing is deleted. Re-check these limits at build time.
+2. **Host: Cloudflare free plan** (Workers for the server, D1 for the log and, for now, the attachments as base64 text in 256 KB chunks; R2 is not used (owner, 2026-12-10), see 16). Limits read from Cloudflare's docs on 2026-12-09: 100,000 requests/day; 10 ms CPU per request; D1 500 MB per database, 100,000 rows written/day, 5 million rows read/day, 7-day point-in-time recovery, 2 MB max row; R2 10 GB; 100 MB max upload. Over a daily cap, queries fail until 00:00 UTC; nothing is deleted. Re-check these limits at build time. **CPU headroom (owner, 2026-12-09):** aim for every request at 5 ms CPU or less on the real free plan, not 10; if a page of log records is above that, make the page smaller.
 3. **Login.** The address is public, so nothing is served without a login. One owner, no sign-up. Must exist before any real message is uploaded.
-4. **"Sent" means stored.** A message shows as sent only after the server confirms it stored that exact message. On failure the text stays in the box with a visible error.
+4. **"Sent" means stored.** A new message is shown at once with a clock, on the desktop as well as the phone, and gets its tick only after the server confirms it stored that exact message (owner, 2026-12-10: a send from Brazil takes about 0.5 s to confirm). If the tab is closed while any message still shows the clock, the browser warns first. If the server refuses the message, it is not shown as sent: it goes back to the composer with a visible error. **No record over 100 KB** (owner, 2026-12-10; keeps a send within the 5 ms CPU aim): a message refused for size stays in the composer with a clear error and an offer to send it as a file attachment; it is never dropped.
 5. **Offline send (the "clock").** With no connection the phone still accepts new messages and attachments: they show at once with a clock, wait in a queue on the device, and send by themselves when the connection returns; the clock becomes a tick. Each queued message has an ID made on the device so a retry can never create a duplicate, and it keeps the time it was typed. The device drops a queued message only after the server confirms it. Offline is send-only: editing, deleting, moving and pinning need a connection.
 6. **Offline reading.** The phone keeps a read-only copy of recent chats for reading with no connection. It is never a source of truth and is never uploaded.
-7. **PC copy.** `Start SelfChat.cmd` stays. While it runs, the PC pulls the whole log and every attachment into `Documents\SelfChat Data`, verifies them, and keeps the dated, never-overwritten backups as today. The PC copy only grows: if the cloud ever returns a log that is shorter or different from what the PC has, the PC keeps its copy and shows a warning. With no internet the desktop app is read-only from this copy.
+7. **PC copy.** `Start SelfChat.cmd` stays. While it runs, the PC pulls the whole log and every attachment into `Documents\SelfChat Cloud Copy` (owner, 2026-12-10: a new folder, so `Documents\SelfChat Data` stays untouched as the way back), verifies them, and keeps the dated, never-overwritten backups as today. The PC copy only grows: if the cloud ever returns a log that is shorter or different from what the PC has, the PC keeps its copy and shows a warning. With no internet the desktop app is read-only from this copy.
 8. **Backup age warning.** The app shows when the PC copy last synced and warns when it is old.
-9. **Second backup outside Cloudflare,** automatic, so phone-only messages are not held by one provider. Destination not chosen yet; decide with the owner in SC-22c.
+9. **Second backup outside Cloudflare,** automatic, so phone-only messages are not held by one provider. Owner, 2026-12-10: a private GitHub repo filled every hour by a scheduled GitHub Actions job that pulls the log and attachments with a read-only token and commits them; it never deletes or rewrites history (fits GitHub Free; see `DECISIONS.md`).
 10. **No permanent delete.** Deleting hides a message and puts it in Trash; the original line stays in the log and can always be restored. There is no empty-Trash or erase action; if the current source has one, remove it. Deleting a message never removes its attachment file.
 11. **Guards.** The server has no operation that overwrites or shrinks the log. If a load ever yields fewer messages than before with no matching deletes by the owner, stop and show a blocking error. Unreadable data shows a blocking error, never empty chats (already true in v3).
+15. **Big changes in parts, all or nothing.** An import or restore larger than 100 KB is sent as several staged parts of at most 100 KB. Staged parts are invisible to every device until one final commit record makes them all take effect at once; an upload cut off part-way can resume from the last stored part, and an unfinished one never shows. Tested with the connection cut in the middle.
+16. **Attachment storage behind one interface** (put, get, verify, list, usage), so moving to R2 later is a copy job with no change elsewhere. For now attachments are in D1 only (owner, 2026-12-10). D1 stores base64 text, not BLOBs (D1 passes BLOBs as lists of numbers, about 30 times the CPU), in 256 KB chunks, one chunk per request (SC-22a: at most 3 ms CPU). The app warns when attachment storage is half full.
 12. **Live updates** between devices: instant if the free plan allows it, otherwise a refresh every few seconds. Find out in SC-22a.
 13. **Installable on the phone** from the home screen (the address is HTTPS).
 14. **Retire the hosted Vercel site** (`selfchat-home.vercel.app`) at switch-over.
 
 #### Batches
-**Batch:** SC-22a — Feasibility prototype. No real data. Prove on the free plan: appending to the checksum chain, loading and searching a log the size of the owner's, and attachment upload/download all fit in 10 ms CPU per request; whether R2 needs a payment card; how live updates can work. **Stop gate:** if anything does not fit, stop and report; choose another host before any further work.
+**Batch:** SC-22a — Feasibility prototype. No real data. Prove on the free plan: appending to the checksum chain, loading and searching a log the size of the owner's, and attachment upload/download all fit in 10 ms CPU per request; how live updates can work. (The R2 card check was dropped on 2026-12-10: R2 is not used.) **Stop gate:** if anything does not fit, stop and report; choose another host before any further work.
 
-**Batch:** SC-22b — Cloud server, storage and login, with the durability tests, against test data only. Nothing changes for the owner.
+**Batch:** SC-22b — Cloud server, storage and login, with the durability tests, against test data only. Nothing changes for the owner. Settings from SC-22a: log pages bounded to 256 KB, attachment chunks of 256 KB one per request, records and staged parts of at most 100 KB.
 
-**Batch:** SC-22c — Migration, PC copy, second backup, switch-over. Copy the owner's data up; compare every message and every attachment by count and checksum; list every message that points to an attachment and confirm the file exists (report any that are missing today, before switching). The current `Documents\SelfChat Data` folder is left untouched as the way back. **Needs the owner's explicit approval at the moment of switching.**
+**Batch:** SC-22c — Migration, PC copy, second backup, switch-over. Copy the owner's data up; the cloud log is not byte-identical to the PC log (the import record is split), so verify message by message (every message's content matches the PC's current state) and attachment by attachment (SHA-256), not by comparing log files; list every message that points to an attachment and confirm the file exists (report any that are missing today, before switching). The desktop app switches to the clock-then-tick display (spec item 4) and the close-tab warning in this batch. The current `Documents\SelfChat Data` folder is left untouched as the way back. **Needs the owner's explicit approval at the moment of switching.** Owner's order for SC-22c (2026-12-10): (1) stop gate on the real free plan with throwaway data: login and an import in parts the size of the owner's log, over 10 ms means fix or stop; (2) settle the final address before any device signs in (`selfchat.alexlcb.workers.dev`); (3) second backup on GitHub, after checking it fits the free plan; (4) serve the app from the cloud, PC copy that only grows, staged parts in the PC storage code, clock-then-tick on desktop, no Empty Trash, backup age warning; (5) migrate and verify, `Documents\SelfChat Data` untouched; (6) stop and show the results before switching; do not retire the Vercel site or switch anything until the owner says yes. Staged parts are at most 20 KB (gate result).
 
 **Batch:** SC-22d — Phone: offline send, offline reading, install, phone-width polish (layout already works to 360px since SC-24). Also SC-26 (share to SelfChat; check which phones support it first and report if the owner's does not), SC-27 (safety ticks: clock, one tick, two ticks; two ticks need the backup status from SC-22c) and SC-28 (opens ready to type).
 
 #### Tests (automated; manual only where automation is impossible)
-Crash in the middle of a save; connection lost in the middle of a send; the same message sent twice; queued messages surviving an app restart; attempts to shrink or overwrite the log; cloud returning a shorter log to the PC; migration counts and checksums; restore from Trash; a daily cap being hit. One manual check: the owner opens it on his real phone.
+Crash in the middle of a save; connection lost in the middle of a send; the same message sent twice; queued messages surviving an app restart; attempts to shrink or overwrite the log; cloud returning a shorter log to the PC; migration counts and checksums, message by message and attachment by attachment; a message over 100 KB refused and kept in the composer; a staged import or restore cut off in the middle (nothing shows, resume completes it); restore from Trash; a daily cap being hit. One manual check: the owner opens it on his real phone.
 
 #### What the owner does
 Create the Cloudflare account; set the login; approve the switch-over; one check on the real phone.
@@ -243,3 +538,41 @@ Create the Cloudflare account; set the login; approve the switch-over; one check
 
 #### Facts recorded 2026-12-09
 `log.jsonl` is 1.66 MB; the attachments folder has under 300 files, about 10 MB (rough tally, largest 366 KB). The owner says he has 2,000+ messages and that about a fifth involve images.
+
+## statmuse-builder
+
+### Ready
+
+#### SM-12 — "Put on whiteboard": send the question to the gauntlet as a live stat card
+**In short:** A new button copies the question you built, so one paste on the gauntlet's whiteboard makes a live table of those numbers.
+**Batch:** B
+From the owner, 2026-12-10 ("ok for everything then"), as part of the live stat card (gauntlet GT-35): he wants a
+player's numbers on the whiteboard without pasting a dead screenshot, and he already builds the question here.
+Blocked: waits for gauntlet GT-35
+- A "Put on whiteboard" button in the question's row of buttons. It copies what gauntlet GT-35's report says its Stats
+  widget reads (the player's ESPN id and name, the opponent, how many games, the stats picked).
+- It is on only for questions the card can draw (a player, with or without an opponent, last N games or the season's
+  games). For the others (quarters, "without player X", team leaders) it is off and says why in plain words: "The
+  whiteboard card can't show this one yet."
+- After the click a short line says what to do next: "Copied. Paste it on the whiteboard."
+- Works at 390 px and 1280 px.
+**Tests:** unit for what is copied and for which questions turn the button off; e2e desktop and phone; one `@live` test.
+
+#### SM-20 — "With" a teammate, next to "Without"
+**In short:** A new "With" box asks for a player's numbers in the games a chosen teammate played, the opposite of "Without".
+**Batch:** E
+From the owner, 2026-12-10, with a screenshot of the Opponent / Vs player / Without row: "with player is also useful
+here".
+Today (`src/features/filters/Filters.tsx`, `src/domain/query.ts`): "Vs player" and "Without" (a teammate who sat out),
+both free text with suggestions.
+- First, before building anything: try the wording on StatMuse itself (owner's rule: never assume StatMuse
+  understands), with at least three real questions, e.g. "Jamal Murray stats this season with Nikola Jokic", one with an
+  opponent and one with last N games. Write the exact wording that works in the report. If StatMuse does not answer
+  any wording right, stop: put `Blocked:` with what was tried and build nothing.
+- A "With" box in the same row as "Without", same look, same suggestions, placeholder "A teammate who played", its own
+  × to clear. It works wherever "Without" works (Player mode, a team typed in the Player box), and it is part of "save
+  as default", "Clear all" and the recent searches.
+- With and Without can both be filled; the question says both.
+- The row still fits one line at 1280 px and the layout works at 390 px (this app is used on the phone).
+**Tests:** unit for the question's text with With, with With + Without, with a team as the subject; e2e desktop and
+phone; one `@live` test of a With question on StatMuse.
