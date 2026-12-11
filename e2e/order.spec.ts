@@ -14,7 +14,7 @@ test.describe('Build order (BL-23)', () => {
     await page.goto('/');
     await page.getByTestId('where-order').click();
     await expect(page).toHaveURL(/#\/order$/);
-    await expect(page).toHaveTitle('backlogkit · Build order');
+    await expect(page).toHaveTitle('BacklogKit · Build order');
     await expect(page.getByTestId('where-order')).toHaveAttribute('aria-current', 'page');
 
     const rounds = page.getByTestId('order-round');

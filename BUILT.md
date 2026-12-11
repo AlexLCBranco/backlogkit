@@ -5,7 +5,9 @@ New entries name their backlog ID (see CLAUDE.md, "Feature backlog, built list a
 Suite time: last ~0.7 min (2026-12-09) · longest ~1.0 min (2026-12-06)
 
 ## 2026-12-11
-- BL-45 — Home: "Will be built next" shows on the first screen (v1.43.0) (took 6 min, suite SUITE min)
+- BL-46 — The name is written "BacklogKit" (v1.44.0) (took 2 min, suite SUITE min)
+  The browser tab, the logo's hover and the words the copy buttons paste say "BacklogKit"; the repo keeps its name "backlogkit" in lists and chips.
+- BL-45 — Home: "Will be built next" shows on the first screen (v1.43.0) (took 4 min, suite SUITE min)
   Home opens with a small "Your turn" (one line per row), then every item ready to build in build order, one line each, then the numbers as one thin line.
 
 ### Internal

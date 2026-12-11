@@ -126,7 +126,7 @@ describe('the page', () => {
     expect(WHERE.length).toBeLessThanOrEqual(6); // NAV_PATTERN.md: at most 5, plus the Graveyard last (BL-44 asks for it)
     expect(parseHash('#/order?p=alpha')).toMatchObject({ page: 'order', p: ['alpha'] });
     expect(hrefOf(parseHash('#/order?p=alpha'))).toBe('#/order?p=alpha');
-    expect(titleOf(parseHash('#/order'))).toBe('backlogkit · Build order');
+    expect(titleOf(parseHash('#/order'))).toBe('BacklogKit · Build order');
   });
   it('shows the rounds in plain words, then Needs you, then Waiting for your go', () => {
     show('#/order');

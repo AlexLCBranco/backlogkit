@@ -38,7 +38,7 @@ test.describe('Answer these: the question, and only real questions (BL-42)', () 
     await expect(bt46.getByTestId('copy-message')).toHaveText('Build BT-46.');
     await bt46.getByTestId('copy-message').click();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
-      'Build BT-46. backlogkit says BT-46 waited only for gauntlet GT-23, and that is built now. If you read something else on main, build nothing and tell me the difference.',
+      'Build BT-46. BacklogKit says BT-46 waited only for gauntlet GT-23, and that is built now. If you read something else on main, build nothing and tell me the difference.',
     );
     // Nothing is wider than the window.
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);

@@ -57,19 +57,19 @@ const idList = (items: { id: string | null; title?: string }[]) => items.map((i)
 /**
  * BL-36: the text a batch's button copies. It names the batch and the items the site expects, so a Claude Code chat
  * that reads something else on main stops before building (the site and CLAUDE.md each work out the top batch).
- *   top, lettered:  "Build the backlog. backlogkit says the top batch is Batch A: GT-14, GT-21. If you read …"
- *   top, no letter: "Build the backlog. backlogkit says the next item is BD-1 (no batch). If you read …"
- *   other batches:  "Build Batch C. backlogkit says Batch C is GT-6, GT-9. If you read …"
+ *   top, lettered:  "Build the backlog. BacklogKit says the top batch is Batch A: GT-14, GT-21. If you read …"
+ *   top, no letter: "Build the backlog. BacklogKit says the next item is BD-1 (no batch). If you read …"
+ *   other batches:  "Build Batch C. BacklogKit says Batch C is GT-6, GT-9. If you read …"
  */
 export function batchCopy(letter: string | null, open: { id: string | null; title?: string }[], top: boolean, firstId: string | null): string {
   const message = batchMessage(letter, firstId, top);
   const ids = idList(open) || 'nothing it can build now';
   if (top) {
     const says = letter ? `the top batch is Batch ${letter}: ${ids}` : `the next item is ${ids} (no batch)`;
-    return `${message} backlogkit says ${says}. If you read a different top batch or different items on main, build nothing and tell me the difference.`;
+    return `${message} BacklogKit says ${says}. If you read a different top batch or different items on main, build nothing and tell me the difference.`;
   }
   const says = letter ? `Batch ${letter} is ${ids}` : `${ids} is built alone (no batch)`;
-  return `${message} backlogkit says ${says}. If you read different items on main, build nothing and tell me the difference.`;
+  return `${message} BacklogKit says ${says}. If you read different items on main, build nothing and tell me the difference.`;
 }
 
 /** A project's Ready items (in file order) → its batches, in the order their first item appears. */
@@ -252,7 +252,7 @@ export function heldReadyRows(p: Project, index: CodeIndex): SessionRow[] {
       items: [{ id: i.id, text: i.short ?? i.title }],
       skips: [],
       message: `Build ${i.id}.`,
-      copy: `Build ${i.id}. backlogkit says ${i.id} waited only for ${built}, and that is built now. If you read something else on main, build nothing and tell me the difference.`,
+      copy: `Build ${i.id}. BacklogKit says ${i.id} waited only for ${built}, and that is built now. If you read something else on main, build nothing and tell me the difference.`,
       time: aboutTime([i]),
       unblocks: [],
       ids: [i.id],

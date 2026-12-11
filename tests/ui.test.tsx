@@ -438,11 +438,11 @@ describe('ideas page (BL-7, grouped by reason in BL-17)', () => {
 
 describe('tab title', () => {
   it('names what is open', () => {
-    expect(titleOf(parseHash('#/'))).toBe('backlogkit · Home');
-    expect(titleOf(parseHash('#/projects'))).toBe('backlogkit · Projects');
-    expect(titleOf(parseHash('#/ideas'))).toBe('backlogkit · Ideas');
-    expect(titleOf(parseHash('#/built'))).toBe('backlogkit · Built');
-    expect(titleOf(parseHash('#/projects?q=%20%20dark%20'))).toBe('backlogkit · search “dark”');
+    expect(titleOf(parseHash('#/'))).toBe('BacklogKit · Home');
+    expect(titleOf(parseHash('#/projects'))).toBe('BacklogKit · Projects');
+    expect(titleOf(parseHash('#/ideas'))).toBe('BacklogKit · Ideas');
+    expect(titleOf(parseHash('#/built'))).toBe('BacklogKit · Built');
+    expect(titleOf(parseHash('#/projects?q=%20%20dark%20'))).toBe('BacklogKit · search “dark”');
   });
 });
 

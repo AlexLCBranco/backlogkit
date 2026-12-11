@@ -17,7 +17,7 @@ test.describe('Graveyard (BL-44)', () => {
     }
     await page.getByTestId('where-graveyard').click();
     await expect(page).toHaveURL(/#\/graveyard$/);
-    await expect(page).toHaveTitle('backlogkit · Graveyard');
+    await expect(page).toHaveTitle('BacklogKit · Graveyard');
     const t = page.getByTestId('tomb-tomb');
     await expect(t.getByTestId('tomb-killed')).toHaveText('Killed by: The ghost season ended.');
     await expect(t.getByTestId('tomb-counts')).toHaveText('1 planned, 1 built, 0 ideas. None will be built.');

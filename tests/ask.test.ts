@@ -70,7 +70,7 @@ describe('"Run these" (BL-42)', () => {
       ['bettracker', 'BT-46 alone', ['BT-46'], 'Build BT-46.', 'Everything it waited for is built: gauntlet GT-23'],
       ['gauntlet', 'Batch A', ['GT-25'], 'Build the backlog.', 'First in this project’s plan'],
     ]);
-    expect(rows[1]!.copy).toBe('Build BT-46. backlogkit says BT-46 waited only for gauntlet GT-23, and that is built now. If you read something else on main, build nothing and tell me the difference.');
+    expect(rows[1]!.copy).toBe('Build BT-46. BacklogKit says BT-46 waited only for gauntlet GT-23, and that is built now. If you read something else on main, build nothing and tell me the difference.');
     expect(rows[1]!.key).toBe('bettracker:BT-46');
     expect(rows[2]!.skips).toEqual(['GT-24']);
   });

@@ -73,6 +73,6 @@ describe('"Run these" (BL-42)', () => {
     ]);
     const copy = within(rows[1]!).getByTestId('copy-message');
     expect(copy.textContent).toBe('Build BT-46.');
-    expect(copy.dataset.message).toBe('Build BT-46. backlogkit says BT-46 waited only for gauntlet GT-23, and that is built now. If you read something else on main, build nothing and tell me the difference.');
+    expect(copy.dataset.message).toBe('Build BT-46. BacklogKit says BT-46 waited only for gauntlet GT-23, and that is built now. If you read something else on main, build nothing and tell me the difference.');
   });
 });

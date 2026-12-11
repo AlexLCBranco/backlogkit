@@ -8,7 +8,7 @@ import { batchName, NO_BATCH_NOTE } from '../src/batches';
  * yet and gets its own session. Only the copied build text keeps "(no batch)" (the spec says it does not change).
  */
 const OLD = /no batch yet|built alone|\(no batch\)|'No batch'/i;
-const COPIED_TEXT = /backlogkit says|const says = /; // batchCopy and its comment, in src/batches.ts
+const COPIED_TEXT = /BacklogKit says|const says = /; // batchCopy and its comment, in src/batches.ts
 
 const files = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? files(join(dir, e.name)) : [join(dir, e.name)]));

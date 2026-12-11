@@ -44,17 +44,17 @@ test.describe('shared layout (BL-19)', () => {
     await page.goto('/');
     await ready(page);
     const tabs: [string, string, RegExp][] = [
-      ['projects', 'backlogkit · Projects', /#\/projects\?sort=backlog-desc$/],
-      ['ideas', 'backlogkit · Ideas', /#\/ideas$/],
-      ['built', 'backlogkit · Built', /#\/built$/],
-      ['board', 'backlogkit · Home', /#\/$/],
+      ['projects', 'BacklogKit · Projects', /#\/projects\?sort=backlog-desc$/],
+      ['ideas', 'BacklogKit · Ideas', /#\/ideas$/],
+      ['built', 'BacklogKit · Built', /#\/built$/],
+      ['board', 'BacklogKit · Home', /#\/$/],
     ];
     for (const [w, title, url] of tabs) {
       await page.getByTestId(`where-${w}`).click();
       await expect(page).toHaveTitle(title);
       await expect(page).toHaveURL(url);
       await expect(page.getByTestId(`where-${w}`)).toHaveAttribute('aria-current', 'page');
-      await expect(page.getByTestId('breadcrumb').getByTestId('crumb-btn').first()).toHaveText(title.replace('backlogkit · ', ''));
+      await expect(page.getByTestId('breadcrumb').getByTestId('crumb-btn').first()).toHaveText(title.replace('BacklogKit · ', ''));
     }
 
     // What chips: each one navigates and the reload shows the same screen.
@@ -123,7 +123,7 @@ test.describe('shared layout (BL-19)', () => {
     await expect(page).toHaveURL(/#\/ideas\?p=demo$/);
     await expect(page.getByRole('group', { name: 'Filter by project' }).getByRole('button', { name: 'demo', exact: true })).toHaveAttribute('aria-pressed', 'true');
     await page.goBack();
-    await expect(page).toHaveTitle('backlogkit · Ideas');
+    await expect(page).toHaveTitle('BacklogKit · Ideas');
     await page.reload(); // the trail survives a reload
     await expect(page.getByTestId('back')).toHaveAttribute('title', 'Back to Home');
     await expect(page.getByTestId('forward')).toHaveAttribute('title', 'Forward to Ideas › demo');
@@ -147,7 +147,7 @@ test.describe('shared layout (BL-19)', () => {
     await page.keyboard.press('Control+k');
     await input.fill('ideas');
     await page.getByTestId('go-item').filter({ hasText: /^Ideas\s*Page$/ }).click();
-    await expect(page).toHaveTitle('backlogkit · Ideas');
+    await expect(page).toHaveTitle('BacklogKit · Ideas');
     await page.keyboard.press('Control+k');
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('go-dialog')).toBeHidden();

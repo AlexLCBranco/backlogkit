@@ -45,12 +45,12 @@ test.describe('batches (BL-25)', () => {
     await expect(heads.nth(0).getByTestId('copy-message')).toHaveText('Build the backlog.');
     await heads.nth(0).getByTestId('copy-message').click();
     await expect(heads.nth(0).getByTestId('copy-message')).toHaveText('Copied');
-    expect(await clipboard(page)).toBe('Build the backlog. backlogkit says the top batch is Batch A: AL-1, AL-2. If you read a different top batch or different items on main, build nothing and tell me the difference.');
+    expect(await clipboard(page)).toBe('Build the backlog. BacklogKit says the top batch is Batch A: AL-1, AL-2. If you read a different top batch or different items on main, build nothing and tell me the difference.');
     await expect(heads.nth(1).getByTestId('copy-message')).toHaveText('Build Batch B.');
     await heads.nth(1).getByTestId('copy-message').click();
-    expect(await clipboard(page)).toBe('Build Batch B. backlogkit says Batch B is AL-4. If you read different items on main, build nothing and tell me the difference.');
+    expect(await clipboard(page)).toBe('Build Batch B. BacklogKit says Batch B is AL-4. If you read different items on main, build nothing and tell me the difference.');
     await heads.nth(2).getByTestId('copy-message').click();
-    expect(await clipboard(page)).toBe('Build AL-5. backlogkit says AL-5 is built alone (no batch). If you read different items on main, build nothing and tell me the difference.');
+    expect(await clipboard(page)).toBe('Build AL-5. BacklogKit says AL-5 is built alone (no batch). If you read different items on main, build nothing and tell me the difference.');
   });
 
   test('a stuck Ready item shows its batch; the Build order page tags Ready items and not Held ones', async ({ page }) => {
@@ -99,7 +99,7 @@ test.describe('Your turn: Run these (BL-26, BL-33)', () => {
 
     await expect(row.getByTestId('copy-message')).toHaveText('Build the backlog.');
     await row.getByTestId('copy-message').click();
-    expect(await clipboard(page)).toBe('Build the backlog. backlogkit says the top batch is Batch A: AL-1, AL-2. If you read a different top batch or different items on main, build nothing and tell me the difference.');
+    expect(await clipboard(page)).toBe('Build the backlog. BacklogKit says the top batch is Batch A: AL-1, AL-2. If you read a different top batch or different items on main, build nothing and tell me the difference.');
 
     const waiting = box.getByTestId('sessions-waiting');
     await expect(waiting.getByTestId('waiting-project')).toHaveCount(2);
@@ -161,7 +161,7 @@ test.describe('items ready to go again (BL-31)', () => {
     await expect(first.getByTestId('again-tag')).toHaveText('ready to go again');
     // BL-36: the copied text names the ready item, not the ones still blocked.
     await row.getByTestId('copy-message').click();
-    expect(await clipboard(page)).toBe('Build the backlog. backlogkit says the top batch is Batch A: GT-14. If you read a different top batch or different items on main, build nothing and tell me the difference.');
+    expect(await clipboard(page)).toBe('Build the backlog. BacklogKit says the top batch is Batch A: GT-14. If you read a different top batch or different items on main, build nothing and tell me the difference.');
     // It is still in Stuck, under "Ready to go again".
     await expect(page.getByTestId('lane-stuck')).toContainText('GT-14');
   });

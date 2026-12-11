@@ -69,10 +69,13 @@ export function resolveProjects(names: string[], repos: string[]): string[] {
 /** A search shows Home (searching looks through every lane). */
 export const shownPlace = (n: Nav): Place => (n.q.trim() ? 'board' : n.page);
 
+/** BL-46: the site's own name as the owner reads it (the repo stays "backlogkit"). */
+export const APP_NAME = 'BacklogKit';
+
 /** The browser tab's title for what's open (BL-6). */
 export function titleOf(n: Nav): string {
-  if (n.q.trim()) return `backlogkit · search “${n.q.trim()}”`;
-  return `backlogkit · ${placeLabel(n.page)}`;
+  if (n.q.trim()) return `${APP_NAME} · search “${n.q.trim()}”`;
+  return `${APP_NAME} · ${placeLabel(n.page)}`;
 }
 
 /** Where a Where tab goes from here: the chosen projects come along; a search is left. */

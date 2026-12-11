@@ -81,7 +81,7 @@ describe('Sessions to run (BL-26)', () => {
         ],
         skips: [],
         message: 'Build the backlog.',
-        copy: 'Build the backlog. backlogkit says the top batch is Batch A: AL-1, AL-2. If you read a different top batch or different items on main, build nothing and tell me the difference.',
+        copy: 'Build the backlog. BacklogKit says the top batch is Batch A: AL-1, AL-2. If you read a different top batch or different items on main, build nothing and tell me the difference.',
         time: 'about 30–40 min',
         unblocks: ['beta BE-2'],
         ids: ['AL-1', 'AL-2'],
@@ -174,17 +174,17 @@ describe('what the batch buttons copy (BL-36)', () => {
   it('top batch, other batches, no-letter items; blocked items are left out', () => {
     const b = batchesOf(readyMembers(proj('alpha')));
     expect(b.map((x) => x.copy)).toEqual([
-      `Build the backlog. backlogkit says the top batch is Batch A: AL-1, AL-2. ${END_TOP}`,
-      `Build Batch B. backlogkit says Batch B is AL-4. ${END}`, // AL-3 is blocked: the chat skips it
-      `Build AL-5. backlogkit says AL-5 is built alone (no batch). ${END}`,
+      `Build the backlog. BacklogKit says the top batch is Batch A: AL-1, AL-2. ${END_TOP}`,
+      `Build Batch B. BacklogKit says Batch B is AL-4. ${END}`, // AL-3 is blocked: the chat skips it
+      `Build AL-5. BacklogKit says AL-5 is built alone (no batch). ${END}`,
     ]);
     expect(b.map((x) => x.message)).toEqual(['Build the backlog.', 'Build Batch B.', 'Build AL-5.']); // the labels stay short
   });
   it('a no-letter item on top: "the next item is BD-1 (no batch)"', () => {
-    expect(batchCopy(null, [{ id: 'BD-1' }], true, 'BD-1')).toBe(`Build the backlog. backlogkit says the next item is BD-1 (no batch). ${END_TOP}`);
+    expect(batchCopy(null, [{ id: 'BD-1' }], true, 'BD-1')).toBe(`Build the backlog. BacklogKit says the next item is BD-1 (no batch). ${END_TOP}`);
   });
   it('the gauntlet case: the ready-again item is in, the blocked ones are out (BL-31)', async () => {
     const row = sessionsPlan(await batchData(GAUNTLET_FILES), 'name-asc').rows[0]!;
-    expect(row.copy).toBe(`Build the backlog. backlogkit says the top batch is Batch A: GT-14. ${END_TOP}`);
+    expect(row.copy).toBe(`Build the backlog. BacklogKit says the top batch is Batch A: GT-14. ${END_TOP}`);
   });
 });

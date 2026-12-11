@@ -75,8 +75,8 @@ describe('the header', () => {
     expect(hrefOf(whereTarget(n('#/?p=demo'), 'projects'))).toBe('#/projects?sort=name-asc');
   });
   it('the tab title follows the page', () => {
-    expect(titleOf(n('#/ideas/never'))).toBe('backlogkit · Ideas');
-    expect(titleOf(n('#/built?q=%20x%20'))).toBe('backlogkit · search “x”');
+    expect(titleOf(n('#/ideas/never'))).toBe('BacklogKit · Ideas');
+    expect(titleOf(n('#/built?q=%20x%20'))).toBe('BacklogKit · search “x”');
   });
 });
 

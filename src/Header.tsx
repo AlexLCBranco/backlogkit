@@ -2,7 +2,7 @@
 // the breadcrumb (each part opens its siblings), "Go anywhere" (Ctrl+K) and the owner controls on the right, and under
 // them the Where tabs. It never changes height and never hides on scroll; the page rows under it scroll away.
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { WHERE, crumbs, hrefOf, searchEntries, searchFind, shownPlace, whereTarget, type Crumb, type Nav, type Place } from './nav';
+import { APP_NAME, WHERE, crumbs, hrefOf, searchEntries, searchFind, shownPlace, whereTarget, type Crumb, type Nav, type Place } from './nav';
 import { sortProjects } from './sort';
 import type { Data } from './types';
 import './nav.css';
@@ -187,7 +187,7 @@ export function Header({ nav, data, history, go, end }: { nav: Nav; data: Data |
   return (
     <header className="nv-header" data-testid="top-bar" data-no-marquee>
       <div className="nv-head-row">
-        <a className="nv-brand" href="#/" aria-label="backlogkit: Home" title="backlogkit: Home" onClick={(e) => { e.preventDefault(); go(whereTarget(nav, 'board')); }}>
+        <a className="nv-brand" href="#/" aria-label={`${APP_NAME}: Home`} title={`${APP_NAME}: Home`} onClick={(e) => { e.preventDefault(); go(whereTarget(nav, 'board')); }}>
           <img src="/logo.svg" alt="" width="20" height="20" data-testid="logo" />
         </a>
         <span className="nv-hist" role="group" aria-label="Page history" data-testid="page-history">

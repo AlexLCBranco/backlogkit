@@ -46,7 +46,10 @@ test.describe('mocked GitHub', () => {
 
   test('home: five lanes in order, full width, number strip equal to the lane counts (BL-14)', async ({ page }) => {
     await page.goto('/');
-    await expect(page).toHaveTitle('backlogkit · Home');
+    await expect(page).toHaveTitle('BacklogKit · Home');
+    await page.getByTestId('search').fill('demo');
+    await expect(page).toHaveTitle('BacklogKit · search “demo”'); // BL-46
+    await page.goto('/');
     const lanes = page.locator('[data-testid^="lane-"]');
     await expect.poll(() => lanes.evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')))).toEqual(LANE_KEYS.map((k) => `lane-${k}`));
     const boxes = await Promise.all(LANE_KEYS.map((k) => page.getByTestId(`lane-${k}`).boundingBox()));
@@ -190,7 +193,7 @@ test.describe('mocked GitHub', () => {
     await expect.poll(() => heads(page)).toEqual(ALL_HEADS);
 
     await page.getByRole('link', { name: 'Projects', exact: true }).click();
-    await expect(page).toHaveTitle('backlogkit · Projects');
+    await expect(page).toHaveTitle('BacklogKit · Projects');
     await page.getByTestId('card-demo').click({ position: { x: 200, y: 50 } });
     await expect(page).toHaveURL(/#\/\?p=demo$/);
     await expect(chips.filter({ hasText: 'demo' })).toHaveAttribute('aria-pressed', 'true');
@@ -229,7 +232,7 @@ test.describe('mocked GitHub', () => {
     await searchAll(page, 'DM-5');
     const box = page.getByRole('searchbox', { name: 'Search' });
     await expect(box).toHaveValue('DM-5');
-    await expect(page).toHaveTitle('backlogkit · search “DM-5”');
+    await expect(page).toHaveTitle('BacklogKit · search “DM-5”');
     await expect(page.getByTestId('board-item')).toHaveCount(1);
     await expect(page.getByTestId('lane-done')).toContainText('Newest thing');
     await box.fill('ZU-1'); // older than 7 days: search looks at every day
@@ -241,7 +244,7 @@ test.describe('mocked GitHub', () => {
     await searchAll(page, 'orphan'); // an idea
     await expect(page.getByTestId('lane-ideas').getByTestId('idea')).toHaveText(['Unassigned U-1 Orphan gadget for no repo']);
     await page.getByTestId('search-clear').click();
-    await expect(page).toHaveTitle('backlogkit · Home');
+    await expect(page).toHaveTitle('BacklogKit · Home');
     await expect.poll(() => heads(page)).toEqual(ALL_HEADS);
   });
 
@@ -372,15 +375,15 @@ test.describe('mocked GitHub', () => {
 
   test('the tab title follows the page (BL-6)', async ({ page }) => {
     await page.goto('/');
-    await expect(page).toHaveTitle('backlogkit · Home');
+    await expect(page).toHaveTitle('BacklogKit · Home');
     await page.getByRole('link', { name: 'Projects', exact: true }).click();
-    await expect(page).toHaveTitle('backlogkit · Projects');
+    await expect(page).toHaveTitle('BacklogKit · Projects');
     await page.getByRole('link', { name: 'Ideas', exact: true }).click();
-    await expect(page).toHaveTitle('backlogkit · Ideas');
+    await expect(page).toHaveTitle('BacklogKit · Ideas');
     await page.goto('/#/built');
-    await expect(page).toHaveTitle('backlogkit · Built');
+    await expect(page).toHaveTitle('BacklogKit · Built');
     await searchAll(page, 'thing');
-    await expect(page).toHaveTitle('backlogkit · search “thing”');
+    await expect(page).toHaveTitle('BacklogKit · search “thing”');
   });
 
   test('Ideas page: grouped by reason in order with counts, notes under the idea, copy keeps the whole line (BL-7, BL-17)', async ({ page, context }) => {
