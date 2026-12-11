@@ -435,7 +435,8 @@ a.answer-link:hover .answer-text, button.answer-link:hover .answer-text { text-d
 .code-box a[href="#/graveyard"] { color: var(--muted); }
 
 /* BL-45: Home's first screen shows "Will be built next". "Your turn" is small: one line per row, help in ⓘ hovers. */
-.info { cursor: help; color: var(--muted); font-size: 13px; font-weight: 400; }
+.info::before { content: 'ⓘ'; }
+.info { margin-left: 5px; cursor: help; color: var(--muted); font-size: 13px; font-weight: 400; }
 .your-turn { padding: 2px 14px 6px; margin-bottom: 10px; }
 .your-turn h2 { font-size: 16px; margin: 6px 0 2px; }
 .your-turn h3 { font-size: 14px; margin: 6px 0 2px; }

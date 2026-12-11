@@ -8,6 +8,9 @@ Suite time: last ~0.7 min (2026-12-09) · longest ~1.0 min (2026-12-06)
 - BL-45 — Home: "Will be built next" shows on the first screen (v1.43.0) (took 6 min, suite SUITE min)
   Home opens with a small "Your turn" (one line per row), then every item ready to build in build order, one line each, then the numbers as one thin line.
 
+### Internal
+- BL-45 follow-up: the ⓘ marks are no longer part of the heading text, so "Answer these (1)" reads as before (v1.43.1)
+
 ## 2026-12-09
 - BL-44 — Graveyard: dead projects leave every page (v1.42.0) (took 6 min, suite 0.7 min)
   cartolakit is gone from Home, Projects, Ideas, Built, Build order and every menu; a new last tab, "Graveyard", shows its tombstone (what killed it, when, its counts), and a click shows its lists, read only.

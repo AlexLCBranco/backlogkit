@@ -43,7 +43,7 @@ export function NextUp({ data, selected, sort }: { data: Data; selected: string[
   return (
     <section className="next-up" id="next-up" data-testid="next-up" data-no-marquee>
       <h2>
-        Will be built next <span className="muted count">({items.length})</span>{' '}
+        Will be built next <span className="muted count">({items.length})</span>
         <Info text={NEXT_UP_HELP} />
       </h2>
       {items.length ? (

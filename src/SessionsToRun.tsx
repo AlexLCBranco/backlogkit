@@ -16,9 +16,7 @@ export const RUN_HELP = 'Each row is one new Claude Code chat. Open a chat in th
 /** BL-45: an explaining sentence kept in the hover of an ⓘ, so it takes no room. */
 export function Info({ text }: { text: string }) {
   return (
-    <span className="info" title={text} aria-label={text} data-testid="info">
-      ⓘ
-    </span>
+    <span className="info" title={text} aria-label={text} role="img" data-testid="info" />
   );
 }
 
@@ -160,7 +158,7 @@ export function YourTurn({ data, sort, selected, answers, answerCount }: { data:
       {answerCount ? (
         <div className="turn-part" data-testid="turn-answer">
           <h3>
-            Answer these <span className="muted count">({answerCount})</span> <Info text={ANSWER_HELP} />
+            Answer these <span className="muted count">({answerCount})</span><Info text={ANSWER_HELP} />
           </h3>
           {answers}
         </div>
@@ -173,7 +171,7 @@ export function YourTurn({ data, sort, selected, answers, answerCount }: { data:
       )}
       <div className="turn-part" data-testid="turn-run">
       <h3>
-        Run these <span className="muted count">({plan.rows.length})</span> <Info text={RUN_HELP} />
+        Run these <span className="muted count">({plan.rows.length})</span><Info text={RUN_HELP} />
       </h3>
       {plan.rows.length ? (
         <ul className="session-list">
