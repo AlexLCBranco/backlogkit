@@ -2,6 +2,25 @@
 
 Claude Code's end-of-run reports, newest first (rules: CLAUDE.md, "Feature backlog, built list and ideas").
 
+## 2026-12-11 — Batch A: BL-45, BL-46
+
+**Built**
+- BL-45 — Home: "Will be built next" shows on the first screen (v1.43.0, fix v1.43.1).
+  - "Your turn" is small: no questions is one line ("Answer these: No questions for you."); each "Run these" row is one
+    line, its reason cut short at the end (whole sentence on hover); the help sentences are ⓘ hovers.
+  - New "Will be built next" list right under it: Build order's first round (items that wait for nothing unbuilt), in
+    that order, one line each (project, ID, title, batch). It follows the project chips. A click on the ID searches it.
+  - It shows as many rows as fit in the window; the rest are behind "+ n more" (a click shows them all here).
+  - The six tiles are one thin line under the list; "Last sessions" stays last.
+- BL-46 — The name is written "BacklogKit" (v1.44.0): tab titles, index.html, the logo's hover, the copied
+  "BacklogKit says …" text, one list-health sentence. The repo "backlogkit" keeps its name in lists and chips;
+  storage keys and the commit messages the site writes in repos ("backlogkit: …") are unchanged.
+- Tests: unit for the list (equal to Build order's round 1, chips, fit maths) and the name; Playwright at 1909×898
+  (9 items all on screen; with 3 questions the list still starts on screen, "+ n more" works).
+
+**Blocked:** nothing. **Ideas added:** none. **Batches still waiting:** none (Ready is empty).
+**To test by hand:** nothing.
+
 ## 2026-12-09 — Batch A: BL-44
 
 **Built**
