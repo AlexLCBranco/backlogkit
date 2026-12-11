@@ -4,6 +4,10 @@ Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never 
 New entries name their backlog ID (see CLAUDE.md, "Feature backlog, built list and ideas").
 Suite time: last ~0.7 min (2026-12-09) · longest ~1.0 min (2026-12-06)
 
+## 2026-12-11
+- BL-45 — Home: "Will be built next" shows on the first screen (v1.43.0) (took 6 min, suite SUITE min)
+  Home opens with a small "Your turn" (one line per row), then every item ready to build in build order, one line each, then the numbers as one thin line.
+
 ## 2026-12-09
 - BL-44 — Graveyard: dead projects leave every page (v1.42.0) (took 6 min, suite 0.7 min)
   cartolakit is gone from Home, Projects, Ideas, Built, Build order and every menu; a new last tab, "Graveyard", shows its tombstone (what killed it, when, its counts), and a click shows its lists, read only.

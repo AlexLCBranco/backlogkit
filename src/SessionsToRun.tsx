@@ -11,6 +11,17 @@ import { plainReportLine } from '../lib/lists.mjs';
 import type { SortKey } from './sort';
 import type { Data } from './types';
 
+export const ANSWER_HELP = 'Each one asks you something. Read the question, press Answer under it and type what you decided.';
+export const RUN_HELP = 'Each row is one new Claude Code chat. Open a chat in that project, paste the text from the button, then tick “Started”.';
+/** BL-45: an explaining sentence kept in the hover of an ⓘ, so it takes no room. */
+export function Info({ text }: { text: string }) {
+  return (
+    <span className="info" title={text} aria-label={text} data-testid="info">
+      ⓘ
+    </span>
+  );
+}
+
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 
 function Row({ row, started, toggle }: { row: SessionRow; started: Started[string] | undefined; toggle: () => void }) {
@@ -35,6 +46,8 @@ function Row({ row, started, toggle }: { row: SessionRow; started: Started[strin
                 Unblocks: {row.unblocks.join(', ')}
               </span>
             )}
+            {/* BL-45: on the same line, cut short when there is no room; the whole sentence is in its hover. */}
+            <span className="row-why" data-testid="row-why" title={row.why}>{row.why}</span>
           </summary>
           <ul className="session-items">
             {row.items.map((i) => (
@@ -45,7 +58,6 @@ function Row({ row, started, toggle }: { row: SessionRow; started: Started[strin
           </ul>
           {row.skips.length > 0 && <p className="muted session-skips">The chat skips {row.skips.join(', ')}: stuck, so they are in “Your turn” or “Waiting”.</p>}
         </details>
-        <p className="row-why" data-testid="row-why">{row.why}</p>
         {row.letter && <BatchWarnings repo={row.repo} letter={row.letter} problem={row.problem} />}
       </div>
       <CopyMessage text={row.message} copy={row.copy} repo={row.repo} />
@@ -145,24 +157,24 @@ export function YourTurn({ data, sort, selected, answers, answerCount }: { data:
   return (
     <section className="sessions your-turn" id="your-turn" data-testid="your-turn">
       <h2>Your turn</h2>
-      <div className="turn-part" data-testid="turn-answer">
-        <h3>
-          Answer these <span className="muted count">({answerCount})</span>
-        </h3>
-        {answerCount ? (
-          <>
-            <p className="muted sessions-help">ⓘ Each one asks you something. Read the question, press Answer under it and type what you decided.</p>
-            {answers}
-          </>
-        ) : (
-          <p className="muted empty" data-testid="answers-empty">No questions for you.</p>
-        )}
-      </div>
+      {answerCount ? (
+        <div className="turn-part" data-testid="turn-answer">
+          <h3>
+            Answer these <span className="muted count">({answerCount})</span> <Info text={ANSWER_HELP} />
+          </h3>
+          {answers}
+        </div>
+      ) : (
+        // BL-45: nothing to answer is one short line, no heading.
+        <p className="turn-part turn-line" data-testid="turn-answer">
+          <b>Answer these:</b>{' '}
+          <span className="muted" data-testid="answers-empty">No questions for you.</span>
+        </p>
+      )}
       <div className="turn-part" data-testid="turn-run">
       <h3>
-        Run these <span className="muted count">({plan.rows.length})</span>
+        Run these <span className="muted count">({plan.rows.length})</span> <Info text={RUN_HELP} />
       </h3>
-      <p className="muted sessions-help">ⓘ Each row is one new Claude Code chat. Open a chat in that project, paste the text from the button, then tick “Started”.</p>
       {plan.rows.length ? (
         <ul className="session-list">
           {plan.rows.map((r) => (

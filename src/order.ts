@@ -180,3 +180,11 @@ export function filterOrder(o: BuildOrder, selected: string[]): BuildOrder {
 export function orderText(rounds: OrderItem[][]): string {
   return rounds.flatMap((r, n) => r.map((i) => `Round ${n + 1} · ${i.id ?? '—'} · ${i.repo} · ${i.title}`)).join('\n');
 }
+
+/**
+ * BL-45: Home's "Will be built next": every item that is ready to build (round 1: it waits for nothing unshipped), in
+ * Build order's order, for the chosen projects (empty = all).
+ */
+export function nextUpItems(data: Data, selected: string[]): OrderItem[] {
+  return filterOrder(buildOrder(data), selected).rounds[0] ?? [];
+}

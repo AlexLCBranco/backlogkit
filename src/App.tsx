@@ -20,6 +20,7 @@ import { GraveyardPage } from './GraveyardPage';
 import { isDead, living } from './graveyard';
 import { LastSessions, YourTurn } from './SessionsToRun';
 import { ListHealth } from './ListHealth';
+import { NextUp } from './NextUp';
 import { AddedToday, CardAdded } from './AddedToday';
 import { ReasonSelect } from './ReasonSelect';
 import { codePrefixes, lookupCode, parseCode } from './code';
@@ -768,6 +769,7 @@ export function Home({ data, all = data, q, selected: valid, sort, now }: { data
       <SearchBox q={q} selected={valid} sort={sort} />
       {code ? <CodeBox query={code} hits={codeHits} dead={deadRepos} /> : searching && <AnswerBox q={q} lines={answerLines(visible, visibleIdeas, items)} sort={sort} />}
       {!searching && <YourTurn data={data} sort={sort} selected={valid} answers={grouped(answers)} answerCount={answers.length} />}
+      {!searching && <NextUp data={data} selected={valid} sort={sort} />}
       <NumberStrip counts={counts} answers={answers.length} unblock={unblock} fresh={!searching && fresh.length > 0} />
       {!searching && <LastSessions data={data} sort={sort} selected={valid} />}
       <div className="board">

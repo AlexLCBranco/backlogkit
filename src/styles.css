@@ -433,3 +433,41 @@ a.answer-link:hover .answer-text, button.answer-link:hover .answer-text { text-d
 .tomb-lists li { margin: 3px 0; }
 .tomb-lists .id { color: var(--muted); font-variant-numeric: tabular-nums; margin-right: 4px; }
 .code-box a[href="#/graveyard"] { color: var(--muted); }
+
+/* BL-45: Home's first screen shows "Will be built next". "Your turn" is small: one line per row, help in ⓘ hovers. */
+.info { cursor: help; color: var(--muted); font-size: 13px; font-weight: 400; }
+.your-turn { padding: 2px 14px 6px; margin-bottom: 10px; }
+.your-turn h2 { font-size: 16px; margin: 6px 0 2px; }
+.your-turn h3 { font-size: 14px; margin: 6px 0 2px; }
+.your-turn .turn-part + .turn-part { margin-top: 4px; }
+.turn-line { margin: 4px 0; font-size: 14px; }
+.turn-line b { font-weight: 600; }
+.your-turn .session-row { align-items: center; padding: 3px 0; }
+.your-turn .started-tick { padding-top: 0; min-width: 110px; }
+.your-turn .session-main > details > summary { flex-wrap: nowrap; white-space: nowrap; overflow: hidden; align-items: center; }
+.your-turn .session-main > details[open] > summary { flex-wrap: wrap; white-space: normal; }
+.your-turn .session-unblocks { flex-basis: auto; }
+.your-turn summary .row-why { margin: 0; min-width: 0; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; color: var(--muted); font-size: 12.5px; }
+.your-turn summary .row-why::before { content: '· '; }
+.sessions-waiting > ul > li { padding: 2px 0; }
+.sessions-waiting ul ul { display: inline; padding-left: 6px; margin: 0; }
+.sessions-waiting ul ul li { display: inline; }
+.sessions-waiting ul ul li + li::before { content: ' · '; color: var(--muted); }
+
+.next-up { background: var(--panel); border: 1px solid #2c5a3e; border-radius: 8px; padding: 2px 14px 6px; margin: 0 0 10px; scroll-margin-top: 104px; }
+.next-up h2 { font-size: 16px; margin: 6px 0 4px; }
+.next-up-list { list-style: none; margin: 0; padding: 0; }
+.next-up-row { display: flex; align-items: center; gap: 8px; height: 28px; white-space: nowrap; border-top: 1px solid var(--line); }
+.next-up-row:first-child { border-top: none; }
+.next-up-row .id { flex: none; }
+.next-up-row .tag { flex: none; }
+.next-up-row .batch-tag { margin-left: 0; }
+.next-up-title { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.next-up-more { margin: 2px 0 0; }
+
+/* The number tiles are one thin line (BL-45); on small screens still three per row. */
+.strip { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+.strip-n { flex-direction: row; align-items: baseline; gap: 6px; padding: 3px 10px; border-radius: 6px; }
+.strip-n b { font-size: 15px; line-height: 1.3; }
+.strip-n span { font-size: 12.5px; }
+@media (max-width: 700px) { .strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); } .strip-n { justify-content: center; } }
