@@ -20,110 +20,17 @@ Today: the browser tab and the app's texts say "Boardkit" and "Linkkit".
 **Tests:** unit or e2e: the tab title reads "BoardKit"; a search of the built page's visible text finds no "Boardkit" and
 no "Linkkit".
 
-## calendarkit
-
-### Ready
-
-#### CK-62 — Matchup view: both teams' schedules at once
-**In short:** Click the "@" of any game and see the two teams' schedules, one above the other on the same days, without opening each calendar.
-**Batch:** C
-From the owner, 2026-12-11: "i need a mode or something where i get to see 2 teams schedules of a specific game at the
-same time so lets say the spurs and the celtics are playing i want to see both schedules at once without having to click
-both calendars individually I UNDERSTAND THAT DEPTH OF A COMBINED CLAENDAR WILL BE SHORTER JUST TRY TO MAKE IT WORK FOR
-A V1".
-- The way in: a click on the "@" (or "vs") between the two teams of a game, everywhere the site shows a game (the
-  league's list and calendar, the team's list and calendar, the Slate's cards, the Cup's schedule). Today the "@" does
-  nothing; the other clicks stay (scores → the game's page, teams → the team's schedule). Hovering the "@" says "Both
-  schedules".
-- The screen: two lanes, one per team (the away team on top), over the same row of days, so a date is in the same
-  column in both lanes. 14 days: the game's day with the 7 days before and the 6 after. Arrows move 7 days.
-- The game that opened the view: its column is highlighted through both lanes. Other games between the same two teams
-  in the 14 days get a lighter mark.
-- A lane's cell is the team's calendar cell: the opponent with "vs" / "@", the score or the time, and the same marks as
-  the team's calendar (B2B and its leg, 3-in-4, rest days, road trip / homestand, the opponent's fatigue). A day the team
-  doesn't play is an empty cell, so rest is seen at a glance.
-- At each lane's left: the team's logo, name and record; a click opens that team's schedule.
-- The page has its own address (a reload and a shared link open the same two teams and game; back / forward work) and
-  its own tab title ("SAS @ BOS — schedules").
-- No scroll bar on the page (full-size window at 1920 × 1080 with the bookmarks bar on); the text is at least as large
-  as the team's 2-weeks calendar.
-- v1 stops here: it opens from a game only (no picking any two teams by hand), no month view, no list view.
-**Tests:** unit for the 14 days around a game and for the days two teams share; e2e: a click on the "@" in the league's
-list, the league's calendar, a team's calendar and a Slate card opens the view with the right teams, the game's column is
-highlighted in both lanes, the arrows move 7 days, a reload keeps it, team clicks and score clicks go where they went
-before, no scroll bar.
-
-#### CK-63 — Matchup view: the two teams' lists side by side
-**In short:** The matchup view of CK-62 gets a List switch: the two teams' lists side by side, one row per day, so the same date is on the same line for both teams.
-**Batch:** C
-From the owner, 2026-12-11: "i want the 2 teams list mode that we just went through on the calendar mode but now on the
-list mode", then, with a screenshot of a team's list: "two separate lines for both teams side by side here im fine with
-some information being cut to make it work".
-- Where: on the matchup view (CK-62), a "List | Calendar" switch. Calendar is CK-62's two lanes; List is this item. The
-  way in is the same click on the "@". The address keeps the choice (reload, shared link, back / forward).
-- The screen: one column of dates in the middle, the away team's list on its left, the home team's list on its right.
-  One row per day, the same 14 days as CK-62 (the game's day, 7 before, 6 after); the arrows move 7 days.
-- A team's side is that team's list row as it is today, cut to: the time, the team's own fatigue chips, the matchup
-  with the score when played, the opponent's fatigue chips, the record and the streak. The road trip / homestand bar and
-  label stay on that side's outer edge.
-- Cut from the rows (they stay in the hover of the row): the game number (G25), the season-series chip (G1/2), the ↗
-  link, the TV badge. The date is written once, in the middle column.
-- A day a team doesn't play is the thin "Rest" row on its side, as in the team's list.
-- The game that opened the view is one highlighted row across both sides. Other games between the same two teams in
-  the 14 days get a lighter mark.
-- Above each side: the team's logo, name and record; a click opens that team's schedule. Clicks inside the rows go
-  where they go in the team's list.
-- No scroll bar across the page and no smaller text than the team's list (full-size window at 1920 × 1080 with the
-  bookmarks bar on). If a side still doesn't fit, cut the opponent's 3in4 / 4in6 / 6in9 chips first (their B2B and
-  rest-days chips stay) and say so in the report.
-**Tests:** e2e: the switch shows the two lists and the address keeps it over a reload; the same date is on the same
-line on both sides; the opening game's row is highlighted across both; a rest day shows "Rest" on the right side only
-when only that team rests; the arrows move 7 days; no sideways scroll bar at 1920 × 1080.
-
-#### CK-64 — The menu's second row in three zones: team left, date centre, view right
-**In short:** The row under the main tabs is laid out like the row above it (team on the left, date in the middle, List | Calendar on the right), at the same height, with no big hole in it.
-**Batch:** D
-From the owner, 2026-12-11: "a better way of approaching this just redesigning that whole second line of the main menu";
-on what is wrong: "it might be the dead space between the today button and the 2nd in the west ... i dont want to give
-up more space for the menu"; on mock C: "i think this way works better yeah". Earlier the same day he asked for a
-full-league button in the picker and had not seen the "All teams" button that is already there.
-Reference: `docs/design/shots/2026-12-11-mock-C-row-three-zones.png` (team list, team calendar, league list, Slate, top
-to bottom), against `2026-12-11-v-now-row.png`. The mock is a restyled screenshot: follow this text where they differ.
-- Left: "All teams" and the team picker joined as one control (no gap, one outline). "All teams" has text as bright as
-  the picker's, and is lit when the league is open, as today. Then "Injuries ↗" as a box in the same style, then the
-  team's standing ("2nd in the West") as quiet text. Team pages only for the last two, as today.
-- Centre: the date control (CK-65) and "Today". Its middle sits under the middle of the main tabs (Slate, Schedule, Cup,
-  Standings) and does not move when the page changes.
-- Right, against the right edge: "List | Calendar", and beside it "1 week | 2 weeks | Month" where the page has it. On
-  the Slate the right side is empty.
-- The selected tab in these switches is a blue tint with blue text, not a solid blue fill.
-- One style for every control in the row: same height, same corners, same border.
-- The "December 2026" at the right of the team's list goes (the date control already says it).
-- Rules that stay: the header keeps its height (92px), nothing crosses the header's line, nothing wraps to a second
-  line at 1920 × 1080, and the picker's panel is unchanged.
-- Cup and Standings were not looked at in chat: leave their rows as they are, and say in the report how they look
-  beside the new row.
-- Add an entry to `docs/design/DESIGN_LOG.md` with a screenshot when it ships.
-**Tests:** e2e at 1920 × 1080 on the team's list, the team's calendar, the league's list and the Slate: the header's
-height is unchanged; the date control's centre is within 4px of the main tabs' centre and is the same on all four
-pages; "List | Calendar" ends at the row's right edge; "All teams" has the picker's text colour on a team's page;
-nothing in the row wraps.
-
-#### CK-65 — The date control is one box
-**In short:** The arrows, the date and the calendar button become one box with a shorter date ("Sun, Dec 13"), with "Today" beside it.
-**Batch:** D
-**Answered (2026-12-11):** which look does the owner want? → the one in mock C (`docs/design/shots/2026-12-11-mock-C-row-three-zones.png`), picked with CK-64's layout.
-From the owner, 2026-12-11, with a screenshot of the picker on "Tuesday, December 1, 2026": "this day picker has to
-look better not in size necessarily but it doesnt look great".
-- One box holding, in order: ‹, the date, ›, the calendar button. Thin lines between the date and the arrows; no box
-  around each part. Each part does what it does today.
-- A day is written short, without the year: "Sun, Dec 13". A month stays "December 2026"; other periods keep their
-  text.
-- "Today" is a separate box right after it, in the row's style, behaving as today.
-- Same height as now. Everywhere the date control is shown (Schedule pages, the Slate, and any other page that uses
-  the same control).
-**Tests:** e2e: the arrows, the date and the calendar button share one outline; the league's list shows "Fri, Dec 11"
-for 2026-12-11; the arrows, the calendar button and "Today" still change the day.
+#### BD-10 — Colour or style only the words you selected in a card or a list title
+**In short:** Select a few words in a card or a list's title and make just those red, bold and so on.
+From the owner, 2026-12-10 and 2026-12-12, for gauntlet GT-52: "not just the full text but like a portion of the text
+that i select with the cursor". Today a card's text and a list's title are plain text, so they cannot hold coloured words.
+- While typing in a card or a list title, selecting part of the text shows a small bar above it: colour (the board's
+  colours), bold, italic, underline, strikethrough, highlight. It changes only the selected part.
+- Saved with the board; old boards open unchanged (a plain title reads as before); copy / paste of a card keeps it;
+  undo takes one change back. The board on the whiteboard (the gauntlet) draws the styled words the same way.
+- Searching, sorting and anything else that reads a title still read its plain words.
+**Tests:** e2e: colour two words of a card, reload → still coloured, the rest untouched; the same in a list title; copy /
+paste keeps it; undo; a board saved before this item opens unchanged.
 
 ## cartolakit
 
@@ -234,92 +141,21 @@ From the owner, 2026-12-09, after trying v0.21.0 on his PC: "looks ugly as fuck"
   - Bigger places on the pitch, less empty field.
 - Tests: no player name is cut at 1920×1080 and at 1366×768; at least ten players show per list at 1920×1080 without scrolling; every existing Playwright test still passes.
 
-## footykit
-
-### Ready
-
-#### FK-113 — Slate: mark a match with the eyes, stay away and more
-**In short:** Each match on the Slate gets the same mark buttons as the NBA Slate: "I'll watch", "I watched", "stay away", "one bet".
-**Batch:** A
-From the owner, 2026-12-10 (the request names the Slates of calendarkit and footykit): see calendarkit CK-55, whose
-spec is the design. Read it with `git -C ../calendarkit show origin/main:FEATURE_BACKLOG.md` or, once built, its BUILT.md
-and code.
-Blocked: waits for calendarkit CK-55
-- The same single spot under the switch-description button, the same menu, marks, look, hover texts, counts rule,
-  storage next to the match's notes and "Copy as image" behaviour as CK-55 (owner, 2026-12-10: no card and no Slate
-  may grow; everything sits in that dead space), on every football Slate (the full Slate, the per-competition Slates, My Slate).
-- Football has no quarters: the "will watch" choice is "whole match · 2nd half only".
-- Card size does not change; the Slate speed tests still pass.
-**Tests:** as CK-55, on the full Slate and on My Slate.
-
-#### FK-114 — Slate notes: colour or style only the words you selected
-**In short:** In a match's note, select a few words and make just those red, bold and so on, as on the NBA Slate.
-**Batch:** A
-From the owner, 2026-12-10: see calendarkit CK-56, whose spec is the design.
-Blocked: waits for calendarkit CK-56
-- The same bar, the same styles, the same saved form as CK-56 (a note styled on one site must read right in the
-  gauntlet's widgets of both), on every football Slate that has notes.
-- Old notes open unchanged; the note keeps its fixed size and own scroll.
-**Tests:** as CK-56.
-
 ## gauntlet
 
 ### Ready
-
-#### GT-39 — Hover popups grow and shrink with their widget
-**In short:** A popup that opens when you hover something in a widget is as big as the widget is drawn, not always full size.
-**Batch:** F
-From the owner, 2026-12-10, with a screenshot of a football Slate scaled small on the whiteboard and its streak popup
-("MON · 3 wins in a row") drawn much larger than the cards around it: "popups have to be dynamic with widget sizes".
-- Every hover popup of every widget (NBA Slate, Football Slate, My Slate, NBA + Football Slate, Bets, Stats when it
-  exists, boards) is drawn at the same scale as its widget: the widget's own scale times the page zoom. A Slate drawn at
-  half size shows popups at half size.
-- A floor keeps them readable: the popup's text is never drawn smaller than 11 px on screen; below that the popup stops
-  shrinking.
-- The popup still stays inside the window (flips side or moves up when it would be cut) and still sits next to what
-  was hovered.
-- If the popups are drawn by the Slate code that comes from calendarkit / footykit and cannot be scaled from here, do
-  not patch around it: stop, and say in the report what those repos must expose.
-**Tests:** e2e: a Slate at 50 %, 100 % and 150 % → the popup's width divided by a card's width is the same in all three
-(within 5 %); at 20 % the popup's text is 11 px; a popup near the window's edge is fully visible; the Slate speed tests
-still pass.
-
-#### GT-40 — Colour or style only the part of a text you selected
-**In short:** Select a few words inside a text with the cursor and change just those words' colour, bold and so on.
-**Batch:** F
-From the owner, 2026-12-10, with a screenshot of Slate notes on the whiteboard: "i should get the option of changing
-the color and other forms of changing the text inside the slate inside the gauntlet and on the whiteboard in general and
-not just the full text but like a portion of the text that i select with the cursor".
-This item is the whiteboard's own text (text boxes, card text, list titles). Slate notes are calendarkit CK-56 and
-footykit FK-114, and arrive here with GT-41.
-- While editing a text, selecting part of it shows a small bar above the selection: colour (the whiteboard's own
-  colours, the dark ones and the custom colour included), bold, italic, underline, strikethrough, highlight. It
-  changes only the selected part. With nothing selected the style panel changes the whole text as today.
-- First check what tldraw 5.5.2's text editor already allows per selection (read its source, as CLAUDE.md asks) and
-  report it in one line before building; use its own way where it has one.
-- Saved with the page, kept by copy / paste and duplicate, kept by the saved boards (GT-32) and drawn right in the PNG
-  export. One undo step per change.
-- Old texts open unchanged.
-**Tests:** e2e: colour two words of a text box, reload → still coloured, the rest untouched; the same inside a board
-card; copy / paste keeps it; export shows it; undo; a text made before this item still opens.
-
-#### GT-42 — Kit apps are written with a capital K
-**In short:** Wherever the whiteboard names one of your apps, it reads "BoardKit", "LinkKit", "CalendarKit", "FootyKit" and so on.
-**Batch:** F
-From the owner, 2026-12-10 and 2026-12-11: "should be written like BacklogKit low caps feels stupid", "that should be a
-standard for all apps", and "anything with kit should have the K of kit in caps".
-- Every text the owner reads on the whiteboard and its menus (toolbar, widget pickers, messages, errors, help) writes
-  the apps' names with the capital K: BoardKit, LinkKit, CalendarKit, FootyKit, BacklogKit, RotationKit, VennKit.
-  Words that are not an app's name are left alone.
-- Nothing in addresses (`/boardkit`, `/linkkit`), file names, package names or storage keys changes.
-**Tests:** e2e: a search of the visible text of the whiteboard, its menus and each widget picker finds none of the
-old spellings.
 
 #### GT-41 — Slate widgets: game marks and styled notes arrive on the whiteboard
 **In short:** The eyes, stay-away and other game marks, and coloured words in notes, work in the Slates on the whiteboard exactly as on the sites.
 **Batch:** G
 From the owner, 2026-12-10 (same messages as calendarkit CK-55, CK-56 and footykit FK-113, FK-114).
-Blocked: waits for calendarkit CK-55, calendarkit CK-56, footykit FK-113, footykit FK-114
+**Unblocked (2026-12-12):** calendarkit CK-55 shipped (v1.110.0), calendarkit CK-56 shipped (v1.111.0), footykit FK-113 shipped (v0.125.0), footykit FK-114 shipped (v0.126.0)
+**Answered (2026-12-12):** The NBA cards on the whiteboard show marks as icons only (CalendarKit's live copy has no eyes button or menu): how do the buttons arrive? → CalendarKit first (calendarkit CK-67). FootyKit's menu is placed by window coordinates, wrong inside the scaled widget: footykit FK-117.
+**Answered (2026-12-12):** Is each mark change a whiteboard undo step? → No: like notes, Ctrl+Z on the whiteboard leaves marks alone; a mark is cleared in its menu.
+**Unblocked (2026-12-12):** calendarkit CK-67 shipped (v1.121.0), footykit FK-117 shipped (v0.128.0)
+**Answered (2026-12-12):** The note style bar opens far from the selected words on the whiteboard (kits place it by window coordinates): fix it in CalendarKit and FootyKit first? → Yes, kits first (calendarkit CK-68, footykit FK-118). The rest of GT-41 is on main since 2026-12-12 (new pins, marks, notes, e2e/slatemarks.e2e.ts); the bar test there is marked as expected to fail.
+**Unblocked (2026-12-12):** calendarkit CK-68 shipped (v1.122.0), footykit FK-118 shipped (v0.129.0)
+Blocked: waits for footykit FK-119 (2026-12-12: with the new pins the bar sits right on NBA cards, but on football cards it jumps to the Slate’s corner, about 43 px from the words, as soon as the selection grows past one letter: FootyKit measures the bar where the last selection put it)
 - Bring the new Slate code in (the pinned packages, as every Slate update before).
 - Marks set on the whiteboard show on the sites and the other way round (same storage as notes). The mark buttons sit
   where they sit on the site, scale with the widget, and each change is one undo step.
@@ -423,6 +259,18 @@ From the owner, 2026-12-11. His pick: 7 (was 30, GT-32 step 5).
 - Each page in the whiteboard gets "Move to Saved boards": it leaves right away, with "Undo". If its copy isn't checked yet, it saves and checks first, then leaves.
 **Tests:** unit tests for the new default and the one-time change from 30; e2e: with 10 pages, the 3 oldest leave and all 3 copies are checked first; a kept page stays; a page whose copy fails the check does not leave; "Move to Saved boards" then "Undo" gives back the same page; drawing stays smooth while pages move (speed test budget).
 
+#### GT-52 — Board cards and list titles: colour only the words you selected
+**In short:** Select a few words in a board's card or list title on the whiteboard and make just those red, bold and so on.
+From the owner, 2026-12-12 (split from GT-40: "Text boxes now, cards later").
+Blocked: waits for boardkit BD-10
+- Bring BoardKit's new card text in (the pinned package). Inside a board on the whiteboard, and in a card free on the
+  page, selecting words shows the same bar as GT-40 (the whiteboard's colours, bold, italic, underline,
+  strikethrough, highlight) and changes only those words.
+- Saved with the page, kept by copy / paste and duplicate, by the saved boards (GT-32) and in the PNG export. One undo
+  step per change. Old boards open unchanged.
+**Tests:** e2e: colour two words of a board card, reload → still coloured; the same in a list title and a free card;
+copy / paste keeps it; export shows it; undo; a board made before this item still opens.
+
 ### Held (needs the owner's "go"; never built from "build the backlog")
 
 #### GT-18 — Arrows attach to one card
@@ -500,41 +348,3 @@ Create the Cloudflare account; set the login; approve the switch-over; one check
 
 #### Facts recorded 2026-12-09
 `log.jsonl` is 1.66 MB; the attachments folder has under 300 files, about 10 MB (rough tally, largest 366 KB). The owner says he has 2,000+ messages and that about a fifth involve images.
-
-## statmuse-builder
-
-### Ready
-
-#### SM-12 — "Put on whiteboard": send the question to the gauntlet as a live stat card
-**In short:** A new button copies the question you built, so one paste on the gauntlet's whiteboard makes a live table of those numbers.
-**Batch:** B
-From the owner, 2026-12-10 ("ok for everything then"), as part of the live stat card (gauntlet GT-35): he wants a
-player's numbers on the whiteboard without pasting a dead screenshot, and he already builds the question here.
-Blocked: waits for gauntlet GT-35
-- A "Put on whiteboard" button in the question's row of buttons. It copies what gauntlet GT-35's report says its Stats
-  widget reads (the player's ESPN id and name, the opponent, how many games, the stats picked).
-- It is on only for questions the card can draw (a player, with or without an opponent, last N games or the season's
-  games). For the others (quarters, "without player X", team leaders) it is off and says why in plain words: "The
-  whiteboard card can't show this one yet."
-- After the click a short line says what to do next: "Copied. Paste it on the whiteboard."
-- Works at 390 px and 1280 px.
-**Tests:** unit for what is copied and for which questions turn the button off; e2e desktop and phone; one `@live` test.
-
-#### SM-20 — "With" a teammate, next to "Without"
-**In short:** A new "With" box asks for a player's numbers in the games a chosen teammate played, the opposite of "Without".
-**Batch:** E
-From the owner, 2026-12-10, with a screenshot of the Opponent / Vs player / Without row: "with player is also useful
-here".
-Today (`src/features/filters/Filters.tsx`, `src/domain/query.ts`): "Vs player" and "Without" (a teammate who sat out),
-both free text with suggestions.
-- First, before building anything: try the wording on StatMuse itself (owner's rule: never assume StatMuse
-  understands), with at least three real questions, e.g. "Jamal Murray stats this season with Nikola Jokic", one with an
-  opponent and one with last N games. Write the exact wording that works in the report. If StatMuse does not answer
-  any wording right, stop: put `Blocked:` with what was tried and build nothing.
-- A "With" box in the same row as "Without", same look, same suggestions, placeholder "A teammate who played", its own
-  × to clear. It works wherever "Without" works (Player mode, a team typed in the Player box), and it is part of "save
-  as default", "Clear all" and the recent searches.
-- With and Without can both be filled; the question says both.
-- The row still fits one line at 1280 px and the layout works at 390 px (this app is used on the phone).
-**Tests:** unit for the question's text with With, with With + Without, with a team as the subject; e2e desktop and
-phone; one `@live` test of a With question on StatMuse.
