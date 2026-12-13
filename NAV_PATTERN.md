@@ -23,7 +23,7 @@ Applies to: footykit, calendarkit, rotationkit, statmuse-builder, backlogkit, ha
 - Stays at the top while scrolling (`position: sticky`). Same height and same controls on every page of the app; nothing appears or disappears per page.
 - Left: back / forward (the app's own page history), then the breadcrumb.
 - Breadcrumb: the path to the current page, e.g. `Cups › World Cup › 2002 › Bracket`. Every part is clickable; clicking a part opens a small list of its siblings (other cups, other editions, other views) to jump sideways.
-- "Where" tabs: the app's main places, at most 5, always visible, plain words plus an icon. They never change between pages; the current one is highlighted.
+- "Where" tabs: the app's main places, at most 5 (backlogkit adds "Going public" and "Graveyard" after them, BL-47 and BL-44), always visible, plain words plus an icon. They never change between pages; the current one is highlighted.
 - Right: "Go anywhere" search (Ctrl+K, and the button). Type anything ("brazil 2002", "arsenal", "rotations bos") and jump straight there. It searches places, teams, competitions, editions, players — whatever the app has.
 - No app switcher (the owner doesn't want one).
 - Any small extra tools live in the last "Tools" tab (or the app's equivalent), never as new main tabs.

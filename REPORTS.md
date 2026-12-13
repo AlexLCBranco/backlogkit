@@ -2,6 +2,20 @@
 
 Claude Code's end-of-run reports, newest first (rules: CLAUDE.md, "Feature backlog, built list and ideas").
 
+## 2026-12-13 — Batch D: BL-47
+
+**Built**
+- BL-47 — A "Going public" page (v1.45.0): new "Going public" tab (before Graveyard), address `#/public`.
+  - Reads `GO_PUBLIC.md` from each repo's main. One box per project: repo, public name, status line, "N steps left"
+    or "Ready to post", open steps in file order each starting with "You" / "Claude chat" / "Claude Code", then
+    "Done (n)" and "Notes" folded. No file → not on the page; no `## Steps` → "This file has no steps list."
+  - Dead projects are not on it. "Your turn" is unchanged by open Owner steps. Read only.
+- Tests: unit (parser on the real statmuse-builder file, no-steps file, notes after steps; the page; "Your turn"
+  unchanged); Playwright (header link, counts, order, folded done steps, dead project hidden).
+
+**Blocked:** nothing. **Ideas added:** none. **Batches still waiting:** none (Ready is empty).
+**To test by hand:** nothing.
+
 ## 2026-12-11 — Batch A: BL-45, BL-46
 
 **Built**

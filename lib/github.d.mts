@@ -1,4 +1,5 @@
 import type { AddedToday } from './added.mjs'
+import type { GoPublic } from './go-public.mjs'
 import type { BuiltDay, Counts, Idea, Section, SuiteRecord } from './lists.mjs'
 
 export const OWNER: string
@@ -25,6 +26,8 @@ export interface LoadedProject {
   latestVersion: string | null
   latestBuiltDate: string | null
   suite: SuiteRecord | null
+  /** BL-47: GO_PUBLIC.md, read; null = the repo has none. */
+  goPublic: GoPublic | null
   /** BL-41: what was added to its lists since the last daily snapshot; null = can't tell. */
   addedToday: AddedToday | null
   /** BL-37: the repo's item ID letters ("BL"), or null. */

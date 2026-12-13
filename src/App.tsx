@@ -17,6 +17,7 @@ import { batchProblems } from '../lib/moves.mjs';
 import { CodeBox } from './CodeBox';
 import { OrderPage } from './OrderPage';
 import { GraveyardPage } from './GraveyardPage';
+import { GoPublicPage } from './GoPublicPage';
 import { isDead, living } from './graveyard';
 import { LastSessions, YourTurn } from './SessionsToRun';
 import { ListHealth } from './ListHealth';
@@ -995,6 +996,8 @@ export function View({ data: all, nav, go, now }: { data: Data; nav: Nav; go: (n
       <BuiltPage data={data} selected={selected} sort={nav.sort} />
     ) : place === 'order' ? (
       <OrderPage data={data} selected={selected} sort={nav.sort} />
+    ) : place === 'public' ? (
+      <GoPublicPage data={data} />
     ) : place === 'graveyard' ? (
       <GraveyardPage data={all} />
     ) : (

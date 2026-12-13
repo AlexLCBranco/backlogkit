@@ -7,7 +7,7 @@ import { batchCopy } from '../src/batches';
 describe('the name BacklogKit (BL-46)', () => {
   it('every tab title starts with BacklogKit, also before the page has loaded', () => {
     expect(APP_NAME).toBe('BacklogKit');
-    for (const h of ['#/', '#/projects', '#/ideas', '#/built', '#/order', '#/graveyard']) expect(titleOf(parseHash(h))).toMatch(/^BacklogKit · /);
+    for (const h of ['#/', '#/projects', '#/ideas', '#/built', '#/order', '#/public', '#/graveyard']) expect(titleOf(parseHash(h))).toMatch(/^BacklogKit · /);
     expect(titleOf(parseHash('#/?q=dark'))).toBe('BacklogKit · search “dark”');
     expect(readFileSync('index.html', 'utf8')).toContain('<title>BacklogKit</title>');
   });

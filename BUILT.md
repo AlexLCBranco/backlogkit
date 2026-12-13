@@ -2,7 +2,11 @@
 
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 New entries name their backlog ID (see CLAUDE.md, "Feature backlog, built list and ideas").
-Suite time: last ~1.0 min (2026-12-11) · longest ~1.0 min (2026-12-06)
+Suite time: last ~1.0 min (2026-12-13) · longest ~1.0 min (2026-12-06)
+
+## 2026-12-13
+- BL-47 — A "Going public" page: the steps left before each site can be shown to strangers (v1.45.0) (took 7 min, suite 1.0 min)
+  A new "Going public" tab shows, for each project with a GO_PUBLIC.md, its public name, status, how many steps are left and who does each; done steps and notes are folded.
 
 ## 2026-12-11
 - BL-46 — The name is written "BacklogKit" (v1.44.0) (took 2 min, suite 1.0 min)
