@@ -6,4 +6,4 @@ Rules: CLAUDE.md, "Feature backlog, built list and ideas". Shown first on the si
 
 - U-2 — "Insane god mode" betting app: a new website for betting; nothing described yet (2026-11-20)
 
-- U-3 — excalidraw-slideshow: a complete redesign, "maybe make it closer to the gauntlet library" (owner, 2026-12-13). The repo has no backlog files yet. Open: gauntlet's Saved boards (GT-32) already flips through boards, so is the slideshow still needed for anything but old .excalidraw files? [why: decision]
+- U-3 — excalidraw-slideshow: a complete redesign, "maybe make it closer to the gauntlet library" (owner, 2026-12-13). It stays its own app: it also opens Excel files and it is the viewer for his older boards, so gauntlet's Saved boards does not replace it; the idea is that it looks and works like the gauntlet library. The repo has no backlog files yet. (2026-12-13)
