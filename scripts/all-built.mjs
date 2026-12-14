@@ -38,11 +38,12 @@ export function allBuilt(data) {
 /** ALL_BACKLOG.md's text: repos A–Z (only those with planned items), each with its sections and items in file order. */
 export function allBacklog(data) {
   const out = ['# Backlog — all repos', '', ...GENERATED('`FEATURE_BACKLOG.md`'), 'Planned items only, by repo.', '', ...notRead(data.projects)]
-  const withPlans = data.projects.filter((p) => p.planned.some((s) => s.items.length)).sort((a, b) => a.repo.localeCompare(b.repo))
+  const plans = (p) => p.planned.filter((s) => s.kind !== 'other' && s.items.length) // Ready and Held only: other sections are notes
+  const withPlans = data.projects.filter((p) => plans(p).length).sort((a, b) => a.repo.localeCompare(b.repo))
   if (!withPlans.length) out.push('Nothing planned anywhere.')
   for (const p of withPlans) {
     out.push(`## ${p.repo}`, '')
-    for (const s of p.planned.filter((x) => x.items.length)) {
+    for (const s of plans(p)) {
       out.push(`### ${s.name}`, '')
       for (const i of s.items) out.push(itemMarkdown(i, 4), '')
     }

@@ -2,6 +2,13 @@
 
 Claude Code's end-of-run reports, newest first (rules: CLAUDE.md, "Feature backlog, built list and ideas").
 
+## 2026-12-14 — Fix: daily lists check
+
+**Fixed** (v1.46.1): headings outside Ready and Held (selfchat's "SC-22 spec" notes: Design, Batches, Tests...) were
+counted as planned items with no ID, so the daily all-built check failed every day. They are now left out of the
+check, the card counts and ALL_BACKLOG.md. Tests: 2 new (fail on the old code); suite 399 unit, 72 e2e passed.
+Still open: linkkit LK-1 is in no list (a fix in linkkit's own lists).
+
 ## 2026-12-14 — Batch E: BL-48
 
 **Built**

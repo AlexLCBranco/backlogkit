@@ -2,9 +2,11 @@
 
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 New entries name their backlog ID (see CLAUDE.md, "Feature backlog, built list and ideas").
-Suite time: last ~1.7 min (2026-12-14) · longest ~1.7 min (2026-12-14)
+Suite time: last ~1.2 min (2026-12-14) · longest ~1.7 min (2026-12-14)
 
 ## 2026-12-14
+- Notes under other headings are no longer counted as planned items (v1.46.1)
+  SelfChat's spec notes (Design, Batches, Tests...) no longer count as planned items, so its card says 9 planned and the daily lists check stops failing on them.
 - BL-48 — SelfChat's planned items show up (its backlog is a table) (v1.46.0) (took 12 min, suite 1.7 min)
   SelfChat's SC-29 to SC-37 now show like every other repo's items, and the health line warns if an item is ever written in a way BacklogKit cannot read.
 

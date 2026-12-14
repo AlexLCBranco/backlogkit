@@ -3,7 +3,9 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { listProblems, writtenIds } from '../lib/list-health.mjs';
-import { firstSentence, parseBacklog, parseBuiltDays, tableRow } from '../lib/lists.mjs';
+// @ts-expect-error plain JS script, no types
+import { allBacklog, listCheck } from '../scripts/all-built.mjs';
+import { counts, firstSentence, parseBacklog, parseBuiltDays, tableRow } from '../lib/lists.mjs';
 import { MoveError, answerBlocked, heldToReady, idPrefix, ideaToHeld, setBatch } from '../lib/moves.mjs';
 
 const SELFCHAT = readFileSync(new URL('./selfchat-backlog.md', import.meta.url), 'utf8');
@@ -93,5 +95,22 @@ describe('list health: an item the reader skipped (BL-48)', () => {
     expect(check('## SC-22 spec — the phone\n\n## Ready\n')).toEqual([]);
     const all = listProblems({ repo: 'x', prefix: 'XX', planned: parseBacklog('Item IDs are XX-1.\n\n## Ready\n\n| XX-1 | ok | text. |\n\n### XX-2: bad\n'), built: [], highest: 2, written: writtenIds('| XX-1 | ok | text. |\n### XX-2: bad\n', 'XX') });
     expect(all.map((p) => `${p.kind} ${p.id}`)).toEqual(['unread XX-2']);
+  });
+});
+
+describe('headings outside Ready and Held are not planned items (daily check fix, 2026-12-14)', () => {
+
+  const project = { repo: 'selfchat', error: null, parseError: null, prefix: 'SC', highest: 0, dropped: [], written: writtenIds(SELFCHAT, 'SC'), planned: parseBacklog(SELFCHAT), built: parseBuiltDays(SC_BUILT), ideas: [] };
+
+  it("selfchat's SC-22 spec sub-headings (### Design, ...) are no problem for the daily check", () => {
+    expect(listCheck({ projects: [project], unassigned: { ideas: [] } })).toEqual([]);
+  });
+
+  it('they are not counted as planned, and ALL_BACKLOG.md leaves them out', () => {
+    expect(counts(project.planned, [])).toMatchObject({ ready: 9, held: 0, planned: 9 });
+    const md = allBacklog({ projects: [project] });
+    expect(md).toContain('#### SC-36 — SelfChat is laggy: measure, then fix');
+    expect(md).not.toContain('### SC-22 spec');
+    expect(md).not.toContain('#### Design');
   });
 });
