@@ -15,6 +15,8 @@ export interface OrderItem {
   title: string;
   short: string | null;
   section: 'ready' | 'held';
+  /** BL-48: written as a table row in its repo (selfchat): read only, so it has no batch button. */
+  table?: boolean;
   /** BL-25: a Ready item's batch letter (null: no letter, or a Held item). */
   batch: string | null;
   estimate: Estimate | null;
@@ -74,7 +76,7 @@ export function buildOrder(data: Data): BuildOrder {
     for (const s of p.planned) {
       if (s.kind === 'other') continue;
       for (const i of s.items) {
-        const item: OrderItem = { key: `${p.repo}:plan:${n++}`, repo: p.repo, id: i.id, title: i.title, short: i.short ?? null, section: s.kind, batch: s.kind === 'ready' ? (i.batch ?? null) : null, estimate: i.estimate, blockedText: i.blocked ? (i.blockedNote?.text ?? '') : null, waits: null, after: [], opens: [], weight: 0, note: null };
+        const item: OrderItem = { key: `${p.repo}:plan:${n++}`, repo: p.repo, id: i.id, title: i.title, short: i.short ?? null, section: s.kind, batch: s.kind === 'ready' ? (i.batch ?? null) : null, estimate: i.estimate, blockedText: i.blocked ? (i.blockedNote?.text ?? '') : null, table: !!i.table, waits: null, after: [], opens: [], weight: 0, note: null };
         const node: Node = { item, deps: [], dependents: [], own: false };
         nodes.push(node);
         if (i.id && !byId.has(`${p.repo}#${i.id}`)) byId.set(`${p.repo}#${i.id}`, node);

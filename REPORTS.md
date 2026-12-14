@@ -2,6 +2,25 @@
 
 Claude Code's end-of-run reports, newest first (rules: CLAUDE.md, "Feature backlog, built list and ideas").
 
+## 2026-12-14 — Batch E: BL-48
+
+**Built**
+- BL-48 — SelfChat's planned items show up (v1.46.0). Confirmed first: before this, BacklogKit read only `### ID — title`
+  headings, so selfchat's table rows (SC-29 to SC-37) were silently skipped.
+  - Table rows whose first cell is an ID are items: ID, title, notes. With no "In short" line, the first sentence of the
+    notes that is not the owner's quote ("Owner, 2026-12-10: "sure".") is used.
+  - Sections: selfchat's "Next" and "Approved" count as Ready; "Candidate" (waits for the owner's approval, per that
+    file) counts as Held, like "Waiting for your OK". "Next" holds only status notes today, so it shows nothing.
+  - selfchat's file is never changed: batch moves, answers and "plan this idea" refuse with a plain sentence, and the
+    batch button is hidden on those items. Search links go to the file (a table row has no heading to jump to).
+  - List health: an ID written where an item starts (heading, table row, "- ID — " line) that is not read as an item,
+    not built and not dropped is now a problem with a fix to paste. Checked on all 12 repos: no false alarms.
+- Tests: unit on the saved real selfchat file (SC-29 to SC-37), the new health check (fires on the old reader and on
+  unread shapes), moves refuse; e2e: searching "SC-36" shows its box. Suite: 397 unit, 72 e2e passed.
+
+**Blocked:** nothing. **Ideas added:** none. **Batches still waiting:** none (Ready is empty).
+**To test by hand:** nothing.
+
 ## 2026-12-13 — Batch D: BL-47
 
 **Built**

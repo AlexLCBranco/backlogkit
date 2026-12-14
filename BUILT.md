@@ -2,7 +2,14 @@
 
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 New entries name their backlog ID (see CLAUDE.md, "Feature backlog, built list and ideas").
-Suite time: last ~1.0 min (2026-12-13) · longest ~1.0 min (2026-12-06)
+Suite time: last ~1.7 min (2026-12-14) · longest ~1.7 min (2026-12-14)
+
+## 2026-12-14
+- BL-48 — SelfChat's planned items show up (its backlog is a table) (v1.46.0) (took 12 min, suite 1.7 min)
+  SelfChat's SC-29 to SC-37 now show like every other repo's items, and the health line warns if an item is ever written in a way BacklogKit cannot read.
+
+### Internal
+- The local Playwright run can use another port (E2E_PORT=4191) when 4190 is taken by another project's preview (v1.46.0)
 
 ## 2026-12-13
 - BL-47 — A "Going public" page: the steps left before each site can be shown to strangers (v1.45.0) (took 7 min, suite 1.0 min)

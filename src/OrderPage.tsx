@@ -60,7 +60,7 @@ function Row({ item, depth = 0, why = false, sort, choices }: { item: OrderItem;
         <span className="order-title">{item.title}</span>
         <ProjectLabel repo={item.repo} />
         {item.section === 'ready' &&
-          (item.id ? (
+          (item.id && !item.table ? (
             <BatchMenu repo={item.repo} id={item.id} current={item.batch ?? null} choices={choices(item.repo)}>
               {tag}
             </BatchMenu>

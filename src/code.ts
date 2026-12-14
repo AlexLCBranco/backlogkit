@@ -94,7 +94,7 @@ export function lookupCode(data: Data, q: CodeQuery, selected: string[] = []): C
       version: i.version,
       date: i.date,
       short: (built ? i.body : i.short) || null,
-      href: url && !built ? `${url}#${headingAnchor(`${i.id} — ${i.title}`)}` : url,
+      href: url && !built && !i.table ? `${url}#${headingAnchor(`${i.id} — ${i.title}`)}` : url, // BL-48: a table row has no heading to jump to
     });
   }
   for (const i of boardIdeas(data, 'name-asc')) {

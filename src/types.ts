@@ -42,6 +42,8 @@ export interface Project {
   highest: number;
   /** BL-40: IDs that are fine in no list: FEATURE_BACKLOG.md's "Dropped:" line, and BUILT.md's "### Internal" lines. */
   dropped: string[];
+  /** BL-48: the IDs FEATURE_BACKLOG.md writes where an item starts (list health: one not read as an item is a problem). */
+  written: string[];
   /** BL-38: the parser threw on this repo's lists (the message), else null. */
   parseError: string | null;
   counts: Counts;

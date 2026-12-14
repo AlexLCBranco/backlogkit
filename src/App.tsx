@@ -371,7 +371,7 @@ function ItemDetails({ item, first, drag = false }: { item: BoardItem; first: bo
               no summary yet
             </span>
           )}
-          {item.section === 'ready' && item.id ? (
+          {item.section === 'ready' && item.id && !item.table ? (
             <BatchMenu repo={item.repo} id={item.id} current={item.batch ?? null} choices={batchChoices(data?.projects.find((p) => p.repo === item.repo))}>
               {stuckTag}
               {againTag}

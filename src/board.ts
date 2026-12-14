@@ -70,6 +70,8 @@ export interface BoardItem {
   estimate: Estimate | null;
   took: Estimate | null;
   markdown: string;
+  /** BL-48: written as a table row in its repo (selfchat): read only, so it has no batch button. */
+  table?: boolean;
 }
 
 /** An idea; repo null = UNASSIGNED_IDEAS.md. */
@@ -113,6 +115,7 @@ const planned = (repo: string, section: 'ready' | 'held', i: PlannedItem, n: num
   estimate: i.estimate,
   took: null,
   markdown: itemMarkdown(i),
+  table: !!i.table,
 });
 const built = (repo: string, date: string, i: BuiltItem, n: number): BoardItem => ({
   key: `${repo}:built:${date}:${n}`,

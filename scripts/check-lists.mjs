@@ -4,7 +4,7 @@
 // package.json's version must have a BUILT.md entry (skipped where BUILT.md says "No version numbers here").
 import { existsSync, readFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
-import { declaredPrefix, highestNumber, listProblems } from '../lib/list-health.mjs'
+import { declaredPrefix, highestNumber, listProblems, writtenIds } from '../lib/list-health.mjs'
 import { parseBacklog, parseBuiltDays, parseDropped, parseIdeas, parseInternalIds, parseUnassignedIdeas } from '../lib/lists.mjs'
 
 export function checkLists(dir = '.') {
@@ -23,6 +23,7 @@ export function checkLists(dir = '.') {
     unassigned: parseUnassignedIdeas(read('UNASSIGNED_IDEAS.md')),
     highest: highestNumber(prefix, backlog, built, read('IDEAS.md')), // BL-40: a number in no list
     dropped: [...parseDropped(backlog), ...parseInternalIds(built)],
+    written: writtenIds(backlog, prefix), // BL-48: an item the reader skipped
   })
   errors.push(...problems.map((p) => `${p.text} Fix: ${p.copy.replace(/^In [^:]+: /, '')}`))
   const version = JSON.parse(read('package.json') || '{}').version
