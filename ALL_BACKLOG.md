@@ -145,120 +145,6 @@ From the owner, 2026-12-09, after trying v0.21.0 on his PC: "looks ugly as fuck"
 
 ### Ready
 
-#### GT-41 — Slate widgets: game marks and styled notes arrive on the whiteboard
-**In short:** The eyes, stay-away and other game marks, and coloured words in notes, work in the Slates on the whiteboard exactly as on the sites.
-**Batch:** G
-From the owner, 2026-12-10 (same messages as calendarkit CK-55, CK-56 and footykit FK-113, FK-114).
-**Unblocked (2026-12-12):** calendarkit CK-55 shipped (v1.110.0), calendarkit CK-56 shipped (v1.111.0), footykit FK-113 shipped (v0.125.0), footykit FK-114 shipped (v0.126.0)
-**Answered (2026-12-12):** The NBA cards on the whiteboard show marks as icons only (CalendarKit's live copy has no eyes button or menu): how do the buttons arrive? → CalendarKit first (calendarkit CK-67). FootyKit's menu is placed by window coordinates, wrong inside the scaled widget: footykit FK-117.
-**Answered (2026-12-12):** Is each mark change a whiteboard undo step? → No: like notes, Ctrl+Z on the whiteboard leaves marks alone; a mark is cleared in its menu.
-**Unblocked (2026-12-12):** calendarkit CK-67 shipped (v1.121.0), footykit FK-117 shipped (v0.128.0)
-**Answered (2026-12-12):** The note style bar opens far from the selected words on the whiteboard (kits place it by window coordinates): fix it in CalendarKit and FootyKit first? → Yes, kits first (calendarkit CK-68, footykit FK-118). The rest of GT-41 is on main since 2026-12-12 (new pins, marks, notes, e2e/slatemarks.e2e.ts); the bar test there is marked as expected to fail.
-**Unblocked (2026-12-12):** calendarkit CK-68 shipped (v1.122.0), footykit FK-118 shipped (v0.129.0)
-Blocked: waits for footykit FK-119 (2026-12-12: with the new pins the bar sits right on NBA cards, but on football cards it jumps to the Slate’s corner, about 43 px from the words, as soon as the selection grows past one letter: FootyKit measures the bar where the last selection put it)
-- Bring the new Slate code in (the pinned packages, as every Slate update before).
-- Marks set on the whiteboard show on the sites and the other way round (same storage as notes). The mark buttons sit
-  where they sit on the site, scale with the widget, and each change is one undo step.
-- Notes' styled words (CK-56 / FK-114) show and can be edited in the widget; the note keeps its fixed size and own scroll.
-- NBA + Football Slate and My Slate included.
-**Tests:** e2e: set each mark on a whiteboard Slate → reload keeps it, the site shows it; a note with a coloured word
-shows coloured; the Slate speed tests still pass.
-
-#### GT-43 — Every board knows its real day
-**In short:** Each board shows the day it is about, not the day it was saved.
-**Batch:** H
-From the owner, 2026-12-11 (Saved boards redesign, planned in Claude chat; was idea I-10). His picks: the Slate's day decides.
-- A page's day is picked in this order: the day set by hand; else the day of its Slate or Bets widget (if they differ, the day most of them have; tie = the earliest); else the day the page was made; else the day in its name; else the day it was saved.
-- New pages remember the day they were made, from now on.
-- The day is kept on the page and written into its library copy (`day` is no longer only "the day the name says").
-- The whiteboard shows the page's day near the page name. Click it, pick a day, done. A day set by hand always wins.
-- The day link `/?date=2026-11-24` (GT-23) finds the page by this day, not only by its name.
-- Words on screen: "Day", "Change day". Nothing else.
-**Tests:** unit tests for the picking order (hand > Slate/Bets > made > name > saved, the tie rule, a page made past midnight with a Slate of the day before); e2e: a page named "Page 5" with a Slate of 14 Nov is saved with day 2026-11-14; changing the day by hand rewrites the copy and survives a reload; `/?date=` opens a page whose name has no day.
-
-#### GT-44 — A small picture of every saved board
-**In short:** Each saved board gets a small picture, so you can spot a day at a glance.
-**Batch:** H
-From the owner, 2026-12-11 (Saved boards redesign).
-- When a page's copy is saved, a small picture of the page (about 320 px wide) is saved beside it in the save folder. Only when the page really changed, and never slowing down or blocking the save.
-- Copies that have no picture yet get one the first time Saved boards shows them; until then they show a plain dark tile with the day.
-- Pictures live only in the save folder. Nothing is added to the site and no request goes to Vercel for them.
-- Deleting a copy deletes its picture.
-**Tests:** e2e (disk config): saving a page writes its picture; an unchanged page does not rewrite it; a copy without a picture gets one when shown; the save-time budget of the speed tests still passes; the network log shows zero requests for pictures.
-
-#### GT-45 — "Fix days": set the day of the old boards in one go
-**In short:** One screen shows your old boards with a guessed day each; you say yes or change it.
-**Batch:** H
-From the owner, 2026-12-11: pages are named "Page 1" to "Page 28", so all show 11 December; the oldest only have the day written by hand on the board ("14/11"). His pick: the app guesses, he confirms.
-- Saved boards shows a "Fix days" button while any board's day is only a guess from when it was saved.
-- The screen lists those boards, oldest page first: the small picture (GT-44), the guessed day, a "Yes" button and a "Change day" button. "Yes to all" at the top.
-- The guess, in order: the board's Slate or Bets day; else a day typed on the board ("14/11", "14/11/2026", "14 Nov"; no year = the closest one not in the future); else a day between its neighbours, by page order.
-- Guesses from typed text or from neighbours are marked "Not sure", so he looks at those first. A day drawn with the pen can't be read: that board is "Not sure".
-- Saying yes sets the day by hand (GT-43), so it sticks. The button goes away when nothing is left to fix.
-**Tests:** unit tests for the guess order and the typed-day reader (with and without year, wrong dates like 31/02 ignored); e2e: 3 copies all saved on one day (one with a Slate, one with "14/11" typed, one empty) show three different guesses, two marked "Not sure"; "Yes to all" writes the days and the button disappears.
-
-#### GT-46 — Saved boards opens on a board and flips day by day
-**In short:** Saved boards opens straight on your newest board, full screen, and ← → flips to the next day.
-**Batch:** I
-From the owner, 2026-12-11: "You can't flip from one board to the next. That's the whole point." Like Excalidraw's slideshow, but good. His layout pick: board fills the screen + strip of days (GT-47) + calendar (GT-48).
-- `/library/` no longer shows the list of cards. It opens the newest board, filling the screen. The old list page is removed.
-- Big arrows on the left and right edges, and the ← → keys: left = older, right = newer. Flipping feels instant: the board before and the board after are read from the folder ahead of time (those two only).
-- The day (GT-43) is written at the top, big: "Sat 14 Nov 2026". Two pages on one day: "Sat 14 Nov · 1 of 2", and → goes to the day's second page before the next day.
-- The board stays as today: look-only but alive (hovers, links, Slates), with "Add changes". While he is typing a text in "Add changes", ← → move the cursor and don't flip.
-- At the oldest or newest board the arrow on that side is gone.
-- Folder permission is asked once, as today. Dark theme. Everything on screen easy for a 5-year-old: short words, no "library", "archive" or "snapshot".
-**Tests:** e2e: opens on the newest board; → and ← and both arrow buttons flip in day order; two pages on one day flip 1 of 2 then 2 of 2; hover on a Slate still works after a flip; keys don't flip while typing; network log: flipping 5 boards makes no request to the site beyond what one open board makes today.
-
-#### GT-47 — A strip of days along the bottom
-**In short:** Small pictures of your days sit along the bottom; click one to jump there.
-**Batch:** I
-From the owner, 2026-12-11 (Saved boards redesign).
-- A row of the small pictures (GT-44), one per board, the day under each ("14 Nov"), the open one outlined and kept in the middle.
-- Click a picture = jump to that board. Mouse wheel or drag scrolls the row.
-- "Hide days" button and the ↓ key hide the row so the board has the whole screen; ↑ or "Show days" brings it back. The choice is remembered.
-- Only the pictures near the visible part of the row are loaded.
-**Tests:** e2e: clicking a picture opens that board and outlines it; flipping with → moves the outline; hide and show work by button and by key and survive a reload; with 60 copies, only the pictures near the view are read.
-
-#### GT-48 — Calendar and search to jump to any day
-**In short:** Click the day at the top and a calendar opens; days with a board are lit, and you can search by word.
-**Batch:** I
-From the owner, 2026-12-11. His pick: keep the search, inside the calendar.
-- Clicking the day at the top opens a month calendar. Days with a board are lit, the others are dim. Click a day = jump. Arrows change month. Esc or a click outside closes it.
-- A search box sits in the calendar: type a team or a word and only the days whose boards have it stay lit, with a short list under the calendar ("14 Nov · Page 12"). It searches what today's search does (page name and day) plus the words on the board: texts, list and card names, the teams in its Slates.
-- The search reads the copies in the folder; nothing is sent to the site.
-**Tests:** unit tests for the word index (text, card name, Slate team, day written three ways); e2e: the calendar lights exactly the days with boards; clicking a day opens it; a search for a team keeps only its days lit and the list jumps to the board; Esc closes.
-
-#### GT-49 — A link for each day
-**In short:** A link like /library/?date=2026-11-14 opens that day's board straight away.
-**Batch:** I
-From the owner, 2026-12-11 (Saved boards redesign).
-- `/library/?date=2026-11-14` opens that day. The address changes as he flips, so the browser's back button and bookmarks work.
-- No board on that day: the closest day opens with a small note, "No board on 14 Nov. Showing 13 Nov."
-- The whiteboard's own day link (`/?date=`, GT-23, used by bettracker): if that day's page has left the whiteboard, it opens that day in Saved boards instead of doing nothing.
-- No new page or file on the site: it is the same `/library/` page (shared Vercel request budget).
-**Tests:** e2e: `?date=` opens the right board; flipping updates the address; back returns to the board before; a day with no board shows the note and the closest day; `/?date=` for a day no longer in the whiteboard lands on `/library/?date=` of that day.
-
-#### GT-50 — "Send to whiteboard": the Saved boards tab stays Saved boards
-**In short:** Sending a board to the whiteboard no longer turns your Saved boards tab into a whiteboard.
-**Batch:** J
-From the owner, 2026-12-11: "I want the whiteboard tab to always stay the whiteboard." His pick: send it, stay here.
-- "Put back in the whiteboard" becomes "Send to whiteboard". The Saved boards tab never leaves `/library/` (today it goes to `/?putback=`).
-- If a whiteboard tab is open, the page shows up there by itself, as the last page, with everything GT-32 step 4 already does (same ids, marks as drawings, missing boards, maps and pictures restored).
-- If no whiteboard tab is open, the page waits and is added the next time the whiteboard opens.
-- Saved boards says "It's in the whiteboard now" with "Undo" and "Go to whiteboard". Undo takes it out of the whiteboard again; the saved copy is never touched either way.
-- A board that is already in the whiteboard shows "In the whiteboard" instead of the button.
-**Tests:** e2e with two tabs: sending adds the page in the whiteboard tab while the Saved boards tab keeps its address and board; with no whiteboard tab, the page is there on the next open; Undo removes it and the copy is byte-for-byte the same; sending twice never adds the page twice.
-
-#### GT-51 — The whiteboard keeps 7 pages
-**In short:** The whiteboard holds today and the last few days; everything older lives in Saved boards.
-**Batch:** J
-From the owner, 2026-12-11. His pick: 7 (was 30, GT-32 step 5).
-- The whiteboard keeps its newest 7 pages. The number saved in his browser is set to 7 once; he can still change it.
-- The "how many pages to keep" setting moves out of the removed list page (GT-46) into a small settings button in Saved boards.
-- A page still leaves only when its copy is checked and up to date (GT-32 rule, unchanged), and "Keep this page in the whiteboard" still holds a page forever. The first run moves about 21 pages: one by one, never blocking drawing, with one quiet line, "21 pages moved to Saved boards".
-- Each page in the whiteboard gets "Move to Saved boards": it leaves right away, with "Undo". If its copy isn't checked yet, it saves and checks first, then leaves.
-**Tests:** unit tests for the new default and the one-time change from 30; e2e: with 10 pages, the 3 oldest leave and all 3 copies are checked first; a kept page stays; a page whose copy fails the check does not leave; "Move to Saved boards" then "Undo" gives back the same page; drawing stays smooth while pages move (speed test budget).
-
 #### GT-52 — Board cards and list titles: colour only the words you selected
 **In short:** Select a few words in a board's card or list title on the whiteboard and make just those red, bold and so on.
 From the owner, 2026-12-12 (split from GT-40: "Text boxes now, cards later").
@@ -270,6 +156,39 @@ Blocked: waits for boardkit BD-10
   step per change. Old boards open unchanged.
 **Tests:** e2e: colour two words of a board card, reload → still coloured; the same in a list title and a free card;
 copy / paste keeps it; export shows it; undo; a board made before this item still opens.
+
+#### GT-55 — Double-clicking a widget never makes a text box
+**In short:** A text box is only made by double-clicking empty space on the whiteboard, never on top of a widget.
+**Batch:** K
+From the owner, 2026-12-13 (picture: an empty text box sitting on a widget): "i shouldnt be able to create a writing box over a widget those should only be created by clicking on open space in the whiteboard".
+- A double-click whose point is inside any widget (Slate, football Slate, combined, Bets, board, map, cup table, stats card) makes no text box, also on the widget's empty parts and its edge. The widget's own double-click actions (edit a card, a note) keep working.
+- Double-click on empty page space still makes one. Text typed by the text tool chosen on purpose from the toolbar may still be placed anywhere.
+**Tests:** e2e: double-click on each widget kind's empty area → no new text shape; on empty space → one.
+
+#### GT-56 — The NBA Cup table counts for the page's day
+**In short:** A page that holds an NBA Cup table knows its day from that table, so a second page for the same day gets the right day.
+**Batch:** K
+From the owner, 2026-12-13 (picture: page 15 / 30, "NBA Cup · Group play, Through Wed, Nov 25", shown as "Day: Thu 10 Dec 2026"): "the date of this board is wrong this was a complimentary board/ second page of the board for the final cup group game day".
+- Why it happened: a page's day comes from its Slates and Bets widgets (GT-43, `DAY_WIDGET_TYPES`); the Cup table is not in that list, so the page fell back to another guess. Add the Cup table (the day it was put in / is set to) to the widgets that give a page its day. Slates and Bets still win when both are there.
+- A page with no day widget at all, made right after a page that has a day by hand or by widget, starts with that neighbour's day instead of the day it was made (it is usually a second page for the same day). "Change day" still overrides everything.
+- Saved boards (GT-32) and "Fix days" (GT-45) use the same rule. First find out what the Cup table stores as its day and say in the report what page 15 gets.
+**Tests:** unit: `pageDay` with only a Cup table; with a Cup table and a Slate; a new empty page after a dated page. e2e: a page with only the Cup table shows the table's day.
+
+#### GT-53 — Bets widget: stack the cards top to bottom, and show the day's plus / minus
+**In short:** The Bets widget can show its cards in one column instead of a row, and its title shows how much the day won or lost.
+**Batch:** L
+From the owner, 2026-12-13 (picture: "Bets · 11/12/2026", four cards in a row): "option of displaying it vertically and the daily +-".
+- A switch on the widget (shown on hover / when selected): Row | Column. Column = one card per line, same card size. Saved with the widget, kept by copy and by saved boards.
+- Next to the title: the day's result over every settled bet shown, green with "+" or red with "−", in the same money format as the cards. Each kind of money (real, bonus, hypothetical; GT-37) gets its own number, never added together. Pending bets are not counted; a small "2 pending" follows when there are any.
+**Tests:** e2e: switch to Column, reload → still Column; a day with one win and three losses shows the right total; pending bets left out.
+
+#### GT-54 — "Which Slate": NBA + my football Slate
+**In short:** The Slate picker offers one more choice: NBA together with only the football games you picked ("My Slate").
+**Batch:** L
+From the owner, 2026-12-13: "add nba + my slate for football as one of the options on the gauntlet which slate section".
+- In the widget picker's Slate part, next to NBA, football and NBA + football: "NBA + My Slate". It is the combined Slate (GT-24 rules: NBA cards keep their size, NBA first) with the football side being footykit's My Slate (FK-97) for that day. Notes on the football side follow GT-33.
+- A day with nothing picked in My Slate shows the NBA part and one line "No football games picked for this day".
+**Tests:** e2e: insert it on a day with 2 picked games → NBA cards + those 2 only; hover works on both sides; a day with none picked.
 
 ### Held (needs the owner's "go"; never built from "build the backlog")
 
@@ -286,22 +205,6 @@ the card, its list or its board moves, and when the card changes list. Deleting 
 attach to map boxes, or do boxes also become objects picked with one click, like cards? If the owner says "go" before
 answering, don't build: put a `Blocked:` note with this question.
 **Tests:** e2e: attach; edit the map so the box moves; move/scale the map; delete the box.
-
-## linkkit
-
-### Ready
-
-#### LK-2 — The name is written "LinkKit"
-**In short:** Everywhere the app shows its own name it reads "LinkKit", and it writes "BoardKit" the same way.
-**Batch:** A
-From the owner, 2026-12-10 and 2026-12-11: "should be written like BacklogKit low caps feels stupid", "that should be a
-standard for all apps", and "anything with kit should have the K of kit in caps".
-Today: the browser tab and the app's texts say "Linkkit" and "Boardkit".
-- Every text the owner reads (browser tab, header, buttons, messages, help, errors) says "LinkKit" and "BoardKit", and
-  any other of his apps named there gets its capital K too.
-- Nothing in addresses, file names, the repo name, package names or storage keys (`linkkit:…`) changes.
-**Tests:** unit or e2e: the tab title reads "LinkKit"; a search of the built page's visible text finds no "Linkkit" and
-no "Boardkit".
 
 ## selfchat
 
@@ -348,3 +251,31 @@ Create the Cloudflare account; set the login; approve the switch-over; one check
 
 #### Facts recorded 2026-12-09
 `log.jsonl` is 1.66 MB; the attachments folder has under 300 files, about 10 MB (rough tally, largest 366 KB). The owner says he has 2,000+ messages and that about a fifth involve images.
+
+## statmuse-builder
+
+### Ready
+
+#### SM-21 — The player's photo and shirt number in the question box
+**In short:** When a player is chosen, the question box shows his photo and his shirt number.
+**Batch:** E
+From the owner, 2026-12-13 (picture: "Franz Wagner stats last 5 games", Draft / college / country line): "is it possible to get the statmuse player drawing here or an image and the number or the players jersey".
+- Not StatMuse's drawing: those are StatMuse's own artwork and the site is meant to go public (SM-22). Use the NBA's own headshot for the player, and his current shirt number, from the same free NBA data the app already uses for draft / college / country. Check that source really has both before building; never invent a number. A player with no photo shows no picture; with no number, no number.
+- Place: the empty right side of the "Your question" box, photo about the height of the box's first two lines, "#22" beside the name line. Nothing in the box moves or gets taller; still one screen without scrolling. Team leaders mode: the team's logo instead.
+- Phone: a small photo right of the question; if it would add a line, photo only.
+**Tests:** unit: photo address and number for 3 real players (one retired); e2e: pick a player → photo and number show, page height unchanged; a player with no photo.
+
+#### SM-22 — Make the site ready for the public
+**In short:** The site gets what a stranger needs: its own name, a first-visit explanation, a way to report a problem and a "not connected to StatMuse" line.
+From the owner, 2026-12-13: "lets try to make statmuse builder public somehow what do we need to do".
+Blocked: does the owner want this site to go public now? Owner, 2026-12-13: not now ("its a lot of trouble to get into for a free tool", "it aint gonna be my first live thing"). Waits for his "go"; the steps left are in `GO_PUBLIC.md`.
+**Answered (2026-12-13):** what is the public name? → "Hoop Question Builder" (owner: "yeah"). "Hoop Query" and "Hoop Ask" were dropped: hoopquery.com is a live NBA stats question site and hoopask.com is another business. A web search found nothing named "Hoop Question Builder"; hoopquestionbuilder.com not checked. "StatMuse" and "Muse" go nowhere in the name, the address, the logo or the page metatags (see the terms check below). The Vercel address becomes `hoop-question-builder.vercel.app` if it is free; if not, stop and ask the owner.
+- The new name everywhere the site names itself (page title, header, share picture, address if he gets one). A short line in the footer: built by a fan, not connected to StatMuse, questions open on statmuse.com.
+- First visit: one sentence saying what the site does and one example that fills itself in with a click. Nothing personal by default: no saved defaults of his, recent searches empty.
+- "Report a problem" link (a Tally form, as rotationkit RK-11; the owner creates the form).
+- Other sites line: keep only links that work for anyone; Hoop Rotations stays.
+- Share picture and description for links posted on X / Reddit; a simple visit counter that is free and needs no cookie banner (report the options first if none is clearly free).
+- No ads in this item: ads on Vercel need the paid plan (owner, 2026-11-24).
+- Before the link is posted anywhere: the owner's steps and the StatMuse terms check are in `GO_PUBLIC.md` (moved there 2026-12-13; backlogkit BL-47 will show them).
+- Vercel budget: public visitors spend the 1M requests a month shared by all his apps. The visit counter must show visits per day in one look, so a post that takes off is seen before the limit.
+**Tests:** e2e: a first visit with empty storage shows the explanation and no recent searches; the name and the footer line; the report link.
