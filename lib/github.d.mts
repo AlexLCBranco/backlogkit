@@ -1,3 +1,4 @@
+import type { RunList } from './run-list.mjs'
 import type { AddedToday } from './added.mjs'
 import type { GoPublic } from './go-public.mjs'
 import type { BuiltDay, Counts, Idea, Section, SuiteRecord } from './lists.mjs'
@@ -43,7 +44,7 @@ export interface LoadedProject {
   counts: Counts
 }
 
-export interface Loaded { generatedAt: string; tokenSet: boolean; owner: string; problems: string[]; unassigned: { file: boolean; ideas: Idea[] }; snapshot: { readable: boolean; ideas: boolean; since: string | null }; projects: LoadedProject[] }
+export interface Loaded { generatedAt: string; tokenSet: boolean; owner: string; problems: string[]; unassigned: { file: boolean; ideas: Idea[] }; runList: { file: boolean } & RunList; snapshot: { readable: boolean; ideas: boolean; since: string | null }; projects: LoadedProject[] }
 
 export function makeGithub(opts?: { token?: string; fetchImpl?: typeof fetch }): {
   repos(): Promise<Array<{ name: string; html_url: string; private: boolean; pushed_at?: string; created_at?: string; default_branch?: string; archived?: boolean }>>

@@ -89,6 +89,9 @@ and easy to follow", and "the best app we have usability wise". For every featur
 - Anything the site cannot know (for example whether a Claude Code chat is running) is said in plain words, never guessed.
 - A warning always comes with the button that fixes it.
 - If the owner has to ask what something on the page means, the feature is not done.
+- The build runner has no plan of its own (owner, 2026-12-15: "the runner and backlogkit go hand in hand"): what it
+  builds, and in what order, is always what BacklogKit shows (the Run list, `RUN_LIST.md`); nothing the runner does is
+  decided in a file the owner never sees.
 
 ## Batches: one session builds one batch (owner's rule, 2026-12-05; same text in every repo)
 

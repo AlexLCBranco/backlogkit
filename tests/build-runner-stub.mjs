@@ -3,6 +3,7 @@
 //   nothing says something and ships nothing
 //   limit   says the usage limit is reached and ships nothing
 // Every prompt it gets is appended to STUB_LOG (one per line).
+// BL-55: STUB_SKIP=AL-1,BE-2: a session told any of these IDs ships nothing (as "nothing"), whatever STUB_MODE says.
 // BL-54: `--help` prints a help text (STUB_HELP=old: one with no --model / --effort). The model check's tiny session
 // (prompt "Reply with the word OK.") answers OK, or is refused when --model is STUB_REFUSE_MODEL.
 // STUB_REPORT says which model the session's JSON names: unset = none, "asked" = the --model it got, else that name.
@@ -29,7 +30,10 @@ if (prompt === 'Reply with the word OK.') {
   console.log(JSON.stringify({ type: 'result', is_error: false, result: 'OK', ...usage }))
   process.exit(0)
 }
-const mode = process.env.STUB_MODE ?? 'ship'
+const says = prompt.slice(prompt.indexOf('says'), prompt.indexOf('If you read'))
+const ids = says.match(/\b[A-Z]{1,4}-\d+\b/g) ?? []
+const skip = (process.env.STUB_SKIP ?? '').split(',').filter(Boolean)
+const mode = ids.some((i) => skip.includes(i)) ? 'nothing' : (process.env.STUB_MODE ?? 'ship')
 if (mode === 'limit') {
   console.log(JSON.stringify({ type: 'result', is_error: true, result: "Claude AI usage limit reached. You've hit your limit · resets 5pm" }))
   process.exit(1)
@@ -38,8 +42,6 @@ if (mode === 'nothing') {
   console.log(JSON.stringify({ type: 'result', is_error: false, result: 'Backlog is empty. I built nothing.', ...usage }))
   process.exit(0)
 }
-const says = prompt.slice(prompt.indexOf('says'), prompt.indexOf('If you read'))
-const ids = says.match(/\b[A-Z]{1,4}-\d+\b/g) ?? []
 let backlog = readFileSync('FEATURE_BACKLOG.md', 'utf8')
 let built = readFileSync('BUILT.md', 'utf8')
 const version = `1.0.${(built.match(/^- /gm) ?? []).length + 1}`

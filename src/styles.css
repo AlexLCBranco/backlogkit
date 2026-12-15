@@ -495,3 +495,21 @@ a.answer-link:hover .answer-text, button.answer-link:hover .answer-text { text-d
 .turn-top { margin: -6px 0 10px; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .turn-top.has-questions b { color: var(--bad); }
 .turn-top .linkish { margin-left: 4px; }
+
+/* BL-55: the Run list box on top of "Will be built next", and "Add to run list" on each batch. */
+.run-list { margin: 6px 0 12px; padding: 8px 12px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+.run-list h3 { margin: 0 0 6px; font-size: 14px; }
+.run-entries { margin: 0 0 6px; padding-left: 22px; }
+.run-entry::marker { color: var(--muted); }
+.run-entry { padding: 2px 0; font-size: 13.5px; }
+.run-entry > * { margin-right: 8px; }
+.run-buttons { display: inline-flex; gap: 4px; vertical-align: middle; }
+.run-buttons button.move, .run-actions button.move { margin-left: 0; }
+.run-buttons button.arrow { width: 24px; padding: 0; }
+.run-state { font-size: 12px; }
+.run-built { color: var(--ok); }
+.run-problem { color: var(--warn); }
+.run-actions { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.run-list .run-next { margin: 6px 0 0; font-size: 13px; }
+.run-list .run-cant-see { margin: 2px 0 0; font-size: 12px; }
+button.run-add.is-on { color: var(--ok); }

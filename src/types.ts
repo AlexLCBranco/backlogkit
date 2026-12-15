@@ -1,6 +1,7 @@
 // What /api/projects answers (lib/github.mjs: loadAll).
 import type { AddedToday } from '../lib/added.mjs';
 import type { GoPublic } from '../lib/go-public.mjs';
+import type { RunList } from '../lib/run-list.mjs';
 import type { BuiltDay, Counts, Idea, Report, Section, SuiteRecord } from '../lib/lists.mjs';
 
 export type { GoPublic, GoPublicStep } from '../lib/go-public.mjs';
@@ -58,6 +59,8 @@ export interface Data {
   unassigned: { file: boolean; ideas: Idea[] };
   /** BL-41: the last daily snapshot: readable = the plan and built files were read; ideas = so was ALL_IDEAS.md; since = its commit time. */
   snapshot?: { readable: boolean; ideas: boolean; since: string | null };
+  /** BL-55: RUN_LIST.md here: the batches the build runner builds, in order. Missing on old answers = empty. */
+  runList?: { file: boolean } & RunList;
   projects: Project[];
   /** One-click moves are set up on the server (BL-11: OWNER_PASSWORD and GITHUB_WRITE_TOKEN). */
   canMove?: boolean;

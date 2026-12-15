@@ -20,6 +20,7 @@ import { GraveyardPage } from './GraveyardPage';
 import { GoPublicPage } from './GoPublicPage';
 import { isDead, living } from './graveyard';
 import { LastSessions, YourTurn, YourTurnLine } from './SessionsToRun';
+import { RunListAdd, RunListBox, RunListProvider } from './RunListBox';
 import { ListHealth } from './ListHealth';
 import { AddedToday, CardAdded } from './AddedToday';
 import { ReasonSelect } from './ReasonSelect';
@@ -581,6 +582,7 @@ function NextLane({ items, again, all }: { items: BoardItem[]; again: BoardItem[
                     <span className="batch-name">{batchName(b)}</span>
                     <span className="batch-when" data-testid="batch-place">{places.get(b.key)}</span>
                     <CopyMessage text={b.message} copy={b.copy} repo={repo} />
+                    <RunListAdd repo={repo} letter={b.letter} firstId={b.items[0]?.id ?? null} />
                     <BatchOrder repo={repo} b={b} first={runs[0] === b} last={runs.at(-1) === b} ready={again} />
                   </div>
                   {!b.letter && (
@@ -767,6 +769,7 @@ export function Home({ data, all = data, q, selected: valid, sort, now }: { data
       extra={
         <>
           <p className="muted batch-help" data-testid="batch-help">ⓘ {BATCH_HELP}</p>
+          {!searching && <RunListBox />}
           <EstimateTotal items={of('next')} />
         </>
       }
@@ -776,6 +779,7 @@ export function Home({ data, all = data, q, selected: valid, sort, now }: { data
   );
 
   return (
+    <RunListProvider data={data} sort={sort}>
     <div className="board-page" onPointerDown={onMarquee}>
       <div ref={marquee} className="marquee" aria-hidden="true" data-testid="marquee" />
       <SelectionStyle store={selection} />
@@ -847,6 +851,7 @@ export function Home({ data, all = data, q, selected: valid, sort, now }: { data
         </Lane>
       </div>
     </div>
+    </RunListProvider>
   );
 }
 

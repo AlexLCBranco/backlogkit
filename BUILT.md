@@ -2,9 +2,11 @@
 
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 New entries name their backlog ID (see CLAUDE.md, "Feature backlog, built list and ideas").
-Suite time: last ~1.7 min (2026-12-15) · longest ~2.2 min (2026-12-15)
+Suite time: last ~3.2 min (2026-12-15) · longest ~3.2 min (2026-12-15)
 
 ## 2026-12-15
+- BL-55 — Run list: pick the batches in BacklogKit, and the build runner builds exactly those, in that order (v1.53.0) (took 19 min, suite 3.2 min)
+  "Will be built next" has a Run list box (add, ▲ ▼, Remove, "Add every batch that can be built", Clear, each with Undo) and an "Add to run list" button on every batch; build-runner.cmd now builds only those batches in that order, and --all follows the page's order.
 - BL-54 — Build runner: sessions use the model set in the config, and the window says which model each one used (v1.52.0) (took 7 min, suite 1.7 min)
   Each round's start line says "on Opus 5.5, Medium", the "session ended" line says which model it really ran on (or "not reported"), a different one gives a Warning line, and a model or effort Claude Code does not accept stops the run before any session.
 - BL-53 — Going public: "Waiting on you" first, each decision with its reasons (v1.51.0) (took 6 min, suite 1.8 min)

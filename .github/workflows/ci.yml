@@ -6,6 +6,9 @@ name: CI
 on:
   push:
     branches: [main, 'claude/**']
+    # BL-55: a commit that only saves the run list (RUN_LIST.md, from the site) runs nothing: no tests, and no live
+    # check (that costs Vercel requests).
+    paths-ignore: ['RUN_LIST.md']
   pull_request: {}
 
 jobs:

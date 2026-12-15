@@ -13,6 +13,7 @@
 //   { action: "batch-fix", repo, batch, fix }             → Batch <letter> split in two ("split") or put in one place
 //                                                           ("together") (BL-29)
 //   { action: "unplan", repo, id: "XX-n" }              → an item in the plan and in BUILT.md cut from the plan (BL-37)
+//   { action: "run-list", lines, note? }                  → RUN_LIST.md here: these lines (lib/run-list.mjs) (BL-55)
 //   { action: "undo", repo, before, after }               → FEATURE_BACKLOG.md back as it was at commit `before`, only
 //                                                           when it is still exactly as the move at `after` left it
 // Batch moves answer `undo` ({ repo, before, after }): what the page sends back when the owner presses Undo.
@@ -26,6 +27,7 @@ import { makeWriter, NotSavedError, WriteError, type Head } from '../lib/github-
 import { ID_RE, MoveError, answerBlocked, cutIdea, cutPlanned, fixBatch, heldToReady, ideaToHeld, orderBatch, setBatch, setWhy } from '../lib/moves.mjs';
 import { counts, parseBacklog, parseIdeas } from '../lib/lists.mjs';
 import { movesEnabled } from '../lib/moves-env.mjs';
+import { RUN_LIST, RUN_LIST_MAX, parseRunList, parseRunListLine, runListText, type RunEntry } from '../lib/run-list.mjs';
 
 const REPO_RE = /^[A-Za-z0-9._-]{1,100}$/;
 const TRIES = 3;
@@ -43,7 +45,7 @@ export function passwordOk(given: string | null): boolean {
 const reply = (status: number, body: object) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
 
 export interface MoveRequest {
-  action: 'check' | 'idea' | 'ready' | 'answer' | 'reason' | 'batch' | 'batch-order' | 'batch-fix' | 'unplan' | 'undo';
+  action: 'check' | 'idea' | 'ready' | 'answer' | 'reason' | 'batch' | 'batch-order' | 'batch-fix' | 'unplan' | 'run-list' | 'undo';
   repo?: string;
   id?: string;
   from?: 'unassigned';
@@ -58,13 +60,17 @@ export interface MoveRequest {
   fix?: 'split' | 'together';
   before?: string;
   after?: string;
+  /** run-list (BL-55): the whole new list, one RUN_LIST.md line each, in order. */
+  lines?: string[];
+  /** run-list: the one plain sentence the page shows once it is saved. */
+  note?: string;
 }
 /** What Undo sends back: the commit before the move and the move's own commit. */
 export interface UndoRef { repo: string; before: string; after: string }
 const SHA_RE = /^[0-9A-Za-z]{1,64}$/;
 export const MAX_ANSWER = 2000;
 export interface RepoUpdate { repo: string; planned?: ReturnType<typeof parseBacklog>; ideas?: ReturnType<typeof parseIdeas>; counts?: ReturnType<typeof counts> }
-export interface MoveAnswer { ok: true; message: string; newId?: string; updates: RepoUpdate[]; unassigned?: ReturnType<typeof parseIdeas>; undo?: UndoRef; warnings?: string[] }
+export interface MoveAnswer { ok: true; message: string; newId?: string; updates: RepoUpdate[]; unassigned?: ReturnType<typeof parseIdeas>; runList?: RunEntry[]; undo?: UndoRef; warnings?: string[] }
 /** The reason names the page shows (src/board.ts, WHY_GROUPS), for the message after a reason is set. */
 const WHY_LABELS: Record<string, string> = { decision: 'Needs your decision', waiting: 'Waiting on something', paywall: 'Paywall', 'too-big': 'Too big, needs splitting', later: 'Not important yet', never: 'Maybe never' };
 export const CHANGED_MEANWHILE = 'FEATURE_BACKLOG.md changed on GitHub since then, so nothing was undone. Reload the page to see it as it is now.';
@@ -88,6 +94,7 @@ export function notSavedSentence(req: Pick<MoveRequest, 'action'>): string {
     batch: 'the old batches',
     'batch-fix': 'the old batches',
     unplan: 'the old plan',
+    'run-list': 'the old run list',
     ready: 'the old plan',
     answer: 'the question without your answer',
     reason: 'the old reason',
@@ -112,7 +119,8 @@ export async function move(req: MoveRequest, opts: MoveOpts): Promise<MoveAnswer
 
 async function runMove(req: MoveRequest, { token, fetchImpl = fetch, now = () => new Date(), verifyDelaysMs }: MoveOpts): Promise<MoveAnswer> {
   const { action, id, from } = req;
-  if (!['idea', 'ready', 'answer', 'reason', 'batch', 'batch-order', 'batch-fix', 'unplan', 'undo'].includes(action)) throw new MoveError('Unknown action');
+  if (!['idea', 'ready', 'answer', 'reason', 'batch', 'batch-order', 'batch-fix', 'unplan', 'run-list', 'undo'].includes(action)) throw new MoveError('Unknown action');
+  if (action === 'run-list') return saveRunList(req, makeWriter({ token, fetchImpl, verifyDelaysMs }));
   const repo = action === 'reason' && from === 'unassigned' ? SELF : req.repo;
   if (!repo || !REPO_RE.test(repo)) throw new MoveError('No valid repo given');
   const gh = makeWriter({ token, fetchImpl, verifyDelaysMs });
@@ -127,11 +135,14 @@ async function runMove(req: MoveRequest, { token, fetchImpl = fetch, now = () =>
     if (!before || !after || !SHA_RE.test(before) || !SHA_RE.test(after)) throw new MoveError('Nothing to undo');
     // The files a move can change (BL-32: a reason edits IDEAS.md, or UNASSIGNED_IDEAS.md here). Each one the move
     // changed goes back, but only while it is still as the move left it.
-    const paths = [FILES.backlog, FILES.ideas, ...(repo === SELF ? [UNASSIGNED] : [])];
+    // BL-55: and RUN_LIST.md here (a run-list save; before the first save there was none: it goes back to empty).
+    const paths = [FILES.backlog, FILES.ideas, ...(repo === SELF ? [UNASSIGNED, RUN_LIST] : [])];
     return withRetry(async () => {
       const head = await gh.head(repo);
       const read = (sha: string) => Promise.all(paths.map((p) => gh.file(repo, p, sha)));
       const [now, left, old] = await Promise.all([read(head.sha), read(after), read(before)]);
+      const runAt = paths.indexOf(RUN_LIST);
+      if (runAt >= 0 && old[runAt] === null && left[runAt] !== null) old[runAt] = runListText([]);
       let changed = paths.map((_, n) => n).filter((n) => left[n] !== old[n]);
       if (!changed.length) changed = [0]; // nothing differs: the backlog, as before BL-32
       for (const n of changed) {
@@ -143,10 +154,11 @@ async function runMove(req: MoveRequest, { token, fetchImpl = fetch, now = () =>
       const after_ = paths.map((_, n) => (changed.includes(n) ? old[n]! : now[n]!));
       const answer: MoveAnswer = {
         ok: true,
-        message: changed.includes(0) ? 'Undone: the backlog is back as it was.' : 'Undone: the idea is back as it was.',
+        message: changed.includes(0) ? 'Undone: the backlog is back as it was.' : runAt >= 0 && changed.includes(runAt) ? 'Undone: the run list is back as it was.' : 'Undone: the idea is back as it was.',
         updates: [projectUpdate(repo, after_[0] ?? null, after_[1] ?? null)],
       };
       if (repo === SELF && changed.includes(2)) answer.unassigned = parseIdeas(after_[2] ?? '');
+      if (runAt >= 0 && changed.includes(runAt)) answer.runList = parseRunList(after_[runAt]).entries;
       return answer;
     });
   }
@@ -299,6 +311,26 @@ async function runMove(req: MoveRequest, { token, fetchImpl = fetch, now = () =>
     }
   }
   return answer;
+}
+
+export const MAX_NOTE = 300;
+
+/** BL-55: the run list, saved as RUN_LIST.md on this repo's main. The page sends the whole new list (already cleaned). */
+async function saveRunList(req: MoveRequest, gh: ReturnType<typeof makeWriter>): Promise<MoveAnswer> {
+  if (!Array.isArray(req.lines)) throw new MoveError('No run list given');
+  if (req.lines.length > RUN_LIST_MAX) throw new MoveError(`The run list can have at most ${RUN_LIST_MAX} batches`);
+  for (const line of req.lines)
+    if (typeof line !== 'string' || !parseRunListLine(line)) throw new MoveError(`Not a run list line: ${String(line).slice(0, 120)}`);
+  const text = runListText(parseRunList(req.lines.join('\n')).entries); // an entry twice is kept once
+  const note = typeof req.note === 'string' && req.note.trim() ? req.note.trim().slice(0, MAX_NOTE) : 'Run list saved.';
+  return withRetry(async () => {
+    const head = await gh.head(SELF);
+    const old = await gh.file(SELF, RUN_LIST, head.sha);
+    const list = parseRunList(text).entries;
+    if (old === text) return { ok: true, message: note, updates: [], runList: list };
+    const after = await gh.commit(SELF, head, { [RUN_LIST]: text }, `Run list: ${list.length} ${list.length === 1 ? 'batch' : 'batches'} (backlogkit)`);
+    return { ok: true, message: note, updates: [], runList: list, undo: { repo: SELF, before: head.sha, after } };
+  });
 }
 
 export async function POST(request: Request): Promise<Response> {

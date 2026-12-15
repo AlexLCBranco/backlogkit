@@ -1,0 +1,137 @@
+// BL-55: the Run list box in "Will be built next", against the built site with GitHub and /api/move mocked. The mock
+// keeps RUN_LIST.md like GitHub would (the real loader reads it back on every page load).
+import { expect, test, type Page } from '@playwright/test';
+import { BATCH_FILES, batchData } from '../tests/batch-fixtures';
+import { parseRunList, runListText } from '../lib/run-list.mjs';
+
+const live = !!process.env.LIVE_URL;
+const SELF = { 'FEATURE_BACKLOG.md': '## Ready\n\n### BL-1 — Own thing\n**In short:** Own thing in plain words.\n**Batch:** A\nText.\n' };
+
+/** The site, owner unlocked, with RUN_LIST.md kept by the mock. */
+async function site(page: Page, start = '', extra: Record<string, Record<string, string>> = {}) {
+  let text = start;
+  const history: string[] = [];
+  const sent: { lines: string[]; note: string }[] = [];
+  const files = () => ({ ...BATCH_FILES, ...extra, backlogkit: { ...SELF, ...(text ? { 'RUN_LIST.md': text } : {}) } });
+  await page.addInitScript(() => localStorage.setItem('backlogkit.owner', 'pw-e2e'));
+  await page.route('**/api/projects', async (r) => r.fulfill({ json: { ...(await batchData(files())), canMove: true } }));
+  await page.route('**/api/move', async (r) => {
+    const body = r.request().postDataJSON();
+    if (body.action === 'check') return r.fulfill({ json: { ok: true } });
+    if (body.action === 'undo') {
+      if (body.after !== `c${history.length}`) return r.fulfill({ status: 409, json: { error: 'changed' } });
+      text = history.pop()!;
+      return r.fulfill({ json: { ok: true, message: 'Undone: the run list is back as it was.', updates: [], runList: parseRunList(text).entries } });
+    }
+    if (body.action !== 'run-list') return r.fulfill({ status: 409, json: { error: 'unexpected' } });
+    sent.push({ lines: body.lines, note: body.note });
+    history.push(text);
+    text = runListText(parseRunList(body.lines.join('\n')).entries);
+    return r.fulfill({ json: { ok: true, message: body.note, updates: [], runList: parseRunList(text).entries, undo: { repo: 'backlogkit', before: `c${history.length - 1}`, after: `c${history.length}` } } });
+  });
+  return { sent, text: () => text };
+}
+
+const box = (page: Page) => page.getByTestId('run-list');
+const entries = (page: Page) => box(page).getByTestId('run-label').allTextContents();
+const addButton = (page: Page, repo: string, batch: string) => page.getByTestId('lane-next').locator(`[data-testid="next-project"][data-repo="${repo}"] [data-testid="batch"][data-batch="${batch}"] [data-testid="run-add"]`);
+
+test.describe('Run list (BL-55)', () => {
+  test.skip(live, 'local only');
+
+  test('empty: says so, and says how to start the runner and that the page can’t see it', async ({ page }) => {
+    await site(page);
+    await page.goto('/');
+    await expect(box(page).getByTestId('run-empty')).toHaveText('Nothing picked. The runner builds only what is on this list.');
+    await expect(box(page).getByTestId('run-start')).toHaveText('Start the runner on your PC: build-runner.cmd in the backlogkit folder.');
+    await expect(box(page).getByTestId('run-cant-see')).toHaveText("This page can't see whether the runner is running.");
+    await expect(box(page).getByTestId('run-clear')).toBeDisabled();
+  });
+
+  test('pick two batches: they show in order with a sentence and Undo; after a reload they are still there; the file has their lines', async ({ page }) => {
+    const { sent, text } = await site(page);
+    await page.goto('/');
+    await addButton(page, 'alpha', 'B').click();
+    await expect(page.getByTestId('notice')).toContainText('alpha · Batch B · AL-4 is on the run list now, number 1.');
+    await expect(addButton(page, 'alpha', 'B')).toHaveText('On the run list ✓');
+    await expect(addButton(page, 'alpha', 'B')).toBeDisabled();
+    await addButton(page, 'alpha', 'A').click();
+    await expect(page.getByTestId('notice')).toContainText('alpha · Batch A · AL-1, AL-2 is on the run list now, number 2.');
+    await expect.poll(() => entries(page)).toEqual(['alpha · Batch B · AL-4', 'alpha · Batch A · AL-1, AL-2']);
+    expect(sent.at(-1)!.lines).toEqual(['- alpha Batch B: AL-4', '- alpha Batch A: AL-1, AL-2']);
+    expect(text()).toMatch(/\n- alpha Batch B: AL-4\n- alpha Batch A: AL-1, AL-2\n$/);
+    await page.reload();
+    await expect.poll(() => entries(page)).toEqual(['alpha · Batch B · AL-4', 'alpha · Batch A · AL-1, AL-2']);
+    // Undo of the last add
+    await addButton(page, 'alpha', '').click(); // AL-5, in no batch (data-batch is empty)
+    await expect(page.getByTestId('notice')).toContainText('alpha · AL-5 is on the run list now, number 3.');
+    await page.getByTestId('undo').click();
+    await expect(page.getByTestId('notice')).toContainText('Undone: the run list is back as it was.');
+    await expect.poll(() => entries(page)).toEqual(['alpha · Batch B · AL-4', 'alpha · Batch A · AL-1, AL-2']);
+  });
+
+  test('add every batch, move up and down, remove, clear: each saved at once with Undo', async ({ page }) => {
+    const { sent } = await site(page);
+    await page.goto('/');
+    await box(page).getByTestId('run-add-all').click();
+    await expect(page.getByTestId('notice')).toContainText('Added 3 batches to the run list.');
+    // the page's order, top to bottom; stuck batches (beta, gamma) and backlogkit's own are left out
+    await expect.poll(() => entries(page)).toEqual(['alpha · Batch A · AL-1, AL-2', 'alpha · Batch B · AL-4', 'alpha · AL-5']);
+    await expect(box(page).getByTestId('run-add-all')).toBeDisabled();
+
+    const row = (n: number) => box(page).getByTestId('run-entry').nth(n);
+    await expect(row(0).getByTestId('run-up')).toBeDisabled();
+    await expect(row(2).getByTestId('run-down')).toBeDisabled();
+    await row(2).getByTestId('run-up').click();
+    await expect(page.getByTestId('notice')).toContainText('alpha · AL-5 is number 2 on the run list now.');
+    await expect.poll(() => entries(page)).toEqual(['alpha · Batch A · AL-1, AL-2', 'alpha · AL-5', 'alpha · Batch B · AL-4']);
+    await row(0).getByTestId('run-down').click();
+    await expect(page.getByTestId('notice')).toContainText('alpha · Batch A · AL-1, AL-2 is number 2 on the run list now.');
+    await expect.poll(() => entries(page)).toEqual(['alpha · AL-5', 'alpha · Batch A · AL-1, AL-2', 'alpha · Batch B · AL-4']);
+    await page.getByTestId('undo').click();
+    await expect.poll(() => entries(page)).toEqual(['alpha · Batch A · AL-1, AL-2', 'alpha · AL-5', 'alpha · Batch B · AL-4']);
+
+    await row(1).getByTestId('run-remove').click();
+    await expect(page.getByTestId('notice')).toContainText('alpha · AL-5 is off the run list. It stays in the plan.');
+    await expect.poll(() => entries(page)).toEqual(['alpha · Batch A · AL-1, AL-2', 'alpha · Batch B · AL-4']);
+    await page.getByTestId('undo').click();
+    await expect.poll(() => entries(page)).toHaveLength(3);
+
+    await box(page).getByTestId('run-clear').click();
+    await expect(page.getByTestId('notice')).toContainText('The run list is empty now.');
+    await expect(box(page).getByTestId('run-empty')).toBeVisible();
+    expect(sent.at(-1)!.lines).toEqual([]);
+    await page.getByTestId('undo').click();
+    await expect.poll(() => entries(page)).toEqual(['alpha · Batch A · AL-1, AL-2', 'alpha · AL-5', 'alpha · Batch B · AL-4']);
+  });
+
+  test('backlogkit’s own batch can’t be added: the button says why', async ({ page }) => {
+    await site(page);
+    await page.goto('/');
+    const own = addButton(page, 'backlogkit', 'A');
+    await expect(own).toBeDisabled();
+    await expect(own).toHaveAttribute('title', "Build backlogkit's own batches in a normal Claude Code chat: the runner can't rebuild itself while it runs.");
+  });
+
+  test('a built entry shows “built ✓ (v…)” and leaves the list on the next save; a stuck one says why', async ({ page }) => {
+    const built = { alpha: { ...BATCH_FILES.alpha, 'BUILT.md': '# Built\n\n## 2026-12-14\n- AL-9 — Older (v1.4.0)\n' } };
+    const { sent } = await site(page, '# Run list\n\n- alpha Batch Q: AL-9\n- gamma Batch A: GA-1\n', built);
+    await page.goto('/');
+    await expect.poll(() => entries(page)).toEqual(['alpha · Batch Q · AL-9', 'gamma · Batch A · GA-1']);
+    await expect(box(page).getByTestId('run-entry').nth(0).getByTestId('run-state')).toHaveText('built ✓ (v1.4.0)');
+    await expect(box(page).getByTestId('run-entry').nth(1).getByTestId('run-state')).toHaveText('⚠ It is stuck: GA-1 needs your answer.');
+    await addButton(page, 'alpha', 'A').click();
+    await expect(page.getByTestId('notice')).toContainText('Built, so off the list: alpha · Batch Q · AL-9.');
+    expect(sent.at(-1)!.lines).toEqual(['- gamma Batch A: GA-1', '- alpha Batch A: AL-1, AL-2']);
+    await expect.poll(() => entries(page)).toEqual(['gamma · Batch A · GA-1', 'alpha · Batch A · AL-1, AL-2']);
+  });
+
+  test('locked: the list shows, with no buttons', async ({ page }) => {
+    await site(page, '# Run list\n\n- alpha Batch A: AL-1, AL-2\n');
+    await page.addInitScript(() => localStorage.removeItem('backlogkit.owner'));
+    await page.goto('/');
+    await expect.poll(() => entries(page)).toEqual(['alpha · Batch A · AL-1, AL-2']);
+    await expect(page.getByTestId('run-add')).toHaveCount(0);
+    await expect(box(page).getByTestId('run-remove')).toHaveCount(0);
+  });
+});

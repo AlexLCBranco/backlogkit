@@ -4,6 +4,7 @@
 // (api/move.ts), and the page updates from the answer.
 import { createContext, useContext, useState, type FormEvent } from 'react';
 import type { Data, Idea } from './types';
+import type { RunEntry } from '../lib/run-list.mjs';
 
 export const OWNER_STORAGE_KEY = 'backlogkit.owner';
 
@@ -14,6 +15,7 @@ export type MoveRequest =
   | { action: 'unplan'; repo: string; id: string }
   | { action: 'batch-order'; repo: string; batch: string; to: 'top' | 'up' | 'down'; ready?: string[] }
   | { action: 'batch-fix'; repo: string; batch: string; fix: 'split' | 'together' }
+  | { action: 'run-list'; lines: string[]; note: string }
   | ({ action: 'undo' } & UndoRef);
 /** BL-27: the one plain sentence after a batch move, with its Undo (none after an Undo, or after a refusal). */
 export interface Notice { text: string; undo: UndoRef | null; error: boolean }
@@ -23,6 +25,8 @@ interface MoveAnswer {
   undo?: UndoRef;
   updates: { repo: string; planned?: Data['projects'][number]['planned']; ideas?: Idea[]; counts?: Data['projects'][number]['counts'] }[];
   unassigned?: Idea[];
+  /** BL-55: the run list as saved. */
+  runList?: RunEntry[];
 }
 
 export interface Owner {
@@ -70,12 +74,13 @@ async function post(password: string, body: object): Promise<{ ok: boolean; stat
 }
 
 /** The moved repos' new lists, put into the page's data. */
-export function applyMove(data: Data, a: Pick<MoveAnswer, 'updates' | 'unassigned'>): Data {
+export function applyMove(data: Data, a: Pick<MoveAnswer, 'updates' | 'unassigned' | 'runList'>): Data {
   const projects = data.projects.map((p) => {
     const u = a.updates.find((x) => x.repo.toLowerCase() === p.repo.toLowerCase());
     return u ? { ...p, planned: u.planned ?? p.planned, ideas: u.ideas ?? p.ideas, counts: u.counts ?? p.counts } : p;
   });
-  return { ...data, projects, unassigned: a.unassigned ? { file: true, ideas: a.unassigned } : data.unassigned };
+  const runList = a.runList ? { file: true, entries: a.runList, bad: [] } : data.runList;
+  return { ...data, projects, unassigned: a.unassigned ? { file: true, ideas: a.unassigned } : data.unassigned, ...(runList ? { runList } : {}) };
 }
 
 /** The owner state for the App: password in this browser, moves through /api/move. */
@@ -106,7 +111,7 @@ export function useOwnerState(data: Data | null, setData: (f: (d: Data | null) =
         save(null);
         setPassword(null);
       }
-      const told = req.action === 'batch' || req.action === 'batch-order' || req.action === 'batch-fix' || req.action === 'reason' || req.action === 'unplan' || req.action === 'undo';
+      const told = req.action === 'batch' || req.action === 'batch-order' || req.action === 'batch-fix' || req.action === 'reason' || req.action === 'unplan' || req.action === 'run-list' || req.action === 'undo';
       // BL-49: the order on screen changes only from an answer that says it is saved and carries the new lists.
       if (!r.ok || !Array.isArray(r.body.updates)) {
         const error = r.body.error ?? (r.ok ? 'Not saved: the answer had no lists in it. Nothing changed. Reload the page.' : `HTTP ${r.status}`);

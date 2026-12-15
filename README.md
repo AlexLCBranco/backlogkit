@@ -15,9 +15,12 @@ See `FEATURE_BACKLOG.md` for what is being built.
 - `scripts/all-built.mjs` writes `ALL_BUILT.md` (every repo's built list, by day), `ALL_BACKLOG.md` (every repo's
   planned items, by repo) and `ALL_IDEAS.md` (every repo's ideas; the three are the snapshot "Added today" compares with, BL-41), daily and on demand from the `all-built` workflow. Secret `ALL_BUILT_TOKEN` (fine-grained,
   Contents: read) lets it read private repos too.
-- `scripts/build-runner.cmd` (BL-52, on the owner's PC): builds each repo's top batch in a new headless Claude Code
-  session, then the next one, until nothing buildable is left, a session does not ship its batch, or the usage limit is
-  reached. Repo folders go in `build-runner.config.json` (not committed; copy `build-runner.example.json`). Add
-  `--dry-run` to only show what it would build, `--parallel` to run the repos side by side. Logs: `build-runner-logs/`.
+- `scripts/build-runner.cmd` (BL-52, BL-55, on the owner's PC): builds exactly the batches on the site's Run list
+  (`RUN_LIST.md` on main, picked in "Will be built next"), in that order, each in a new headless Claude Code session. A
+  batch that does not ship stops that repo's later entries; the usage limit stops everything. Repo folders go in
+  `build-runner.config.json` (not committed; copy `build-runner.example.json`); their order decides nothing. Add
+  `--dry-run` to only show what it would do, `--all` to build every buildable batch of every repo in the order the site
+  shows (`--parallel`: repos side by side). It never builds backlogkit itself. Logs: `build-runner-logs/`.
+  A commit that only changes `RUN_LIST.md` does not redeploy (`vercel.json` ignoreCommand, `scripts/ignore-build.mjs`) or run CI.
   `"model"` / `"effort"` in the config (BL-54, e.g. `"claude-opus-5-5"`, `"medium"`) are checked before any session and passed to every session.
 - `npm test` (unit, mocked GitHub), `npx playwright test` (built site, mocked API), `LIVE_URL=https://… npx playwright test` (live).

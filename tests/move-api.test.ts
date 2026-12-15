@@ -454,3 +454,51 @@ describe('/api/move (BL-11)', () => {
     expect((await (await GET()).json()).canMove).toBe(true);
   });
 });
+
+describe('/api/move run-list (BL-55)', () => {
+  beforeEach(() => {
+    vi.resetModules();
+    vi.stubEnv('GITHUB_WRITE_TOKEN', TOKEN);
+    vi.stubEnv('OWNER_PASSWORD', PASSWORD);
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  it('saves RUN_LIST.md here in one commit, answers the list and Undo; Undo puts it back (none before the first save → empty)', async () => {
+    const gh = fakeGithub({ backlogkit: { 'FEATURE_BACKLOG.md': BACKLOG } });
+    vi.stubGlobal('fetch', gh.fetchImpl);
+    const { POST } = await import('../api/move');
+    const a = await (await POST(post({ action: 'run-list', lines: ['- gauntlet Batch N: GT-60', '- boardkit BD-9'], note: 'gauntlet · Batch N · GT-60 is on the run list now, number 1.' }))).json();
+    expect(a.message).toBe('gauntlet · Batch N · GT-60 is on the run list now, number 1.');
+    expect(a.runList).toEqual([{ repo: 'gauntlet', letter: 'N', ids: ['GT-60'] }, { repo: 'boardkit', letter: null, ids: ['BD-9'] }]);
+    expect(gh.file('backlogkit', 'RUN_LIST.md')).toMatch(/\n- gauntlet Batch N: GT-60\n- boardkit BD-9\n$/);
+    expect(gh.file('backlogkit', 'FEATURE_BACKLOG.md')).toBe(BACKLOG);
+    expect(gh.log('backlogkit')).toEqual(['Run list: 2 batches (backlogkit)', 'init']);
+    const b = await (await POST(post({ action: 'run-list', lines: ['- boardkit BD-9', '- gauntlet Batch N: GT-60'], note: 'Moved.' }))).json();
+    const u = await (await POST(post({ action: 'undo', ...b.undo }))).json();
+    expect(u.message).toBe('Undone: the run list is back as it was.');
+    expect(u.runList.map((e: { ids: string[] }) => e.ids[0])).toEqual(['GT-60', 'BD-9']);
+    const first = await (await POST(post({ action: 'undo', ...a.undo }))).json();
+    expect(first.runList).toEqual([]);
+    expect(gh.file('backlogkit', 'RUN_LIST.md')).toContain('Nothing picked.');
+  });
+
+  it('saving the same list again makes no commit and offers no Undo; a bad line or too many are refused and nothing is written', async () => {
+    const gh = fakeGithub({ backlogkit: { 'RUN_LIST.md': '# Run list\n\n- a Batch A: A-1\n' } });
+    vi.stubGlobal('fetch', gh.fetchImpl);
+    const { POST } = await import('../api/move');
+    const first = await (await POST(post({ action: 'run-list', lines: ['- a Batch A: A-1'] }))).json();
+    expect(first.message).toBe('Run list saved.');
+    const same = await (await POST(post({ action: 'run-list', lines: ['- a Batch A: A-1'] }))).json();
+    expect(same.undo).toBeUndefined();
+    expect(gh.log('backlogkit')).toHaveLength(2);
+    const bad = await POST(post({ action: 'run-list', lines: ['- a Batch A: A-1', 'rm -rf'] }));
+    expect(bad.status).toBe(409);
+    expect((await bad.json()).error).toBe('Not a run list line: rm -rf');
+    const many = await POST(post({ action: 'run-list', lines: Array.from({ length: 101 }, (_, n) => `- a A-${n + 1}`) }));
+    expect((await many.json()).error).toBe('The run list can have at most 100 batches');
+    expect(gh.log('backlogkit')).toHaveLength(2);
+  });
+});

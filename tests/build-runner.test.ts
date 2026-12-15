@@ -5,6 +5,9 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { parseRunList } from '../lib/run-list.mjs';
+import { SELF_REFUSAL } from '../src/runList';
+import { RUN_LIST_EMPTY, dryRunList, runList, runListSummary } from '../scripts/build-runner';
 import { checkModel, claudeArgs, claudeExec, claudeRunner, dryRun, modelName, modelSummary, modelText, prepare, sameModel, lastWords, readConfig, runAll, saysLimit, sessionWords, summaryText, topBatch, type RunnerConfig } from '../scripts/build-runner';
 
 const STUB = resolve(__dirname, 'build-runner-stub.mjs');
@@ -111,8 +114,9 @@ describe('build runner (BL-52)', () => {
     writeFileSync(join(b, 'scratch.txt'), 'x');
     const { sums, prompts } = await run([a, b], 'ship');
     expect(prompts).toHaveLength(0);
-    expect(sums[0]!.stopped).toBe('The folder is on branch "side", not main. Switch it to main and start again.');
-    expect(sums[1]!.stopped).toMatch(/changes that are not committed/);
+    const by = (r: string) => sums.find((x) => x.repo === r)!;
+    expect(by('alpha').stopped).toBe('The folder is on branch "side", not main. Switch it to main and start again.');
+    expect(by('beta').stopped).toMatch(/changes that are not committed/);
   }, 60_000);
 
   it('never runs two sessions in the same repo: a second runner, or the folder twice, is refused', async () => {
@@ -130,7 +134,7 @@ describe('build runner (BL-52)', () => {
     const a = makeRepo('alpha', backlogOf(item('AL-1', 'A')));
     const b = makeRepo('beta', backlogOf(item('BE-1', null)));
     const { sums } = await run([a, b], 'ship', { parallel: true });
-    expect(sums.map((s) => s.built.map((x) => x.items.map((i) => i.id)))).toEqual([[['AL-1']], [['BE-1']]]);
+    expect(Object.fromEntries(sums.map((s) => [s.repo, s.built.map((x) => x.items.map((i) => i.id))]))).toEqual({ alpha: [['AL-1']], beta: [['BE-1']] });
   }, 60_000);
 });
 
@@ -144,10 +148,11 @@ describe('build runner dry run', () => {
     const d = makeRepo('delta', backlogOf());
     const lines: string[] = [];
     dryRun({ repos: [a, b, c, d].map((folder) => ({ folder })) }, (l) => lines.push(l));
+    lines.sort(); // the order is the site's (tested in "--all follows the site's order")
     expect(lines[0]).toMatch(/^alpha: next is Batch A \(AL-1\)\. It would be told: Build the backlog\./);
     expect(lines[1]).toBe('beta: next is Batch A (BE-1), but a real run would stop here: The folder is on branch "side", not main. Switch it to main and start again.');
-    expect(lines[2]).toBe('gamma: next is GA-1, but a real run would stop here: The folder has changes that are not committed. Commit or remove them and start again.');
-    expect(lines[3]).toBe('delta: nothing to build.');
+    expect(lines[3]).toBe('gamma: next is GA-1, but a real run would stop here: The folder has changes that are not committed. Commit or remove them and start again.');
+    expect(lines[2]).toBe('delta: nothing to build.');
     expect(lines).toHaveLength(4);
   }, 60_000);
 });
@@ -254,7 +259,7 @@ describe('build runner model (BL-54)', () => {
   it('a refused model stops the whole run before any session starts', () => {
     process.env.STUB_REFUSE_MODEL = 'opus-9';
     const a = makeRepo('alpha', backlogOf(item('AL-1', 'A')));
-    const { code, out } = cli({ repos: [{ folder: a }], claude: stub(), model: 'opus-9' });
+    const { code, out } = cli({ repos: [{ folder: a }], claude: stub(), model: 'opus-9' }, '--all');
     expect(code).toBe(1);
     expect(out).toMatch(/Stopped before any session: The config's "model" is "opus-9", and Claude Code refused it/);
     expect(builds(stubLog)).toHaveLength(0);
@@ -263,12 +268,12 @@ describe('build runner model (BL-54)', () => {
 
   it('--dry-run prints the model and effort and runs the same check', () => {
     const a = makeRepo('alpha', backlogOf(item('AL-1', 'A')));
-    const good = cli({ repos: [{ folder: a }], claude: stub(), model: 'claude-opus-5-5', effort: 'medium' }, '--dry-run');
+    const good = cli({ repos: [{ folder: a }], claude: stub(), model: 'claude-opus-5-5', effort: 'medium' }, '--all', '--dry-run');
     expect(good.code).toBe(0);
     expect(good.out).toContain('Sessions run on Opus 5.5, Medium (config: model "claude-opus-5-5", effort "medium").');
     expect(good.out).toContain('Checked: Claude Code accepts these settings.');
     expect(good.out).toMatch(/alpha: next is Batch A \(AL-1\)/);
-    const bad = cli({ repos: [{ folder: a }], claude: stub(), effort: 'huge' }, '--dry-run');
+    const bad = cli({ repos: [{ folder: a }], claude: stub(), effort: 'huge' }, '--all', '--dry-run');
     expect(bad.code).toBe(1);
     expect(bad.out).toContain('Stopped before any session: The config\'s "effort" is "huge"');
     expect(bad.out).not.toContain('next is');
@@ -285,4 +290,169 @@ describe('build runner model (BL-54)', () => {
     expect(sameModel('claude-opus-5-5', 'claude-sonnet-5-5')).toBe(false);
     expect(() => readConfig('{"repos":[{"folder":"x"}],"model":""}')).toThrow(/"model" must be a word/);
   });
+});
+
+// ---- BL-55: the run list ----
+
+describe('build runner: the run list (BL-55)', () => {
+  const runL = async (repos: string[], listText: string, extra: Record<string, string> = {}) => {
+    process.env.STUB_MODE = 'ship';
+    for (const [k, v] of Object.entries(extra)) process.env[k] = v;
+    const lines: string[] = [];
+    const config: RunnerConfig = { repos: repos.map((folder) => ({ folder })), claude: [process.execPath, STUB] };
+    try {
+      const res = await runList({ config, runClaude: claudeRunner(config, () => {}), log: (l) => lines.push(l), list: parseRunList(listText) });
+      const prompts = existsSync(stubLog) ? readFileSync(stubLog, 'utf8').trim().split('\n').filter(Boolean).map((l) => (JSON.parse(l) as { cwd: string; args: string[] })) : [];
+      return { res, lines, prompts, told: prompts.map((p) => `${p.cwd.split(/[\\/]/).pop()}: ${p.args.at(-1)}`) };
+    } finally {
+      for (const k of Object.keys(extra)) delete process.env[k];
+    }
+  };
+  const three = () => backlogOf(item('AL-1', 'A'), item('AL-2', 'B'), item('AL-3', 'C'));
+
+  it('builds only the listed batches, in list order, across two repos; a batch that is not the top gets "Build Batch X." with its IDs', async () => {
+    const a = makeRepo('alpha', three());
+    const b = makeRepo('beta', backlogOf(item('BE-1', 'A'), item('BE-2', 'B')));
+    const { res, told } = await runL([a, b], '# Run list\n\n- beta Batch B: BE-2\n- alpha Batch A: AL-1\n- beta Batch A: BE-1\n');
+    expect(told).toEqual([
+      'beta: Build Batch B. BacklogKit says Batch B is BE-2. If you read different items on main, build nothing and tell me the difference.',
+      'alpha: Build the backlog. BacklogKit says the top batch is Batch A: AL-1. If you read a different top batch or different items on main, build nothing and tell me the difference.',
+      'beta: Build the backlog. BacklogKit says the top batch is Batch A: BE-1. If you read a different top batch or different items on main, build nothing and tell me the difference.',
+    ]);
+    expect(res.entries.map((e) => `${e.label}: ${e.outcome}`)).toEqual(['beta · Batch B · BE-2: built', 'alpha · Batch A · AL-1: built', 'beta · Batch A · BE-1: built']);
+    const backlog = readFileSync(join(a, 'FEATURE_BACKLOG.md'), 'utf8');
+    expect(backlog).toContain('AL-2'); // not on the list: never built
+    expect(backlog).toContain('AL-3');
+    expect(runListSummary(res)).toBe('Run list\n  1. beta · Batch B · BE-2: built (BE-2 v1.0.1)\n  2. alpha · Batch A · AL-1: built (AL-1 v1.0.1)\n  3. beta · Batch A · BE-1: built (BE-1 v1.0.2)');
+  }, 90_000);
+
+  it('a no-letter item on the list gets "Build <ID>." unless it is the top batch', async () => {
+    const a = makeRepo('alpha', backlogOf(item('AL-1', 'A'), item('AL-4', null)));
+    const { told } = await runL([a], '- alpha AL-4\n');
+    expect(told).toEqual(['alpha: Build AL-4. BacklogKit says AL-4 is built alone (no batch). If you read different items on main, build nothing and tell me the difference.']);
+  }, 60_000);
+
+  it('built and stuck entries are skipped with a line saying so; the rest is built', async () => {
+    const a = makeRepo('alpha', backlogOf(item('AL-1', 'A'), item('AL-2', 'B', 'Blocked: which colour do you want?\n')), '# Built\n\n## 2026-12-14\n- AL-9 — Old thing (v0.9.0)\n');
+    const { res, told, lines } = await runL([a], '- alpha Batch Z: AL-9\n- alpha Batch B: AL-2\n- alpha Batch A: AL-1\n');
+    expect(told).toHaveLength(1);
+    expect(res.entries.map((e) => [e.outcome, e.why])).toEqual([
+      ['skipped', 'already built (v0.9.0).'],
+      ['skipped', 'It is stuck: AL-2 needs your answer.'],
+      ['built', 'AL-1 v1.0.2'], // the stub's version counts BUILT.md's lines
+    ]);
+    expect(lines).toContain('1. alpha · Batch Z · AL-9: skipped: already built (v0.9.0).');
+  }, 60_000);
+
+  it('a repo with no folder in the config, or not a clean clone on main, stops everything before any session', async () => {
+    const a = makeRepo('alpha', three());
+    const missing = await runL([a], '- alpha Batch A: AL-1\n- gamma Batch A: GA-1\n');
+    expect(missing.prompts).toHaveLength(0);
+    expect(missing.res.started).toBe(false);
+    expect(missing.lines).toContain('Nothing started: gamma has no folder in build-runner.config.json. Add it, like { "folder": "C:\\\\Users\\\\you\\\\gamma" }.');
+    expect(missing.res.entries.every((e) => e.outcome === 'not reached')).toBe(true);
+    const b = makeRepo('beta', backlogOf(item('BE-1', 'A')));
+    writeFileSync(join(b, 'scratch.txt'), 'x');
+    const dirty = await runL([a, b], '- alpha Batch A: AL-1\n- beta Batch A: BE-1\n');
+    expect(dirty.prompts).toHaveLength(0);
+    expect(dirty.lines).toContain('Nothing started: beta: The folder has changes that are not committed. Commit or remove them and start again.');
+    git(b, 'checkout', '-q', '-b', 'side');
+    rmSync(join(b, 'scratch.txt'));
+    const branch = await runL([a, b], '- beta Batch A: BE-1\n');
+    expect(branch.lines).toContain('Nothing started: beta: The folder is on branch "side", not main. Switch it to main and start again.');
+    expect(readFileSync(join(a, 'FEATURE_BACKLOG.md'), 'utf8')).toContain('AL-1');
+  }, 90_000);
+
+  it('a batch that does not ship stops that repo’s later entries only; other repos go on', async () => {
+    const a = makeRepo('alpha', three());
+    const b = makeRepo('beta', backlogOf(item('BE-1', 'A')));
+    const { res, told } = await runL([a, b], '- alpha Batch A: AL-1\n- alpha Batch B: AL-2\n- beta Batch A: BE-1\n', { STUB_SKIP: 'AL-1' });
+    expect(told).toHaveLength(2);
+    expect(res.entries.map((e) => [e.label, e.outcome, e.why])).toEqual([
+      ['alpha · Batch A · AL-1', 'stopped', 'Stopped: AL-1 was not in BUILT.md after the session; it said: Backlog is empty. I built nothing.'],
+      ['alpha · Batch B · AL-2', 'not reached', 'alpha stopped at alpha · Batch A · AL-1.'],
+      ['beta · Batch A · BE-1', 'built', 'BE-1 v1.0.1'],
+    ]);
+  }, 90_000);
+
+  it('the usage limit stops everything after it', async () => {
+    const a = makeRepo('alpha', three());
+    const b = makeRepo('beta', backlogOf(item('BE-1', 'A')));
+    process.env.STUB_MODE = 'limit';
+    const lines: string[] = [];
+    const config: RunnerConfig = { repos: [a, b].map((folder) => ({ folder })), claude: [process.execPath, STUB] };
+    const res = await runList({ config, runClaude: claudeRunner(config, () => {}), log: (l) => lines.push(l), list: parseRunList('- alpha Batch A: AL-1\n- beta Batch A: BE-1\n') });
+    expect(res.entries.map((e) => e.outcome)).toEqual(['stopped', 'not reached']);
+    expect(res.entries[1]!.why).toBe('Claude Code hit the usage limit.');
+  }, 60_000);
+
+  it('an empty or missing list ends at once', async () => {
+    const a = makeRepo('alpha', three());
+    for (const text of ['', '# Run list\n\nNothing picked.\n']) {
+      const { res, lines, prompts } = await runL([a], text);
+      expect(prompts).toHaveLength(0);
+      expect(res.entries).toEqual([]);
+      expect(lines).toEqual([RUN_LIST_EMPTY]);
+    }
+    expect(RUN_LIST_EMPTY).toBe('The run list is empty. Pick batches in BacklogKit.');
+  }, 60_000);
+
+  it('an entry for backlogkit (the repo the runner runs from) is refused; the rest is built', async () => {
+    const a = makeRepo('alpha', three());
+    const self = makeRepo('backlogkit', backlogOf(item('BL-1', 'A')));
+    const { res, told } = await runL([a, self], '- backlogkit Batch A: BL-1\n- alpha Batch A: AL-1\n');
+    expect(told).toEqual([expect.stringMatching(/^alpha: Build the backlog\./)]);
+    expect(res.entries[0]).toEqual({ label: 'backlogkit · Batch A · BL-1', outcome: 'skipped', why: SELF_REFUSAL });
+    expect(SELF_REFUSAL).toBe("Build backlogkit's own batches in a normal Claude Code chat: the runner can't rebuild itself while it runs.");
+    // --all refuses it too
+    const all = await run([self], 'ship');
+    expect(all.prompts).toHaveLength(1); // only the one above
+    expect(all.sums[0]!.stopped).toBe(`Skipped: ${SELF_REFUSAL}`);
+  }, 90_000);
+
+  it('--dry-run shows every entry and what would happen to it; starts nothing', async () => {
+    const a = makeRepo('alpha', backlogOf(item('AL-1', 'A'), item('AL-2', 'B', 'Blocked: which colour?\n')), '# Built\n\n## 2026-12-14\n- AL-9 — Old (v0.9.0)\n');
+    const lines: string[] = [];
+    dryRunList({ repos: [{ folder: a }] }, parseRunList('- alpha Batch A: AL-1\n- alpha Batch B: AL-2\n- alpha Batch Z: AL-9\n- backlogkit Batch A: BL-1\n- gamma GA-1\n'), (l) => lines.push(l));
+    expect(lines).toEqual([
+      'A real run would start nothing: gamma has no folder in build-runner.config.json. Add it, like { "folder": "C:\\\\Users\\\\you\\\\gamma" }.',
+      '1. alpha · Batch A · AL-1: would be built (AL-1). It would be told: Build the backlog. BacklogKit says the top batch is Batch A: AL-1. If you read a different top batch or different items on main, build nothing and tell me the difference.',
+      '2. alpha · Batch B · AL-2: skipped: It is stuck: AL-2 needs your answer.',
+      '3. alpha · Batch Z · AL-9: skipped: already built (v0.9.0).',
+      `4. backlogkit · Batch A · BL-1: refused: ${SELF_REFUSAL}`,
+      "5. gamma · GA-1: can't be read here (no folder in the config, or git fetch failed).",
+    ]);
+    expect(existsSync(stubLog)).toBe(false);
+  }, 60_000);
+
+  it('--all follows the order "Will be built next" shows (newest changed plan first), not the config’s order', async () => {
+    process.env.GIT_COMMITTER_DATE = '2026-12-01T10:00:00Z';
+    const a = makeRepo('alpha', backlogOf(item('AL-1', 'A')));
+    process.env.GIT_COMMITTER_DATE = '2026-12-10T10:00:00Z';
+    const b = makeRepo('beta', backlogOf(item('BE-1', 'A')));
+    delete process.env.GIT_COMMITTER_DATE;
+    const { prompts, lines, sums } = await run([a, b], 'ship');
+    expect(prompts.map((p) => resolve(p.cwd))).toEqual([resolve(b), resolve(a)]);
+    expect(lines[0]).toBe('Order (as "Will be built next" shows it): beta → alpha');
+    expect(sums.map((s) => s.repo)).toEqual(['beta', 'alpha']);
+  }, 60_000);
+
+  it('the command reads RUN_LIST.md from main (fetched), and an empty one ends at once', () => {
+    const kit = makeRepo('kit', backlogOf());
+    const a = makeRepo('alpha', three());
+    const file = join(root, 'config.json');
+    writeFileSync(file, JSON.stringify({ repos: [{ folder: a }], claude: [process.execPath, STUB] }));
+    const cmd = (...flags: string[]) => execFileSync(process.execPath, [resolve('node_modules/tsx/dist/cli.mjs'), resolve('scripts/build-runner.ts'), file, `--run-list=${kit}`, ...flags], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+    expect(cmd()).toContain('The run list is empty. Pick batches in BacklogKit.');
+    // pushed from another clone: the runner must fetch, not trust its checkout
+    const other = join(root, 'kit-other');
+    git(root, 'clone', '-q', join(root, 'kit-origin.git'), other);
+    writeFileSync(join(other, 'RUN_LIST.md'), '# Run list\n\n- alpha Batch B: AL-2\n');
+    git(other, 'add', '-A');
+    git(other, 'commit', '-qm', 'run list');
+    git(other, 'push', '-q', 'origin', 'main');
+    const out = cmd('--dry-run');
+    expect(out).toContain('1. alpha · Batch B · AL-2: would be built (AL-2). It would be told: Build Batch B.');
+    expect(existsSync(stubLog)).toBe(false);
+  }, 90_000);
 });

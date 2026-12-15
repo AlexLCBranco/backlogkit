@@ -2,6 +2,19 @@
 
 Claude Code's end-of-run reports, newest first (rules: CLAUDE.md, "Feature backlog, built list and ideas").
 
+## 2026-12-15 — Batch A: BL-55
+
+**Built** (v1.53.0): BL-55. "Will be built next" has a Run list box on top and an "Add to run list" button on every
+batch (owner only; backlogkit's own batch is disabled with the reason). The list is saved as `RUN_LIST.md` on main
+(`- gauntlet Batch N: GT-60`, `- boardkit BD-9`), comes in the same /api/projects answer (no extra Vercel request), and
+a commit that only changes it neither redeploys (vercel.json ignoreCommand) nor runs CI (paths-ignore).
+`build-runner.cmd` now reads `RUN_LIST.md` from origin/main and builds exactly those batches in order, each told what
+the site's copy button says; built/stuck entries are skipped, a batch that does not ship stops only its repo's later
+entries, and backlogkit entries are refused. `--all` keeps the old behaviour in the page's order (default sort:
+newest changed plan first). Read as "pick which batches a run builds", not "BacklogKit makes the batches".
+**Tests:** 452 unit, 83 e2e, all pass (suite 3.2 min). **Test by hand:** nothing; the first real run will show it.
+**Waiting:** nothing in Ready. Held: BL-56 (needs your "go").
+
 ## 2026-12-15 — Batch A: BL-54
 
 **Built** (v1.52.0): BL-54. `build-runner.config.json` takes `"model"` and `"effort"` (flags `--model` / `--effort`, checked with

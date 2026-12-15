@@ -1,10 +1,18 @@
-// BL-52: the build runner. One script on the owner's PC that builds each repo's top batch in a NEW headless Claude
-// Code session, then the next batch in another new session, until nothing buildable is left or something goes wrong.
+// BL-52: the build runner. One script on the owner's PC that builds batches, each in a NEW headless Claude Code session.
 //
-// Start it with scripts/build-runner.cmd (double-click), or: npx tsx scripts/build-runner.ts [--parallel] [--dry-run]
+// Start it with scripts/build-runner.cmd (double-click), or: npx tsx scripts/build-runner.ts [--all] [--parallel] [--dry-run]
 // The repo folders are in build-runner.config.json (this repo's root; never committed; see build-runner.example.json).
+// The config only says where each repo's folder is: its order decides nothing (BL-55).
 //
-// Per repo, in a loop:
+// BL-55, the usual run: the runner has no plan of its own. It builds exactly the batches on the site's Run list
+// (RUN_LIST.md on this repo's origin/main, fetched), in that order, one new session each, told what the site's copy
+// button gives for that batch. Before any session every listed repo must have a folder in the config and be a clean
+// clone on main. Built or stuck entries are skipped with a line saying so. A batch that does not ship stops that repo's
+// later entries; other repos go on. Entries for this repo (backlogkit) are refused: it can't rebuild itself while it
+// runs. The runner never edits RUN_LIST.md.
+//
+// --all: every buildable batch of every repo in the config, repo after repo in the order "Will be built next" shows
+// them on the site (its default sort, computed with the page's own code), per repo in a loop:
 //   1. Pull main. Work out the top batch with the site's own code (src/batches.ts): the first Ready item that is not
 //      blocked, or whose Blocked note waits only for items that are in BUILT.md on main (of the repos in the config).
 //      Nothing buildable → this repo is finished.
@@ -19,6 +27,9 @@ import { pathToFileURL } from 'node:url';
 import { parseBacklog, parseBuiltDays, parseIdeas } from '../lib/lists.mjs';
 import { batchesOf, readyMembers } from '../src/batches';
 import { codeIndex } from '../src/waits';
+import { DEFAULT_SORT } from '../src/sort';
+import { SELF_REFUSAL, SELF_REPO, entryLabel, pageBatches, runEntryView } from '../src/runList';
+import { RUN_LIST, parseRunList, type RunList, type RunEntry } from '../lib/run-list.mjs';
 import type { Data, Project } from '../src/types';
 
 // ---- config ----
@@ -54,10 +65,20 @@ export function readConfig(text: string): RunnerConfig {
 
 // ---- reading the lists (the site's code) ----
 
-export interface ListTexts { backlog: string | null; built: string | null; ideas: string | null }
+/** changedAt: when FEATURE_BACKLOG.md last changed on main (the site's default sort, BL-55); null = unknown. */
+export interface ListTexts { backlog: string | null; built: string | null; ideas: string | null; changedAt?: string | null }
 
 const project = (repo: string, t: ListTexts): Project =>
-  ({ repo, planned: t.backlog ? parseBacklog(t.backlog) : [], built: t.built ? parseBuiltDays(t.built) : [], ideas: t.ideas ? parseIdeas(t.ideas) : [] }) as unknown as Project;
+  ({ repo, planned: t.backlog ? parseBacklog(t.backlog) : [], built: t.built ? parseBuiltDays(t.built) : [], ideas: t.ideas ? parseIdeas(t.ideas) : [], backlogChangedAt: t.changedAt ?? null }) as unknown as Project;
+
+/** The site's data from the repos' lists on main (enough for the site's batch code). */
+export const siteData = (lists: Map<string, ListTexts>): Data => ({ projects: [...lists].map(([r, t]) => project(r, t)), unassigned: { file: false, ideas: [] } }) as unknown as Data;
+
+/** BL-55: the repos in the order "Will be built next" shows them (the site's default sort); repos with nothing to build last, as given. */
+export function siteOrder(repos: string[], lists: Map<string, ListTexts>): string[] {
+  const shown = [...new Set(pageBatches(siteData(lists), DEFAULT_SORT).map((b) => b.repo))].filter((r) => repos.includes(r));
+  return [...shown, ...repos.filter((r) => !shown.includes(r))];
+}
 
 export interface TopBatch {
   letter: string | null;
@@ -69,7 +90,7 @@ export interface TopBatch {
 
 /** The repo's top batch, as the site works it out, from every configured repo's lists on main; null = nothing buildable. */
 export function topBatch(repo: string, lists: Map<string, ListTexts>): TopBatch | null {
-  const data = { projects: [...lists].map(([r, t]) => project(r, t)), unassigned: { file: false, ideas: [] } } as unknown as Data;
+  const data = siteData(lists);
   const p = data.projects.find((x) => x.repo === repo);
   if (!p) return null;
   const top = batchesOf(readyMembers(p, codeIndex(data))).find((b) => b.top);
@@ -161,7 +182,7 @@ export function modelUsed(config: Pick<RunnerConfig, 'model' | 'effort'>, stdout
 }
 
 /** The model part of the summary: every session, what it was asked for and what it ran on. */
-export function modelSummary(sums: RepoSummary[]): string {
+export function modelSummary(sums: { sessions?: SessionModel[] }[]): string {
   const all = sums.flatMap((s) => s.sessions ?? []);
   if (!all.length) return 'Models: no session ran.';
   return ['Models', ...all.map((m) => `  ${m.repo} ${m.batch}: asked for ${m.asked}; ${m.used ? `ran on ${m.used.map(modelName).join(', ')}` : 'model used: not reported'}.${m.warning ? ` ${m.warning}` : ''}`)].join('\n');
@@ -192,7 +213,23 @@ function readLists(folder: string): ListTexts | null {
   } catch {
     return null;
   }
-  return { backlog: gitShow(folder, 'FEATURE_BACKLOG.md'), built: gitShow(folder, 'BUILT.md'), ideas: gitShow(folder, 'IDEAS.md') };
+  let changedAt: string | null = null;
+  try {
+    changedAt = git(folder, ['log', '-1', '--format=%cI', 'origin/main', '--', 'FEATURE_BACKLOG.md']) || null;
+  } catch {
+    /* unknown: sorted last, as on the site */
+  }
+  return { backlog: gitShow(folder, 'FEATURE_BACKLOG.md'), built: gitShow(folder, 'BUILT.md'), ideas: gitShow(folder, 'IDEAS.md'), changedAt };
+}
+
+/** BL-55: RUN_LIST.md from this repo's origin/main (fetched first). null = the fetch failed; no file = an empty list. */
+export function readRunList(root: string): RunList | null {
+  try {
+    git(root, ['fetch', '-q', 'origin', 'main']);
+  } catch {
+    return null;
+  }
+  return parseRunList(gitShow(root, RUN_LIST));
 }
 
 /** Why a real run would not build in this folder (not on main, changes not committed), in plain words; null = fine. */
@@ -237,31 +274,81 @@ export interface RunOptions {
   config: RunnerConfig;
   runClaude: RunClaude;
   log: (line: string) => void;
+  /** BL-55: this repo's folder (the runner runs from it, so it never builds there). Default: this script's repo. */
+  self?: string;
 }
 
-/** Builds batch after batch in every configured repo. Returns one summary per repo. */
-export async function runAll({ config, runClaude, log }: RunOptions): Promise<RepoSummary[]> {
-  const repos = config.repos.map((r) => ({ folder: resolve(r.folder), repo: r.name ?? basename(resolve(r.folder)) }));
-  const seen = new Set<string>();
+const ROOT = resolve(import.meta.dirname, '..');
+type Repo = { folder: string; repo: string };
+const configRepos = (config: RunnerConfig): Repo[] => config.repos.map((r) => ({ folder: resolve(r.folder), repo: r.name ?? basename(resolve(r.folder)) }));
+/** BL-55: the repo the runner runs from: named backlogkit, or this script's own folder. */
+const isSelf = (r: Repo, self: string) => r.repo.toLowerCase() === SELF_REPO || r.folder.toLowerCase() === resolve(self).toLowerCase();
+
+/** Every configured repo's lists on main (fetched). */
+function readAll(repos: Repo[]): Map<string, ListTexts> {
+  const lists = new Map<string, ListTexts>();
+  for (const r of repos) {
+    const t = existsSync(r.folder) ? readLists(r.folder) : null;
+    if (t) lists.set(r.repo, t);
+  }
+  return lists;
+}
+
+type Shipped = { ok: true; batch: BuiltBatch } | { ok: false; why: string };
+
+/** One batch in one new session, then checks on main that every one of its IDs shipped. */
+async function buildBatch(o: RunOptions, r: Repo, top: TopBatch, session: string, sessions: SessionModel[], state: { limit: boolean }): Promise<Shipped> {
+  const { config, runClaude, log } = o;
+  const ids = top.ids as string[];
   const timeoutMs = (config.sessionTimeoutMinutes ?? 180) * 60_000;
+  log(`${r.repo}: ${session}: starting a new session for ${batchText(top)} on ${modelText(config)}`);
+  log(`${r.repo}: it is told: ${top.text}`);
+  const started = Date.now();
+  let res: SessionResult;
+  try {
+    res = await runClaude(r.folder, top.text, timeoutMs);
+  } catch (e) {
+    return { ok: false, why: `Could not start Claude Code: ${errText(e)}` };
+  }
+  const words = sessionWords(res.stdout, res.stderr);
+  const model = modelUsed(config, res.stdout);
+  sessions.push({ repo: r.repo, batch: batchText(top), asked: modelText(config), used: model.used, warning: model.warning });
+  log(`${r.repo}: the session ended after ${Math.round((Date.now() - started) / 60_000)} min (exit code ${res.code}, ${model.text}). It said:\n${words || '(nothing)'}`);
+  if (model.warning) log(`${r.repo}: ${model.warning}`);
+
+  const after = builtVersions(readLists(r.folder)?.built ?? null);
+  const missing = ids.filter((i) => !after.has(i));
+  const batch: BuiltBatch = { letter: top.letter, items: ids.map((id) => ({ id, version: after.get(id) ?? null })) };
+  if (!missing.length) log(`${r.repo}: ${batchText(top)} shipped.`);
+  if (saysLimit(words)) {
+    state.limit = true;
+    return { ok: false, why: 'Stopped: Claude Code says the usage limit is reached. Everything stops. Start the runner again once the limit resets.' };
+  }
+  if (res.timedOut) return { ok: false, why: `Stopped: the session for ${batchText(top)} ran longer than ${Math.round(timeoutMs / 60_000)} min, so it was stopped.` };
+  if (missing.length) return { ok: false, why: `Stopped: ${idText(missing)} ${missing.length === 1 ? 'was' : 'were'} not in BUILT.md after the session; it said: ${lastWords(words)}` };
+  return { ok: true, batch };
+}
+
+/** --all: builds batch after batch in every configured repo, repos in the site's order. Returns one summary per repo, in run order. */
+export async function runAll(o: RunOptions): Promise<RepoSummary[]> {
+  const { config, log } = o;
+  const self = o.self ?? ROOT;
+  const given = configRepos(config);
+  const order = siteOrder(given.map((r) => r.repo), readAll(given));
+  const repos = order.flatMap((name) => given.filter((r) => r.repo === name));
+  log(`Order (as "Will be built next" shows it): ${[...new Set(repos.map((r) => r.repo))].join(' → ')}`);
+  const seen = new Set<string>();
   const state = { limit: false };
 
-  const all = () => {
-    const lists = new Map<string, ListTexts>();
-    for (const r of repos) {
-      const t = readLists(r.folder);
-      if (t) lists.set(r.repo, t);
-    }
-    return lists;
-  };
-
-  const runRepo = async ({ folder, repo }: { folder: string; repo: string }): Promise<RepoSummary> => {
+  const runRepo = async (r: Repo): Promise<RepoSummary> => {
+    const { folder, repo } = r;
     const sum: RepoSummary = { repo, folder, built: [], stopped: '', sessions: [] };
     const stop = (why: string) => {
       sum.stopped = why;
       log(`${repo}: ${why}`);
       return sum;
     };
+    if (isSelf(r, self)) return stop(`Skipped: ${SELF_REFUSAL}`);
     if (seen.has(folder.toLowerCase())) return stop('Skipped: this folder is in the config twice.');
     seen.add(folder.toLowerCase());
     if (!existsSync(folder)) return stop(`The folder ${folder} does not exist.`);
@@ -277,7 +364,7 @@ export async function runAll({ config, runClaude, log }: RunOptions): Promise<Re
         if (state.limit) return stop('Stopped: Claude Code hit the usage limit in another repo.');
         const pull = pullMain(folder);
         if (pull) return stop(pull);
-        const lists = all();
+        const lists = readAll(given);
         const own = lists.get(repo);
         if (!own) return stop('Could not read main from GitHub (git fetch failed).');
         if (own.backlog === null) return stop('Nothing left to build (this repo has no FEATURE_BACKLOG.md).');
@@ -285,38 +372,13 @@ export async function runAll({ config, runClaude, log }: RunOptions): Promise<Re
         if (!top) return stop(sum.built.length ? 'Done: nothing left to build.' : 'Nothing to build: no Ready item can be built now.');
         if (top.ids.some((i) => !i)) return stop(`${batchText(top)} has an item with no ID, so the runner can't check it shipped. Give it an ID and start again.`);
         const ids = top.ids as string[];
-        const before = builtVersions(own.built);
-        if (ids.every((i) => before.has(i))) return stop(`${idText(ids)} ${ids.length === 1 ? 'is' : 'are'} already in BUILT.md but still in the backlog. Take ${ids.length === 1 ? 'it' : 'them'} out of FEATURE_BACKLOG.md and start again.`);
-
-        log(`${repo}: round ${round}: starting a new session for ${batchText(top)} on ${modelText(config)}`);
-        log(`${repo}: it is told: ${top.text}`);
-        const started = Date.now();
-        let res: SessionResult;
-        try {
-          res = await runClaude(folder, top.text, timeoutMs);
-        } catch (e) {
-          return stop(`Could not start Claude Code: ${errText(e)}`);
+        if (ids.every((i) => builtVersions(own.built).has(i))) return stop(`${idText(ids)} ${ids.length === 1 ? 'is' : 'are'} already in BUILT.md but still in the backlog. Take ${ids.length === 1 ? 'it' : 'them'} out of FEATURE_BACKLOG.md and start again.`);
+        const res = await buildBatch(o, r, top, `round ${round}`, sum.sessions!, state);
+        if (res.ok) sum.built.push(res.batch);
+        else {
+          if (state.limit) sum.limit = true;
+          return stop(res.why);
         }
-        const words = sessionWords(res.stdout, res.stderr);
-        const model = modelUsed(config, res.stdout);
-        sum.sessions!.push({ repo, batch: batchText(top), asked: modelText(config), used: model.used, warning: model.warning });
-        log(`${repo}: the session ended after ${Math.round((Date.now() - started) / 60_000)} min (exit code ${res.code}, ${model.text}). It said:\n${words || '(nothing)'}`);
-        if (model.warning) log(`${repo}: ${model.warning}`);
-
-        const after = builtVersions(readLists(folder)?.built ?? null);
-        const missing = ids.filter((i) => !after.has(i));
-        if (!missing.length) {
-          sum.built.push({ letter: top.letter, items: ids.map((id) => ({ id, version: after.get(id) ?? null })) });
-          log(`${repo}: ${batchText(top)} shipped.`);
-        }
-        if (saysLimit(words)) {
-          state.limit = true;
-          sum.limit = true;
-          return stop('Stopped: Claude Code says the usage limit is reached. Everything stops. Start the runner again once the limit resets.');
-        }
-        if (res.timedOut) return stop(`Stopped: the session for ${batchText(top)} ran longer than ${Math.round(timeoutMs / 60_000)} min, so it was stopped.`);
-        if (missing.length)
-          return stop(`Stopped: ${idText(missing)} ${missing.length === 1 ? 'was' : 'were'} not in BUILT.md after the session; it said: ${lastWords(words)}`);
       }
     } finally {
       unlock();
@@ -343,15 +405,156 @@ export function summaryText(sums: RepoSummary[]): string {
     .join('\n');
 }
 
-/** --dry-run: each repo's next batch and the text its session would get, or why a real run would stop there. Starts nothing. */
-export function dryRun(config: RunnerConfig, log: (line: string) => void): void {
-  const repos = config.repos.map((r) => ({ folder: resolve(r.folder), repo: r.name ?? basename(resolve(r.folder)) }));
-  const lists = new Map<string, ListTexts>();
-  for (const r of repos) {
-    const t = existsSync(r.folder) ? readLists(r.folder) : null;
-    if (t) lists.set(r.repo, t);
+// ---- BL-55: the run list ----
+
+export const RUN_LIST_EMPTY = 'The run list is empty. Pick batches in BacklogKit.';
+export const RUN_LIST_UNREAD = 'Could not read the run list from GitHub (git fetch failed in the backlogkit folder). Nothing started.';
+
+export type EntryOutcome = 'built' | 'skipped' | 'stopped' | 'not reached';
+export interface EntryResult { label: string; outcome: EntryOutcome; why: string; built?: BuiltBatch }
+export interface RunListResult { entries: EntryResult[]; sessions: SessionModel[]; started: boolean }
+
+const versionsText = (b: BuiltBatch) => b.items.map((i) => `${i.id}${i.version ? ` v${i.version}` : ''}`).join(', ');
+
+/** Which listed repos can't be built here, in plain words (one sentence each); [] = every one is fine. */
+function listProblems(entries: RunEntry[], given: Repo[], self: string): string[] {
+  const out: string[] = [];
+  for (const name of [...new Set(entries.map((e) => e.repo))]) {
+    if (name.toLowerCase() === SELF_REPO) continue;
+    const r = given.find((x) => x.repo.toLowerCase() === name.toLowerCase());
+    if (!r) out.push(`${name} has no folder in ${CONFIG_FILE}. Add it, like { "folder": "C:\\\\Users\\\\you\\\\${name}" }.`);
+    else if (isSelf(r, self)) continue;
+    else if (!existsSync(r.folder)) out.push(`${name}: the folder ${r.folder} does not exist.`);
+    else {
+      const p = folderProblem(r.folder);
+      if (p) out.push(`${name}: ${p}`);
+    }
   }
+  return out;
+}
+
+/** BL-55: builds exactly the run list's batches, in its order. */
+export async function runList(o: RunOptions & { list: RunList }): Promise<RunListResult> {
+  const { config, log, list } = o;
+  const self = o.self ?? ROOT;
+  const given = configRepos(config);
+  const sessions: SessionModel[] = [];
+  const results: EntryResult[] = [];
+  if (list.bad.length) log(`These lines of ${RUN_LIST} can't be read, so they are left out: ${list.bad.join(' | ')}`);
+  if (!list.entries.length) {
+    log(RUN_LIST_EMPTY);
+    return { entries: [], sessions, started: false };
+  }
+  const label = (e: RunEntry) => entryLabel(e.repo, e.letter, e.ids);
+  log(`Run list (${list.entries.length}): ${list.entries.map(label).join(' → ')}`);
+  const problems = listProblems(list.entries, given, self);
+  if (problems.length) {
+    for (const p of problems) log(`Nothing started: ${p}`);
+    return { entries: list.entries.map((e) => ({ label: label(e), outcome: 'not reached', why: `nothing started: ${problems[0]}` })), sessions, started: false };
+  }
+  const folderOf = (e: RunEntry) => given.find((x) => x.repo.toLowerCase() === e.repo.toLowerCase())!;
+  const locks: (() => void)[] = [];
+  try {
+    for (const r of [...new Map(list.entries.filter((e) => e.repo.toLowerCase() !== SELF_REPO).map((e) => [folderOf(e).folder.toLowerCase(), folderOf(e)])).values()]) {
+      const unlock = lock(r.folder);
+      if (!unlock) {
+        log(`Nothing started: ${r.repo}: another runner is building this repo right now.`);
+        return { entries: list.entries.map((e) => ({ label: label(e), outcome: 'not reached', why: `nothing started: another runner is building ${r.repo}` })), sessions, started: false };
+      }
+      locks.push(unlock);
+    }
+    const state = { limit: false };
+    const stopped = new Map<string, string>(); // repo → the entry it stopped at
+    for (const [n, e] of list.entries.entries()) {
+      const name = label(e);
+      const done = (outcome: EntryOutcome, why: string, built?: BuiltBatch) => {
+        results.push({ label: name, outcome, why, ...(built ? { built } : {}) });
+        log(`${n + 1}. ${name}: ${outcome}${why ? `: ${why}` : ''}`);
+      };
+      if (e.repo.toLowerCase() === SELF_REPO || isSelf(folderOf(e), self)) {
+        done('skipped', SELF_REFUSAL);
+        continue;
+      }
+      if (state.limit) {
+        done('not reached', 'Claude Code hit the usage limit.');
+        continue;
+      }
+      const r = folderOf(e);
+      if (stopped.has(r.repo)) {
+        done('not reached', `${r.repo} stopped at ${stopped.get(r.repo)}.`);
+        continue;
+      }
+      const pull = pullMain(r.folder);
+      if (pull) {
+        stopped.set(r.repo, name);
+        done('stopped', pull);
+        continue;
+      }
+      const lists = readAll(given);
+      if (!lists.has(r.repo)) {
+        stopped.set(r.repo, name);
+        done('stopped', 'Could not read main from GitHub (git fetch failed).');
+        continue;
+      }
+      const v = runEntryView(siteData(lists), { ...e, repo: r.repo });
+      if (v.state === 'built') {
+        done('skipped', `already built${v.version ? ` (v${v.version})` : ''}.`);
+        continue;
+      }
+      if (v.state !== 'ready') {
+        done('skipped', v.why ?? 'it can not be built now.');
+        continue;
+      }
+      const res = await buildBatch(o, r, { letter: e.letter, ids: v.ids, text: v.copy! }, `entry ${n + 1}`, sessions, state);
+      if (res.ok) done('built', versionsText(res.batch), res.batch);
+      else {
+        stopped.set(r.repo, name);
+        done('stopped', res.why);
+      }
+    }
+    return { entries: results, sessions, started: true };
+  } finally {
+    for (const unlock of locks) unlock();
+  }
+}
+
+/** The run list's summary: every entry, built (version), skipped (why), stopped (why) or not reached. */
+export function runListSummary(r: RunListResult): string {
+  if (!r.entries.length) return RUN_LIST_EMPTY;
+  return ['Run list', ...r.entries.map((e, n) => `  ${n + 1}. ${e.label}: ${e.outcome}${e.why ? ` (${e.why.replace(/\.$/, '')})` : ''}`)].join('\n');
+}
+
+/** --dry-run of the run list: each entry and what would happen to it, as main is now. Starts nothing. */
+export function dryRunList(config: RunnerConfig, list: RunList, log: (line: string) => void, self = ROOT): void {
+  const given = configRepos(config);
+  if (list.bad.length) log(`These lines of ${RUN_LIST} can't be read, so they are left out: ${list.bad.join(' | ')}`);
+  if (!list.entries.length) return log(RUN_LIST_EMPTY);
+  for (const p of listProblems(list.entries, given, self)) log(`A real run would start nothing: ${p}`);
+  const lists = readAll(given);
+  const data = siteData(lists);
+  list.entries.forEach((e, n) => {
+    const head = `${n + 1}. ${entryLabel(e.repo, e.letter, e.ids)}`;
+    const r = given.find((x) => x.repo.toLowerCase() === e.repo.toLowerCase());
+    if (e.repo.toLowerCase() === SELF_REPO || (r && isSelf(r, self))) return log(`${head}: refused: ${SELF_REFUSAL}`);
+    if (!r || !lists.has(r.repo)) return log(`${head}: can't be read here (no folder in the config, or git fetch failed).`);
+    const v = runEntryView(data, { ...e, repo: r.repo });
+    if (v.state === 'built') return log(`${head}: skipped: already built${v.version ? ` (v${v.version})` : ''}.`);
+    if (v.state !== 'ready') return log(`${head}: skipped: ${v.why}`);
+    log(`${head}: would be built (${v.ids.join(', ')}). It would be told: ${v.copy}`);
+  });
+}
+
+/** --all --dry-run: each repo's next batch (repos in the site's order) and the text its session would get, or why a real run would stop there. Starts nothing. */
+export function dryRun(config: RunnerConfig, log: (line: string) => void, self = ROOT): void {
+  const given = configRepos(config);
+  const lists = readAll(given);
+  const order = siteOrder(given.map((r) => r.repo), lists);
+  const repos = order.flatMap((name) => given.filter((r) => r.repo === name));
   for (const r of repos) {
+    if (isSelf(r, self)) {
+      log(`${r.repo}: refused: ${SELF_REFUSAL}`);
+      continue;
+    }
     if (!lists.has(r.repo)) {
       log(`${r.repo}: could not read main${existsSync(r.folder) ? ' (git fetch failed).' : ` (the folder ${r.folder} does not exist).`}`);
       continue;
@@ -507,6 +710,8 @@ async function main() {
   const args = process.argv.slice(2);
   const root = resolve(import.meta.dirname, '..');
   const configPath = args.find((a) => !a.startsWith('--')) ?? join(root, CONFIG_FILE);
+  // --run-list=<folder>: read RUN_LIST.md from that clone's origin/main instead of this one's (the tests use it).
+  const listFrom = args.find((a) => a.startsWith('--run-list='))?.slice('--run-list='.length) || root;
   if (!existsSync(configPath)) {
     console.error(`No config at ${configPath}.\nCopy build-runner.example.json to ${CONFIG_FILE} and put your repo folders in it.`);
     process.exit(1);
@@ -524,10 +729,31 @@ async function main() {
   };
   log(`Build runner started. Log: ${logFile}`);
 
+  const all = args.includes('--all');
+  // BL-55: without --all the run list decides everything; an empty or unreadable list ends at once.
+  let list: RunList | null = null;
+  if (!all) {
+    list = readRunList(listFrom);
+    if (!list) {
+      log(RUN_LIST_UNREAD);
+      process.exit(1);
+    }
+    if (!list.entries.length) {
+      if (list.bad.length) log(`These lines of ${RUN_LIST} can't be read, so they are left out: ${list.bad.join(' | ')}`);
+      log(RUN_LIST_EMPTY);
+      return;
+    }
+  }
+
   const exec = claudeExec(config);
   if (!(await prepare(config, exec, log))) process.exit(1);
-  if (args.includes('--dry-run')) return dryRun(config, log);
+  if (args.includes('--dry-run')) return list ? dryRunList(config, list, log) : dryRun(config, log);
 
+  if (list) {
+    const res = await runList({ config, runClaude: claudeRunner(config, log, exec), log, list });
+    log(`Finished.\n\nSummary\n${runListSummary(res)}\n${modelSummary([res])}`);
+    return;
+  }
   const sums = await runAll({ config, runClaude: claudeRunner(config, log, exec), log });
   log(`Finished.\n\nSummary\n${summaryText(sums)}\n${modelSummary(sums)}`);
 }
