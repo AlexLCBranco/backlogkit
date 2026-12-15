@@ -9,14 +9,13 @@ results in one line). Everything automatable is tested automatically; no manual 
 
 ## Ready
 
-## Held (needs the owner's "go"; never built from "build the backlog")
-
 ### BL-52 — Build runner: one script that opens a new Claude Code session for each batch, one after the other
 **In short:** You start one script and walk away: it builds a repo's top batch in a fresh Claude Code session, then the next batch in another fresh session, until nothing buildable is left or something goes wrong.
+**Batch:** A
 
-Owner, 2026-12-15: "since none of these items on the backlog need my input directly until they get built cant i just put them all to build somehow in a system where claude code goes to the next backlogkit item on a new session". Held until the owner says "go" and answers the question below. Earlier try for context: the scheduled tasks "Build backlog — <repo>" (2026-11-19) were dropped after their first test; this is different (a local loop on the owner's Windows PC, one batch per session, stops at the first problem).
+Owner, 2026-12-15: "since none of these items on the backlog need my input directly until they get built cant i just put them all to build somehow in a system where claude code goes to the next backlogkit item on a new session". Owner, same day, to "Go on BL-52, with sessions approving their own edits and commands inside the repo folder?": "ok … so i can start this one". Earlier try for context: the scheduled tasks "Build backlog — <repo>" (2026-11-19) were dropped after their first test; this is different (a local loop on the owner's Windows PC, one batch per session, stops at the first problem).
 
-Blocked: unattended sessions can't stop to ask "may I run this command?", so the runner has to start Claude Code in a mode that approves edits and commands in that repo's folder by itself. OK to run it that way?
+**Answered (2026-12-15):** unattended sessions can't stop to ask "may I run this command?", so the runner has to start Claude Code in a mode that approves edits and commands in that repo's folder by itself. OK to run it that way? → ok. Keep it as narrow as Claude Code allows: that repo's folder only.
 
 What it is: a script on the owner's PC (Windows; PowerShell or Node, started by one `.cmd`), kept in this repo under `scripts/`. It takes repo folders (a small local config file listing each repo's folder on the PC, not committed). For each repo, in a loop:
 1. `git pull` on main. Work out the top batch with the same code the site uses (`lib/lists.mjs`, `src/batches.ts` logic: first Ready item that is not blocked; self-unblocking Blocked notes count as buildable only when the items they wait for are in that repo's `BUILT.md` on main). No buildable batch → this repo is finished.
@@ -29,3 +28,6 @@ What the owner sees: one log file and, at the end, a short summary per repo: bat
 Never: build Held items, build a blocked item, run two sessions in the same repo at once, push anything itself (the sessions push, as today), keep going after a session that did not ship its batch.
 
 Tests (automatic): the loop against a stub in place of `claude` (ships the batch → goes on; ships nothing → stops with the reason; reports the usage limit → stops everything; nothing buildable → ends at once; a batch whose Blocked note is satisfied on main is built). The real `claude` is not run in tests.
+
+## Held (needs the owner's "go"; never built from "build the backlog")
+
