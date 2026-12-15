@@ -2,6 +2,21 @@
 
 Claude Code's end-of-run reports, newest first (rules: CLAUDE.md, "Feature backlog, built list and ideas").
 
+## 2026-12-15 — Batch A: BL-52
+
+**Built** (v1.50.0): BL-52. scripts/build-runner.cmd (double-click) runs scripts/build-runner.ts. Repo folders go in
+build-runner.config.json (not committed; copy build-runner.example.json). Per repo: pull main, work out the top batch with
+the site's own code, start a new headless session with the copy button's exact text, then check every ID is in BUILT.md
+on main. Stops a repo at the first batch that did not ship (with the session's last words), stops everything at the usage
+limit. --dry-run shows what it would build; --parallel runs repos side by side. Sessions run with
+--permission-mode auto --permission-prompts none (they approve their own work; anything that would ask is refused).
+**Not done:** the real claude was never started by a test. The claude command is not installed on the owner's PC yet;
+the runner falls back to the desktop app's own copy (found: 2.1.345), which moves when the app updates.
+**Tests:** 13 new tests against throwaway git repos and a stand-in claude (ships → next batch; ships nothing → stops with
+the reason; usage limit → everything stops; nothing buildable → ends at once; Blocked note satisfied → built; not on
+main / uncommitted changes / second runner refused; side by side). Full local suite passes (416 unit, 77 e2e).
+**Batches still waiting:** none (Ready is empty).
+
 ## 2026-12-15 — Batch A: BL-51
 
 **Built** (v1.49.0): BL-51. A table row's card shows its Feature cell (or the sentence after "**In short:**" if the row

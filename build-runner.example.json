@@ -1,0 +1,9 @@
+{
+  "repos": [
+    { "folder": "C:\\Users\\alexc\\calendarkit" },
+    { "folder": "C:\\Users\\alexc\\boardkit" }
+  ],
+  "parallel": false,
+  "permissionMode": "auto",
+  "sessionTimeoutMinutes": 180
+}

@@ -4,3 +4,5 @@ test-results/
 playwright-report/
 .vercel
 .env*
+build-runner.config.json
+build-runner-logs/

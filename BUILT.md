@@ -2,9 +2,11 @@
 
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 New entries name their backlog ID (see CLAUDE.md, "Feature backlog, built list and ideas").
-Suite time: last ~1.0 min (2026-12-15) · longest ~1.7 min (2026-12-14)
+Suite time: last ~2.2 min (2026-12-15) · longest ~2.2 min (2026-12-15)
 
 ## 2026-12-15
+- BL-52 — Build runner: one script that opens a new Claude Code session for each batch, one after the other (v1.50.0) (took 23 min, suite 2.2 min)
+  Double-click scripts/build-runner.cmd and it builds each repo's top batch in a fresh session, then the next, and stops at the first batch that did not ship or at the usage limit, with a summary per repo.
 - BL-51 — selfchat's table rows: show the feature's name, read its batch and its Blocked note (v1.49.0) (took 4 min, suite 1.0 min)
   selfchat's cards now show the feature's name, sit in their real batches (A: SC-40 and SC-41, B, C), and SC-43 shows as stuck until bettracker BT-113 ships.
 - BL-50 — Home's first screen is the real "Will be built next" section, batch boxes and all (v1.48.0) (took 8 min, suite 0.9 min)
