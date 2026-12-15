@@ -1,9 +1,15 @@
 {
   "repos": [
-    { "folder": "C:\\Users\\alexc\\calendarkit" },
-    { "folder": "C:\\Users\\alexc\\boardkit" }
+    {
+      "folder": "C:\\Users\\alexc\\calendarkit"
+    },
+    {
+      "folder": "C:\\Users\\alexc\\boardkit"
+    }
   ],
   "parallel": false,
   "permissionMode": "auto",
-  "sessionTimeoutMinutes": 180
+  "sessionTimeoutMinutes": 180,
+  "model": "claude-opus-5-5",
+  "effort": "medium"
 }

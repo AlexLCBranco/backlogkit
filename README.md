@@ -19,4 +19,5 @@ See `FEATURE_BACKLOG.md` for what is being built.
   session, then the next one, until nothing buildable is left, a session does not ship its batch, or the usage limit is
   reached. Repo folders go in `build-runner.config.json` (not committed; copy `build-runner.example.json`). Add
   `--dry-run` to only show what it would build, `--parallel` to run the repos side by side. Logs: `build-runner-logs/`.
+  `"model"` / `"effort"` in the config (BL-54, e.g. `"claude-opus-5-5"`, `"medium"`) are checked before any session and passed to every session.
 - `npm test` (unit, mocked GitHub), `npx playwright test` (built site, mocked API), `LIVE_URL=https://… npx playwright test` (live).

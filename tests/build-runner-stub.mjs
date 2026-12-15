@@ -3,18 +3,39 @@
 //   nothing says something and ships nothing
 //   limit   says the usage limit is reached and ships nothing
 // Every prompt it gets is appended to STUB_LOG (one per line).
+// BL-54: `--help` prints a help text (STUB_HELP=old: one with no --model / --effort). The model check's tiny session
+// (prompt "Reply with the word OK.") answers OK, or is refused when --model is STUB_REFUSE_MODEL.
+// STUB_REPORT says which model the session's JSON names: unset = none, "asked" = the --model it got, else that name.
 import { appendFileSync, readFileSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 
 const prompt = process.argv[process.argv.length - 1]
 if (process.env.STUB_LOG) appendFileSync(process.env.STUB_LOG, `${JSON.stringify({ cwd: process.cwd(), args: process.argv.slice(2) })}\n`)
+const args = process.argv.slice(2)
+const flag = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined)
+if (args.includes('--help')) {
+  console.log(process.env.STUB_HELP === 'old'
+    ? 'Usage: claude [options]\n  -p, --print   Print response and exit'
+    : 'Usage: claude [options]\n  --effort <level>   Effort level for the current session\n                     (low, medium, high, xhigh, max)\n  --model <model>    Model for the current session.')
+  process.exit(0)
+}
+const report = process.env.STUB_REPORT === 'asked' ? flag('--model') : process.env.STUB_REPORT
+const usage = report ? { modelUsage: { [report]: { canonicalModel: report, costUSD: 0 } } } : {}
+if (prompt === 'Reply with the word OK.') {
+  if (flag('--model') && flag('--model') === process.env.STUB_REFUSE_MODEL) {
+    console.log(JSON.stringify({ type: 'result', is_error: true, modelUsage: {}, result: `There's an issue with the selected model (${flag('--model')}). It may not exist or you may not have access to it.` }))
+    process.exit(1)
+  }
+  console.log(JSON.stringify({ type: 'result', is_error: false, result: 'OK', ...usage }))
+  process.exit(0)
+}
 const mode = process.env.STUB_MODE ?? 'ship'
 if (mode === 'limit') {
   console.log(JSON.stringify({ type: 'result', is_error: true, result: "Claude AI usage limit reached. You've hit your limit · resets 5pm" }))
   process.exit(1)
 }
 if (mode === 'nothing') {
-  console.log(JSON.stringify({ type: 'result', is_error: false, result: 'Backlog is empty. I built nothing.' }))
+  console.log(JSON.stringify({ type: 'result', is_error: false, result: 'Backlog is empty. I built nothing.', ...usage }))
   process.exit(0)
 }
 const says = prompt.slice(prompt.indexOf('says'), prompt.indexOf('If you read'))
@@ -37,4 +58,4 @@ writeFileSync('FEATURE_BACKLOG.md', backlog)
 writeFileSync('BUILT.md', built)
 execFileSync('git', ['commit', '-qam', `ship ${ids.join(' ')}`])
 execFileSync('git', ['push', '-q', 'origin', 'main'])
-console.log(JSON.stringify({ type: 'result', is_error: false, result: `Built ${ids.join(', ')} (v${version}).` }))
+console.log(JSON.stringify({ type: 'result', is_error: false, result: `Built ${ids.join(', ')} (v${version}).`, ...usage }))

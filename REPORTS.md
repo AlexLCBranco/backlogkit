@@ -2,6 +2,21 @@
 
 Claude Code's end-of-run reports, newest first (rules: CLAUDE.md, "Feature backlog, built list and ideas").
 
+## 2026-12-15 — Batch A: BL-54
+
+**Built** (v1.52.0): BL-54. `build-runner.config.json` takes `"model"` and `"effort"` (flags `--model` / `--effort`, checked with
+`claude --help` on Claude Code 2.1.347; this PC lists Opus 5.5 as `claude-opus-5-5`; efforts: low, medium, high, xhigh, max).
+Set to `claude-opus-5-5` + `medium` in `build-runner.example.json` and in your own config (your 9 repos kept).
+Before any session the runner checks them: effort against `claude --help` (Claude Code itself only warns and ignores a
+bad effort), model with one tiny no-tools session that says "OK" (a bad model is refused at no cost; a good one costs one
+short reply per run). A refusal stops the run with one sentence. Start lines say "on Opus 5.5, Medium" (no model:
+"on this PC's default model"); "session ended" lines name the model from the JSON output's modelUsage, or "model used:
+not reported"; a different model gives a "Warning:" line; the summary has a "Models" part. `--dry-run` prints and checks the same.
+**Tests:** 9 new runner tests with the stand-in claude (flags set/absent, start line, reported model, Warning, not
+reported, refused model, unknown effort, missing flag, refused model stops the CLI before a session, dry run). Real
+Claude Code checked by hand-run script: dry run passes on Opus 5.5 Medium, effort "bogus" is refused. Full local suite passes (433 unit, 77 e2e).
+**Batches still waiting:** none (Ready is empty).
+
 ## 2026-12-15 — Batch A: BL-53
 
 **Built** (v1.51.0): BL-53. The Going public page starts with "Waiting on you: n steps across m sites"; each site shows

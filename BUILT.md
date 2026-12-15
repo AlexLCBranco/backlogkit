@@ -2,9 +2,11 @@
 
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 New entries name their backlog ID (see CLAUDE.md, "Feature backlog, built list and ideas").
-Suite time: last ~1.8 min (2026-12-15) · longest ~2.2 min (2026-12-15)
+Suite time: last ~1.7 min (2026-12-15) · longest ~2.2 min (2026-12-15)
 
 ## 2026-12-15
+- BL-54 — Build runner: sessions use the model set in the config, and the window says which model each one used (v1.52.0) (took 7 min, suite 1.7 min)
+  Each round's start line says "on Opus 5.5, Medium", the "session ended" line says which model it really ran on (or "not reported"), a different one gives a Warning line, and a model or effort Claude Code does not accept stops the run before any session.
 - BL-53 — Going public: "Waiting on you" first, each decision with its reasons (v1.51.0) (took 6 min, suite 1.8 min)
   Each site's open steps start with yours under "Waiting on you", a top line counts them across sites, and a step that names a notes section has a "Why / details" fold with that section.
 - Build runner: the dry run warns about a folder a real run would stop at (v1.50.1) (took 5 min, suite 1.5 min)

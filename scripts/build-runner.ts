@@ -34,6 +34,10 @@ export interface RunnerConfig {
   parallel?: boolean;
   /** A session still running after this long is stopped, and so is its repo. Default 180. */
   sessionTimeoutMinutes?: number;
+  /** BL-54: the model every session runs on, as Claude Code's --model takes it ("claude-opus-5-5", "opus"). Default: this PC's default. */
+  model?: string;
+  /** BL-54: the effort every session runs at, as Claude Code's --effort takes it ("medium"). Default: this PC's default. */
+  effort?: string;
 }
 
 export const CONFIG_FILE = 'build-runner.config.json';
@@ -43,6 +47,8 @@ export function readConfig(text: string): RunnerConfig {
   const c = JSON.parse(text) as RunnerConfig;
   if (!Array.isArray(c?.repos) || !c.repos.length) throw new Error('The config has no "repos" list. Add each repo folder, like { "folder": "C:\\\\Users\\\\you\\\\calendarkit" }.');
   for (const r of c.repos) if (!r || typeof r.folder !== 'string' || !r.folder) throw new Error('Every repo in the config needs a "folder".');
+  for (const k of ['model', 'effort'] as const)
+    if (c[k] !== undefined && (typeof c[k] !== 'string' || !c[k]!.trim())) throw new Error(`The config's "${k}" must be a word in quotes, like ${k === 'model' ? '"claude-opus-5-5"' : '"medium"'}, or left out.`);
   return c;
 }
 
@@ -102,13 +108,72 @@ export function lastWords(text: string, max = 400): string {
   return one.length > max ? `…${one.slice(-max)}` : one;
 }
 
+// ---- the model (BL-54) ----
+
+const cap = (w: string) => w.charAt(0).toUpperCase() + w.slice(1);
+const bare = (m: string) => m.trim().toLowerCase().replace(/\[.*\]$/, '');
+
+/** "claude-opus-5-5" → "Opus 5.5"; a name it doesn't know stays as it is. */
+export function modelName(model: string): string {
+  const m = /^claude-([a-z]+)-(\d+)(?:-(\d{1,2}))?(?:-\d{8})?$/.exec(bare(model));
+  if (m) return `${cap(m[1]!)} ${m[2]}${m[3] ? `.${m[3]}` : ''}`;
+  return /^[a-z]+$/.test(bare(model)) ? cap(bare(model)) : model;
+}
+
+/** What the sessions are asked to run on, in plain words: "Opus 5.5, Medium" or "this PC's default model". */
+export function modelText(c: Pick<RunnerConfig, 'model' | 'effort'>): string {
+  const effort = c.effort ? cap(c.effort.trim().toLowerCase()) : null;
+  if (c.model) return effort ? `${modelName(c.model)}, ${effort}` : modelName(c.model);
+  return effort ? `this PC's default model, ${effort} effort` : "this PC's default model";
+}
+
+/** The models a session really ran on, from claude's JSON output (modelUsage); null = the output names none. */
+export function reportedModels(stdout: string): string[] | null {
+  try {
+    const usage = (JSON.parse(stdout.trim()) as { modelUsage?: Record<string, { canonicalModel?: unknown }> })?.modelUsage;
+    if (!usage || typeof usage !== 'object') return null;
+    const names = Object.entries(usage).map(([k, v]) => (typeof v?.canonicalModel === 'string' && v.canonicalModel ? v.canonicalModel : k));
+    return names.length ? [...new Set(names)] : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The model asked for is the one used: same name, a dated version of it, or the latest of an alias ("opus"). */
+export function sameModel(asked: string, used: string): boolean {
+  const a = bare(asked);
+  const u = bare(used);
+  return a === u || u.startsWith(`${a}-`) || (/^[a-z]+$/.test(a) && u.includes(`-${a}-`));
+}
+
+export interface SessionModel { repo: string; batch: string; asked: string; used: string[] | null; warning: string | null }
+
+/** The "session ended" line's model part, and the warning when it ran on something else. */
+export function modelUsed(config: Pick<RunnerConfig, 'model' | 'effort'>, stdout: string): { text: string; used: string[] | null; warning: string | null } {
+  const used = reportedModels(stdout);
+  if (!used) return { text: 'model used: not reported', used, warning: null };
+  const text = `${used.length > 1 ? 'models used' : 'model used'}: ${used.map(modelName).join(', ')}`;
+  const warning =
+    config.model && !used.some((u) => sameModel(config.model!, u))
+      ? `Warning: it was asked to run on ${modelName(config.model)} but ran on ${used.map(modelName).join(', ')}.`
+      : null;
+  return { text, used, warning };
+}
+
+/** The model part of the summary: every session, what it was asked for and what it ran on. */
+export function modelSummary(sums: RepoSummary[]): string {
+  const all = sums.flatMap((s) => s.sessions ?? []);
+  if (!all.length) return 'Models: no session ran.';
+  return ['Models', ...all.map((m) => `  ${m.repo} ${m.batch}: asked for ${m.asked}; ${m.used ? `ran on ${m.used.map(modelName).join(', ')}` : 'model used: not reported'}.${m.warning ? ` ${m.warning}` : ''}`)].join('\n');
+}
+
 // ---- running ----
 
 export interface SessionResult { code: number | null; stdout: string; stderr: string; timedOut: boolean }
 export type RunClaude = (folder: string, prompt: string, timeoutMs: number) => Promise<SessionResult>;
 
 export interface BuiltBatch { letter: string | null; items: { id: string; version: string | null }[] }
-export interface RepoSummary { repo: string; folder: string; built: BuiltBatch[]; stopped: string; limit?: boolean }
+export interface RepoSummary { repo: string; folder: string; built: BuiltBatch[]; stopped: string; limit?: boolean; sessions?: SessionModel[] }
 
 const git = (folder: string, args: string[]) => execFileSync('git', ['-C', folder, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 const gitShow = (folder: string, file: string): string | null => {
@@ -191,7 +256,7 @@ export async function runAll({ config, runClaude, log }: RunOptions): Promise<Re
   };
 
   const runRepo = async ({ folder, repo }: { folder: string; repo: string }): Promise<RepoSummary> => {
-    const sum: RepoSummary = { repo, folder, built: [], stopped: '' };
+    const sum: RepoSummary = { repo, folder, built: [], stopped: '', sessions: [] };
     const stop = (why: string) => {
       sum.stopped = why;
       log(`${repo}: ${why}`);
@@ -223,7 +288,7 @@ export async function runAll({ config, runClaude, log }: RunOptions): Promise<Re
         const before = builtVersions(own.built);
         if (ids.every((i) => before.has(i))) return stop(`${idText(ids)} ${ids.length === 1 ? 'is' : 'are'} already in BUILT.md but still in the backlog. Take ${ids.length === 1 ? 'it' : 'them'} out of FEATURE_BACKLOG.md and start again.`);
 
-        log(`${repo}: round ${round}: starting a new session for ${batchText(top)}`);
+        log(`${repo}: round ${round}: starting a new session for ${batchText(top)} on ${modelText(config)}`);
         log(`${repo}: it is told: ${top.text}`);
         const started = Date.now();
         let res: SessionResult;
@@ -233,7 +298,10 @@ export async function runAll({ config, runClaude, log }: RunOptions): Promise<Re
           return stop(`Could not start Claude Code: ${errText(e)}`);
         }
         const words = sessionWords(res.stdout, res.stderr);
-        log(`${repo}: the session ended after ${Math.round((Date.now() - started) / 60_000)} min (exit code ${res.code}). It said:\n${words || '(nothing)'}`);
+        const model = modelUsed(config, res.stdout);
+        sum.sessions!.push({ repo, batch: batchText(top), asked: modelText(config), used: model.used, warning: model.warning });
+        log(`${repo}: the session ended after ${Math.round((Date.now() - started) / 60_000)} min (exit code ${res.code}, ${model.text}). It said:\n${words || '(nothing)'}`);
+        if (model.warning) log(`${repo}: ${model.warning}`);
 
         const after = builtVersions(readLists(folder)?.built ?? null);
         const missing = ids.filter((i) => !after.has(i));
@@ -333,17 +401,22 @@ export function findClaude(env: NodeJS.ProcessEnv = process.env): string {
 }
 
 /** The flags for one unattended session (checked with `claude --help`, Claude Code 2.1.345). */
-export function claudeArgs(prompt: string, permissionMode = DEFAULT_PERMISSION_MODE): string[] {
+export function claudeArgs(prompt: string, permissionMode = DEFAULT_PERMISSION_MODE, choice: Pick<RunnerConfig, 'model' | 'effort'> = {}): string[] {
   // --permission-prompts none: anything the mode would still ask about is refused, so the session never waits for a person.
-  return ['--print', '--output-format', 'json', '--permission-mode', permissionMode, '--permission-prompts', 'none', prompt];
+  return ['--print', '--output-format', 'json', '--permission-mode', permissionMode, '--permission-prompts', 'none', ...modelArgs(choice), prompt];
 }
 
-export function claudeRunner(config: RunnerConfig, log: (line: string) => void): RunClaude {
+/** BL-54: --model / --effort, only when the config sets them (checked with `claude --help`, Claude Code 2.1.347). */
+export const modelArgs = (c: Pick<RunnerConfig, 'model' | 'effort'>) => [...(c.model ? ['--model', c.model.trim()] : []), ...(c.effort ? ['--effort', c.effort.trim().toLowerCase()] : [])];
+
+/** Runs the configured claude program with these arguments in this folder. */
+export type ExecClaude = (args: string[], cwd: string, timeoutMs: number) => Promise<SessionResult>;
+
+export function claudeExec(config: RunnerConfig): ExecClaude {
   const [program, ...pre] = Array.isArray(config.claude) ? config.claude : [config.claude ?? findClaude()];
-  log(`Claude Code: ${program} (permission mode: ${config.permissionMode ?? DEFAULT_PERMISSION_MODE})`);
-  return (folder, prompt, timeoutMs) =>
+  return (args, cwd, timeoutMs) =>
     new Promise((done, fail) => {
-      const child = spawn(program!, [...pre, ...claudeArgs(prompt, config.permissionMode)], { cwd: folder, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+      const child = spawn(program!, [...pre, ...args], { cwd, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
       let stdout = '';
       let stderr = '';
       let timedOut = false;
@@ -362,6 +435,70 @@ export function claudeRunner(config: RunnerConfig, log: (line: string) => void):
         done({ code, stdout, stderr, timedOut });
       });
     });
+}
+
+export const PROBE = 'Reply with the word OK.';
+
+/**
+ * BL-54: is the config's model and effort something this Claude Code accepts? null = yes; else one plain sentence.
+ * Effort: checked against the values `claude --help` lists (Claude Code ignores an unknown one with only a warning).
+ * Model: one tiny session (no tools, not saved) asked to say OK on that model; Claude Code refuses an unknown model.
+ */
+export async function checkModel(config: RunnerConfig, exec: ExecClaude, cwd = process.cwd()): Promise<string | null> {
+  if (!config.model && !config.effort) return null;
+  let help: string;
+  try {
+    const h = await exec(['--help'], cwd, 60_000);
+    help = `${h.stdout}\n${h.stderr}`;
+  } catch (e) {
+    return `Could not start Claude Code to check the "model" and "effort" settings: ${errText(e)}`;
+  }
+  for (const k of ['model', 'effort'] as const)
+    if (config[k] && !new RegExp(`--${k}\\b`).test(help))
+      return `The config sets "${k}", but this Claude Code has no --${k} setting. Take "${k}" out of the config, or update Claude Code.`;
+  if (config.effort) {
+    const listed = /--effort\s+<[^>]*>[^(]*\(([^)]*)\)/.exec(help)?.[1]?.split(/[,\s]+/).filter(Boolean) ?? [];
+    if (!listed.length) return 'Could not read from "claude --help" which "effort" values this Claude Code accepts, so the run stops. Take "effort" out of the config, or check Claude Code.';
+    if (!listed.includes(config.effort.trim().toLowerCase())) return `The config's "effort" is "${config.effort}", but Claude Code only accepts: ${listed.join(', ')}.`;
+  }
+  if (config.model) {
+    let res: SessionResult;
+    try {
+      res = await exec(['--print', '--output-format', 'json', ...modelArgs(config), '--tools', '', '--no-session-persistence', PROBE], cwd, 5 * 60_000);
+    } catch (e) {
+      return `Could not start Claude Code to check the "model" setting: ${errText(e)}`;
+    }
+    let failed = res.code !== 0 || res.timedOut;
+    try {
+      if ((JSON.parse(res.stdout.trim()) as { is_error?: unknown }).is_error === true) failed = true;
+    } catch {
+      failed = true; // no JSON answer: it did not run
+    }
+    if (failed) {
+      const words = sessionWords(res.stdout, res.stderr);
+      if (saysLimit(words)) return 'Claude Code says the usage limit is reached, so the "model" setting could not be checked. Start the runner again once the limit resets.';
+      return `The config's "model" is "${config.model}", and Claude Code refused it: ${lastWords(words, 300)} Use a model Claude Code accepts: a name like "opus" or "sonnet", or a full name like "claude-opus-5-5".`;
+    }
+  }
+  return null;
+}
+
+/** BL-54: says what the sessions will run on and checks it. false = stop before any session (the reason is logged). */
+export async function prepare(config: RunnerConfig, exec: ExecClaude, log: (line: string) => void): Promise<boolean> {
+  log(`Sessions run on ${modelText(config)}${config.model || config.effort ? ` (config: ${[config.model && `model "${config.model}"`, config.effort && `effort "${config.effort}"`].filter(Boolean).join(', ')})` : ''}.`);
+  const problem = await checkModel(config, exec);
+  if (problem) {
+    log(`Stopped before any session: ${problem}`);
+    return false;
+  }
+  if (config.model || config.effort) log('Checked: Claude Code accepts these settings.');
+  return true;
+}
+
+export function claudeRunner(config: RunnerConfig, log: (line: string) => void, exec: ExecClaude = claudeExec(config)): RunClaude {
+  const program = Array.isArray(config.claude) ? config.claude[0] : (config.claude ?? findClaude());
+  log(`Claude Code: ${program} (permission mode: ${config.permissionMode ?? DEFAULT_PERMISSION_MODE})`);
+  return (folder, prompt, timeoutMs) => exec(claudeArgs(prompt, config.permissionMode, config), folder, timeoutMs);
 }
 
 // ---- the command ----
@@ -387,10 +524,12 @@ async function main() {
   };
   log(`Build runner started. Log: ${logFile}`);
 
+  const exec = claudeExec(config);
+  if (!(await prepare(config, exec, log))) process.exit(1);
   if (args.includes('--dry-run')) return dryRun(config, log);
 
-  const sums = await runAll({ config, runClaude: claudeRunner(config, log), log });
-  log(`Finished.\n\nSummary\n${summaryText(sums)}`);
+  const sums = await runAll({ config, runClaude: claudeRunner(config, log, exec), log });
+  log(`Finished.\n\nSummary\n${summaryText(sums)}\n${modelSummary(sums)}`);
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href)

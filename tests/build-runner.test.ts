@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { claudeArgs, claudeRunner, dryRun, lastWords, readConfig, runAll, saysLimit, sessionWords, summaryText, topBatch, type RunnerConfig } from '../scripts/build-runner';
+import { checkModel, claudeArgs, claudeExec, claudeRunner, dryRun, modelName, modelSummary, modelText, prepare, sameModel, lastWords, readConfig, runAll, saysLimit, sessionWords, summaryText, topBatch, type RunnerConfig } from '../scripts/build-runner';
 
 const STUB = resolve(__dirname, 'build-runner-stub.mjs');
 let root: string;
@@ -176,5 +176,113 @@ describe('build runner pieces', () => {
   it('the config needs repo folders', () => {
     expect(() => readConfig('{}')).toThrow(/no "repos" list/);
     expect(readConfig('{"repos":[{"folder":"C:\\\\x"}]}').repos[0]!.folder).toBe('C:\\x');
+  });
+});
+
+// BL-54: the model and effort every session runs on.
+describe('build runner model (BL-54)', () => {
+  const stub = (): RunnerConfig['claude'] => [process.execPath, STUB];
+  const sessions = (log: string) => (existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n').filter(Boolean).map((l) => (JSON.parse(l) as { args: string[] }).args) : []);
+  const builds = (log: string) => sessions(log).filter((a) => a.at(-1)!.startsWith('Build the backlog'));
+  const cli = (config: RunnerConfig, ...flags: string[]) => {
+    const file = join(root, 'config.json');
+    writeFileSync(file, JSON.stringify(config));
+    try {
+      return { code: 0, out: execFileSync(process.execPath, [resolve('node_modules/tsx/dist/cli.mjs'), resolve('scripts/build-runner.ts'), file, ...flags], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }) };
+    } catch (e) {
+      const x = e as { status: number; stdout: string; stderr: string };
+      return { code: x.status, out: `${x.stdout}${x.stderr}` };
+    }
+  };
+  beforeEach(() => {
+    for (const k of ['STUB_REPORT', 'STUB_REFUSE_MODEL', 'STUB_HELP']) delete process.env[k];
+  });
+
+  it('passes --model and --effort when the config sets them, and neither when it does not', () => {
+    expect(claudeArgs('Go.', 'auto', { model: 'claude-opus-5-5', effort: 'Medium' })).toEqual(['--print', '--output-format', 'json', '--permission-mode', 'auto', '--permission-prompts', 'none', '--model', 'claude-opus-5-5', '--effort', 'medium', 'Go.']);
+    expect(claudeArgs('Go.', 'auto', {})).not.toContain('--model');
+    expect(claudeArgs('Go.', 'auto', {})).not.toContain('--effort');
+  });
+
+  it('a session started with the config’s model: start line names it, the ended line names the model it ran on', async () => {
+    process.env.STUB_REPORT = 'asked';
+    const a = makeRepo('alpha', backlogOf(item('AL-1', 'A')));
+    const { sums, lines, prompts } = await run([a], 'ship', { model: 'claude-opus-5-5', effort: 'medium' });
+    expect(prompts[0]!.args).toEqual(expect.arrayContaining(['--model', 'claude-opus-5-5', '--effort', 'medium']));
+    expect(lines).toContain('alpha: round 1: starting a new session for Batch A (AL-1) on Opus 5.5, Medium');
+    expect(lines.find((l) => l.includes('session ended'))).toMatch(/\(exit code 0, model used: Opus 5\.5\)\. It said:/);
+    expect(lines.some((l) => l.includes('Warning:'))).toBe(false);
+    expect(modelSummary(sums)).toBe('Models\n  alpha Batch A (AL-1): asked for Opus 5.5, Medium; ran on Opus 5.5.');
+  }, 60_000);
+
+  it('a session that ran on a different model gives a Warning line, in the log and the summary', async () => {
+    process.env.STUB_REPORT = 'claude-sonnet-5-5';
+    const a = makeRepo('alpha', backlogOf(item('AL-1', 'A')));
+    const { sums, lines } = await run([a], 'ship', { model: 'claude-opus-5-5' });
+    expect(lines).toContain('alpha: Warning: it was asked to run on Opus 5.5 but ran on Sonnet 5.5.');
+    expect(modelSummary(sums)).toContain('ran on Sonnet 5.5. Warning: it was asked to run on Opus 5.5 but ran on Sonnet 5.5.');
+  }, 60_000);
+
+  it('output that names no model → "model used: not reported", never the setting repeated', async () => {
+    const a = makeRepo('alpha', backlogOf(item('AL-1', 'A')));
+    const { sums, lines } = await run([a], 'ship', { model: 'claude-opus-5-5' });
+    expect(lines.find((l) => l.includes('session ended'))).toMatch(/\(exit code 0, model used: not reported\)/);
+    expect(modelSummary(sums)).toBe('Models\n  alpha Batch A (AL-1): asked for Opus 5.5; model used: not reported.');
+  }, 60_000);
+
+  it('no model in the config → as before, on this PC’s default model', async () => {
+    const a = makeRepo('alpha', backlogOf(item('AL-1', 'A')));
+    const { lines, prompts } = await run([a], 'ship');
+    expect(prompts[0]!.args).not.toContain('--model');
+    expect(lines).toContain("alpha: round 1: starting a new session for Batch A (AL-1) on this PC's default model");
+    const ok: string[] = [];
+    expect(await prepare({ repos: [{ folder: a }], claude: stub() }, claudeExec({ repos: [], claude: stub() }), (l) => ok.push(l))).toBe(true);
+    expect(ok).toEqual(["Sessions run on this PC's default model."]);
+    expect(sessions(stubLog).filter((x) => x.includes('--help'))).toHaveLength(0); // nothing to check
+  }, 60_000);
+
+  it('checks the settings: an accepted model and effort pass; a refused model, an unknown effort or a missing flag stop', async () => {
+    const check = (c: Partial<RunnerConfig>) => checkModel({ repos: [], claude: stub(), ...c }, claudeExec({ repos: [], claude: stub() }), root);
+    expect(await check({ model: 'claude-opus-5-5', effort: 'medium' })).toBeNull();
+    process.env.STUB_REFUSE_MODEL = 'opus-9';
+    expect(await check({ model: 'opus-9' })).toMatch(/^The config's "model" is "opus-9", and Claude Code refused it: There's an issue with the selected model \(opus-9\)\..* Use a model Claude Code accepts/);
+    expect(await check({ effort: 'huge' })).toBe('The config\'s "effort" is "huge", but Claude Code only accepts: low, medium, high, xhigh, max.');
+    process.env.STUB_HELP = 'old';
+    expect(await check({ model: 'claude-opus-5-5' })).toBe('The config sets "model", but this Claude Code has no --model setting. Take "model" out of the config, or update Claude Code.');
+  }, 60_000);
+
+  it('a refused model stops the whole run before any session starts', () => {
+    process.env.STUB_REFUSE_MODEL = 'opus-9';
+    const a = makeRepo('alpha', backlogOf(item('AL-1', 'A')));
+    const { code, out } = cli({ repos: [{ folder: a }], claude: stub(), model: 'opus-9' });
+    expect(code).toBe(1);
+    expect(out).toMatch(/Stopped before any session: The config's "model" is "opus-9", and Claude Code refused it/);
+    expect(builds(stubLog)).toHaveLength(0);
+    expect(readFileSync(join(a, 'FEATURE_BACKLOG.md'), 'utf8')).toContain('AL-1');
+  }, 60_000);
+
+  it('--dry-run prints the model and effort and runs the same check', () => {
+    const a = makeRepo('alpha', backlogOf(item('AL-1', 'A')));
+    const good = cli({ repos: [{ folder: a }], claude: stub(), model: 'claude-opus-5-5', effort: 'medium' }, '--dry-run');
+    expect(good.code).toBe(0);
+    expect(good.out).toContain('Sessions run on Opus 5.5, Medium (config: model "claude-opus-5-5", effort "medium").');
+    expect(good.out).toContain('Checked: Claude Code accepts these settings.');
+    expect(good.out).toMatch(/alpha: next is Batch A \(AL-1\)/);
+    const bad = cli({ repos: [{ folder: a }], claude: stub(), effort: 'huge' }, '--dry-run');
+    expect(bad.code).toBe(1);
+    expect(bad.out).toContain('Stopped before any session: The config\'s "effort" is "huge"');
+    expect(bad.out).not.toContain('next is');
+    expect(builds(stubLog)).toHaveLength(0);
+  }, 60_000);
+
+  it('names models in plain words and matches aliases', () => {
+    expect(modelName('claude-opus-5-5')).toBe('Opus 5.5');
+    expect(modelName('claude-haiku-5-5-20261001')).toBe('Haiku 5.5');
+    expect(modelName('opus')).toBe('Opus');
+    expect(modelText({ effort: 'high' })).toBe("this PC's default model, High effort");
+    expect(sameModel('opus', 'claude-opus-5-5')).toBe(true);
+    expect(sameModel('claude-opus-5-5', 'claude-opus-5-5[1m]')).toBe(true);
+    expect(sameModel('claude-opus-5-5', 'claude-sonnet-5-5')).toBe(false);
+    expect(() => readConfig('{"repos":[{"folder":"x"}],"model":""}')).toThrow(/"model" must be a word/);
   });
 });
