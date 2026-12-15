@@ -174,6 +174,53 @@ test.describe('choose which batch runs next (BL-28)', () => {
     expect(sent).toEqual([{ action: 'batch-order', repo: 'demo', batch: 'B', to: 'up' }, { action: 'batch-order', repo: 'demo', batch: 'C', to: 'down' }]);
   });
 
+  test('BL-49: a move GitHub did not keep leaves the old order, the old copy text and a red "Not saved" line; a reload shows main', async ({ page, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    const { sent } = await ownerSite(page, 'demo', FILES);
+    const NOT_SAVED = 'Not saved: GitHub still has the old order. Nothing changed. Try again. (Why: demo main is still at 08e65f9)';
+    let answer: 'error' | 'no-lists' = 'error';
+    await page.route('**/api/move', async (r) => {
+      const body = r.request().postDataJSON();
+      if (body.action === 'check') return r.fulfill({ json: { ok: true } });
+      sent.push(body);
+      // no-lists: an answer that says ok but carries no new lists is never shown as saved either
+      return answer === 'error' ? r.fulfill({ status: 409, json: { error: NOT_SAVED } }) : r.fulfill({ json: { ok: true, message: 'Batch C runs next.' } });
+    });
+    await page.goto('/');
+    const before = ['Batch A · 2 items | Next session', 'Batch B · 1 item | 2nd', 'Batch C · 1 item | 3rd', 'Not in a batch yet · gets its own session | 4th'];
+    await expect.poll(() => heads(page)).toEqual(before);
+    const head = (letter: string) => page.getByTestId('lane-next').locator(`[data-testid="batch"][data-batch="${letter}"] [data-testid="batch-head"]`);
+    const copied = async (letter: string) => {
+      await head(letter).getByTestId('copy-message').click();
+      return page.evaluate(() => navigator.clipboard.readText());
+    };
+    const copyA = await copied('A');
+    const copyC = await copied('C');
+    expect(copyA).toContain('top batch is Batch A');
+
+    await head('C').getByTestId('run-next').click();
+    const notice = page.getByTestId('notice');
+    await expect(notice).toHaveText(new RegExp(`^${NOT_SAVED.replace(/[.()]/g, '\\$&')}`));
+    await expect(notice).toHaveClass(/notice-error/);
+    await expect(notice).toHaveAttribute('role', 'alert');
+    await expect(notice.getByTestId('undo')).toHaveCount(0);
+    await expect.poll(() => heads(page)).toEqual(before);
+    expect(await copied('A')).toBe(copyA);
+    expect(await copied('C')).toBe(copyC);
+    await expect(page.getByTestId('session-row')).toContainText('Batch A');
+
+    answer = 'no-lists';
+    await head('B').getByTestId('batch-up').click();
+    await expect(notice).toContainText('Not saved');
+    await expect(notice).toHaveClass(/notice-error/);
+    await expect(notice.getByTestId('undo')).toHaveCount(0);
+    await expect.poll(() => heads(page)).toEqual(before);
+    expect(sent.map((s) => s.batch)).toEqual(['C', 'B']);
+
+    await page.reload(); // the page always opens with the order on main
+    await expect.poll(() => heads(page)).toEqual(before);
+  });
+
   test('locked: no order buttons', async ({ page }) => {
     await ownerSite(page, 'demo', FILES);
     await page.addInitScript(() => localStorage.removeItem('backlogkit.owner'));

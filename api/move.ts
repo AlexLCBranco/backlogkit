@@ -22,7 +22,7 @@
 // Answers the changed repos' parsed lists, so the page updates without waiting for /api/projects' cache.
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { FILES, SELF, UNASSIGNED } from '../lib/github.mjs';
-import { makeWriter, type Head } from '../lib/github-write.mjs';
+import { makeWriter, NotSavedError, WriteError, type Head } from '../lib/github-write.mjs';
 import { ID_RE, MoveError, answerBlocked, cutIdea, cutPlanned, fixBatch, heldToReady, ideaToHeld, orderBatch, setBatch, setWhy } from '../lib/moves.mjs';
 import { counts, parseBacklog, parseIdeas } from '../lib/lists.mjs';
 import { movesEnabled } from '../lib/moves-env.mjs';
@@ -81,12 +81,41 @@ async function withRetry<T>(fn: () => Promise<T>): Promise<T> {
   }
 }
 
-export async function move(req: MoveRequest, { token, fetchImpl = fetch, now = () => new Date() }: { token: string; fetchImpl?: typeof fetch; now?: () => Date }): Promise<MoveAnswer> {
+/** BL-49: what the page says when a write did not reach GitHub, worded per action. Nothing on the page changes. */
+export function notSavedSentence(req: Pick<MoveRequest, 'action'>): string {
+  const what: Record<string, string> = {
+    'batch-order': 'the old order',
+    batch: 'the old batches',
+    'batch-fix': 'the old batches',
+    unplan: 'the old plan',
+    ready: 'the old plan',
+    answer: 'the question without your answer',
+    reason: 'the old reason',
+    idea: 'the idea where it was',
+  };
+  if (req.action === 'undo') return 'Not undone: GitHub still has it as the move left it. Nothing changed. Try again.';
+  return `Not saved: GitHub still has ${what[req.action] ?? 'the old lists'}. Nothing changed. Try again.`;
+}
+
+type MoveOpts = { token: string; fetchImpl?: typeof fetch; now?: () => Date; verifyDelaysMs?: number[] };
+
+/** Runs one move. A write GitHub did not keep (BL-49) answers one plain sentence and no lists, so the page stays as it was. */
+export async function move(req: MoveRequest, opts: MoveOpts): Promise<MoveAnswer> {
+  try {
+    return await runMove(req, opts);
+  } catch (e) {
+    const lost = e instanceof NotSavedError || (e instanceof WriteError && (e.status === 409 || e.status === 422));
+    if (!lost) throw e;
+    throw new MoveError(`${notSavedSentence(req)} (Why: ${e instanceof NotSavedError ? e.reason : e.message})`);
+  }
+}
+
+async function runMove(req: MoveRequest, { token, fetchImpl = fetch, now = () => new Date(), verifyDelaysMs }: MoveOpts): Promise<MoveAnswer> {
   const { action, id, from } = req;
   if (!['idea', 'ready', 'answer', 'reason', 'batch', 'batch-order', 'batch-fix', 'unplan', 'undo'].includes(action)) throw new MoveError('Unknown action');
   const repo = action === 'reason' && from === 'unassigned' ? SELF : req.repo;
   if (!repo || !REPO_RE.test(repo)) throw new MoveError('No valid repo given');
-  const gh = makeWriter({ token, fetchImpl });
+  const gh = makeWriter({ token, fetchImpl, verifyDelaysMs });
   const projectUpdate = (r: string, backlog: string | null, ideas: string | null): RepoUpdate => {
     const planned = parseBacklog(backlog ?? '');
     const list = parseIdeas(ideas ?? '');

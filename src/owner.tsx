@@ -107,8 +107,9 @@ export function useOwnerState(data: Data | null, setData: (f: (d: Data | null) =
         setPassword(null);
       }
       const told = req.action === 'batch' || req.action === 'batch-order' || req.action === 'batch-fix' || req.action === 'reason' || req.action === 'unplan' || req.action === 'undo';
-      if (!r.ok) {
-        const error = r.body.error ?? `HTTP ${r.status}`;
+      // BL-49: the order on screen changes only from an answer that says it is saved and carries the new lists.
+      if (!r.ok || !Array.isArray(r.body.updates)) {
+        const error = r.body.error ?? (r.ok ? 'Not saved: the answer had no lists in it. Nothing changed. Reload the page.' : `HTTP ${r.status}`);
         if (told) setNotice({ text: error, undo: null, error: true });
         return error;
       }

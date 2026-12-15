@@ -2,7 +2,11 @@
 
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 New entries name their backlog ID (see CLAUDE.md, "Feature backlog, built list and ideas").
-Suite time: last ~1.2 min (2026-12-14) · longest ~1.7 min (2026-12-14)
+Suite time: last ~1.0 min (2026-12-15) · longest ~1.7 min (2026-12-14)
+
+## 2026-12-15
+- BL-49 — A batch move that did not reach GitHub is never shown as saved (v1.47.0) (took 7 min, suite 1.0 min)
+  After every move the site reads GitHub again; if the new order is not there, the old order stays on screen and a red line says "Not saved", with the reason.
 
 ## 2026-12-14
 - Notes under other headings are no longer counted as planned items (v1.46.1)

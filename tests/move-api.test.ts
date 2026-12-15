@@ -7,6 +7,8 @@ const PASSWORD = 'correct horse battery staple';
 
 type Tree = Record<string, string>;
 function fakeGithub(start: Record<string, Tree>, opts: { archived?: string[]; moveHeadOnce?: string } = {}) {
+  // BL-49: lose = the branch update answers 200 but GitHub keeps the old head; readOnly = the token cannot write (403).
+  const state = { lose: false, readOnly: false };
   let n = 0;
   const commits = new Map<string, { tree: Tree; parent: string | null; message: string }>();
   const trees = new Map<string, Tree>();
@@ -50,6 +52,7 @@ function fakeGithub(start: Record<string, Tree>, opts: { archived?: string[]; mo
     const g = rest.match(/^\/git\/commits\/(\w+)$/);
     if (g && method === 'GET') return json({ sha: g[1], tree: { sha: `tree-of-${g[1]}` } });
     if (rest === '/git/trees' && method === 'POST') {
+      if (state.readOnly) return json({ message: 'Resource not accessible by personal access token' }, 403);
       const base = commits.get(String(body.base_tree).replace('tree-of-', ''))!.tree;
       const tree = { ...base };
       for (const e of body.tree) tree[e.path] = e.content;
@@ -66,7 +69,7 @@ function fakeGithub(start: Record<string, Tree>, opts: { archived?: string[]; mo
       if (opts.archived?.includes(repo)) return json({}, 403);
       const parent = commits.get(body.sha)!.parent;
       if (body.force || parent !== heads.get(repo)) return json({ message: 'Update is not a fast forward' }, 422);
-      heads.set(repo, body.sha);
+      if (!state.lose) heads.set(repo, body.sha);
       return json({ object: { sha: body.sha } });
     }
     return json({ message: 'unexpected' }, 500);
@@ -77,7 +80,7 @@ function fakeGithub(start: Record<string, Tree>, opts: { archived?: string[]; mo
     for (let s: string | null = heads.get(repo)!; s; s = commits.get(s)!.parent) out.push(commits.get(s)!.message);
     return out;
   };
-  return { fetchImpl: fetchImpl as typeof fetch, calls, file, log };
+  return { fetchImpl: fetchImpl as typeof fetch, calls, file, log, state };
 }
 
 const demo = () => ({ 'FEATURE_BACKLOG.md': BACKLOG, 'BUILT.md': BUILT, 'IDEAS.md': IDEAS });
@@ -373,6 +376,75 @@ describe('/api/move (BL-11)', () => {
     expect(no.status).toBe(409);
     expect((await no.json()).error).toBe('DM-2 is not in BUILT.md, so it stays in the plan.');
     expect(gh.log('demo')).toHaveLength(3);
+  });
+
+  it('BL-49: the branch update answers ok but GitHub still has the old head → error, no lists, nothing changed', async () => {
+    const { orderFile } = await import('./batch-fixtures');
+    const FILE = orderFile(['DM-1', 'DM-2', 'DM-3', 'DM-4', 'DM-7', 'DM-5']);
+    const gh = fakeGithub({ demo: { 'FEATURE_BACKLOG.md': FILE } });
+    vi.stubGlobal('fetch', gh.fetchImpl);
+    const { POST } = await import('../api/move');
+    gh.state.lose = true;
+    const r = await POST(post({ action: 'batch-order', repo: 'demo', batch: 'B', to: 'top' }));
+    const body = await r.json();
+    expect(r.status).toBe(409);
+    expect(body.error).toMatch(/^Not saved: GitHub still has the old order\. Nothing changed\. Try again\. \(Why: demo main is still at sha1\)$/);
+    expect(body.updates).toBeUndefined();
+    expect(body.undo).toBeUndefined();
+    expect(gh.file('demo', 'FEATURE_BACKLOG.md')).toBe(FILE);
+    expect(JSON.stringify(body)).not.toContain(TOKEN);
+    // the head is read again after the write (three tries, GitHub can be a moment late)
+    const refReads = gh.calls.filter((c) => c.url.endsWith('/git/ref/heads/main')).length;
+    expect(refReads).toBe(1 + 3);
+    gh.state.lose = false;
+    expect((await POST(post({ action: 'batch-order', repo: 'demo', batch: 'B', to: 'top' }))).status).toBe(200);
+  });
+
+  it('BL-49: every writing action checks the head afterwards, each with its own sentence', async () => {
+    const { move, notSavedSentence } = await import('../api/move');
+    const BL = BACKLOG.replace('Blocked: waiting for the owner\'s colour choice.', 'Blocked: which colour?') + '\n### DM-4 — Built one\n**In short:** Done.\n';
+    const BU = BUILT + '\n## 2026-11-18\n- DM-4 — Built one (v1.4.0)\n';
+    const cases: Parameters<typeof move>[0][] = [
+      { action: 'ready', repo: 'demo', id: 'DM-3' },
+      { action: 'idea', repo: 'demo', id: 'I-1' },
+      { action: 'reason', repo: 'demo', id: 'I-1', why: 'later' },
+      { action: 'answer', repo: 'demo', id: 'DM-2', answer: 'Blue' },
+      { action: 'batch', repo: 'demo', id: 'DM-1', batch: 'new' },
+      { action: 'unplan', repo: 'demo', id: 'DM-4' },
+    ];
+    for (const req of cases) {
+      const gh = fakeGithub({ demo: { 'FEATURE_BACKLOG.md': BL, 'BUILT.md': BU, 'IDEAS.md': IDEAS } });
+      gh.state.lose = true;
+      const err = await move(req, { token: TOKEN, fetchImpl: gh.fetchImpl, verifyDelaysMs: [0] }).then(() => null, (e: Error) => e.message);
+      expect(err, req.action).toContain(notSavedSentence(req));
+      expect(gh.file('demo', 'FEATURE_BACKLOG.md')).toBe(BL);
+      expect(gh.file('demo', 'IDEAS.md')).toBe(IDEAS);
+    }
+    // undo too: a move that was saved, then an Undo that GitHub does not keep
+    const gh = fakeGithub({ demo: { 'FEATURE_BACKLOG.md': BL, 'BUILT.md': BU, 'IDEAS.md': IDEAS } });
+    const ok = await move({ action: 'batch', repo: 'demo', id: 'DM-1', batch: 'new' }, { token: TOKEN, fetchImpl: gh.fetchImpl, verifyDelaysMs: [0] });
+    const moved = gh.file('demo', 'FEATURE_BACKLOG.md');
+    gh.state.lose = true;
+    const err = await move({ action: 'undo', ...ok.undo! }, { token: TOKEN, fetchImpl: gh.fetchImpl, verifyDelaysMs: [0] }).then(() => null, (e: Error) => e.message);
+    expect(err).toContain('Not undone: GitHub still has it as the move left it. Nothing changed. Try again.');
+    expect(gh.file('demo', 'FEATURE_BACKLOG.md')).toBe(moved);
+    expect(new Set(cases.map(notSavedSentence)).size).toBeGreaterThan(4);
+  });
+
+  it('BL-49: a token that cannot write (403) → the same red sentence, with the reason, and no token in it', async () => {
+    const { orderFile } = await import('./batch-fixtures');
+    const FILE = orderFile(['DM-1', 'DM-2', 'DM-3', 'DM-4', 'DM-7', 'DM-5']);
+    const gh = fakeGithub({ demo: { 'FEATURE_BACKLOG.md': FILE } });
+    vi.stubGlobal('fetch', gh.fetchImpl);
+    const { POST } = await import('../api/move');
+    gh.state.readOnly = true;
+    const r = await POST(post({ action: 'batch-order', repo: 'demo', batch: 'B', to: 'up' }));
+    const body = await r.json();
+    expect(r.status).toBe(409);
+    expect(body.error).toBe('Not saved: GitHub still has the old order. Nothing changed. Try again. (Why: demo tree: HTTP 403 (token lacks write access, or rate limit))');
+    expect(body.updates).toBeUndefined();
+    expect(gh.file('demo', 'FEATURE_BACKLOG.md')).toBe(FILE);
+    expect(gh.calls.some((c) => c.method === 'PATCH')).toBe(false);
   });
 
   it('/api/projects says whether moves are on', async () => {

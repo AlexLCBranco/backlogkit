@@ -2,6 +2,21 @@
 
 Claude Code's end-of-run reports, newest first (rules: CLAUDE.md, "Feature backlog, built list and ideas").
 
+## 2026-12-15 — Batch F: BL-49
+
+**Built** (v1.47.0): BL-49. After every move that writes (all of /api/move), the server reads the branch again
+(up to 3 reads in 1 s). If it is not the new commit, or any write step fails (like a 403), the answer is an error with no
+lists: "Not saved: GitHub still has the old order. Nothing changed. Try again. (Why: ...)", worded per action. The page
+keeps the old order and copy text, shows the line in red with no Undo, and also refuses an "ok" answer with no lists.
+
+**Cause: not found.** Vercel keeps runtime logs under an hour on the free plan, so the 2026-12-15 /api/move logs are
+gone. rotationkit: default branch is main, not archived, no branch protection or rulesets. Whether GITHUB_WRITE_TOKEN
+can write to rotationkit was not checked: that needs the secret out of Vercel. A local fake GitHub showed the gap
+(update answers 200, head unchanged → the old code answered ok); now it is a red error.
+
+**Tests:** 3 new API tests and 1 e2e test (they fail on the old code). Full local suite passes (402 unit, 73 e2e).
+**Batches still waiting:** none (Ready is empty).
+
 ## 2026-12-14 — Fix: daily lists check
 
 **Fixed** (v1.46.1): headings outside Ready and Held (selfchat's "SC-22 spec" notes: Design, Batches, Tests...) were
