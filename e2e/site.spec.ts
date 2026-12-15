@@ -31,8 +31,8 @@ export async function searchAll(page: Page, words: string) {
   await page.getByTestId('go-input').fill(words);
   await page.getByTestId('go-item').filter({ hasText: `Search everything for “${words}”` }).click();
 }
-const LANE_KEYS = ['stuck', 'next', 'waiting', 'ideas', 'done'];
-const ALL_HEADS = ['Waiting 0', 'Will be built next 4', 'Waiting for your OK 1', 'Ideas 3', 'Done 4'];
+const LANE_KEYS = ['next', 'stuck', 'waiting', 'ideas', 'done'];
+const ALL_HEADS = ['Will be built next 4', 'Waiting 0', 'Waiting for your OK 1', 'Ideas 3', 'Done 4'];
 const LONG = 'A very long title that keeps going well past the width of a narrow window so it has to wrap onto a second line';
 
 test.describe('mocked GitHub', () => {
@@ -60,7 +60,8 @@ test.describe('mocked GitHub', () => {
     expect(await stripNumbers(page)).toEqual(['1', '0', '4', '1', '3', '4']);
     await expect(page.getByTestId('strip').locator('span')).toHaveText(['Needs your answer', 'Waiting', 'Will be built next', 'Waiting for your OK', 'Ideas', 'Done']);
     const strip = (await page.getByTestId('strip').boundingBox())!;
-    expect(strip.y).toBeLessThan(boxes[0]!.y); // at the very top
+    expect(strip.y).toBeGreaterThan(boxes[0]!.y + boxes[0]!.height - 1); // BL-50: under "Will be built next"
+    expect(strip.y).toBeLessThan(boxes[1]!.y); // above the other lanes
 
     expect(await lines(page, 'stuck')).toEqual([]); // DM-2 asks the owner something: it is in Your turn (BL-33)
     await expect(page.getByTestId('turn-answer').getByTestId('stuck-card').locator('summary .id')).toHaveText('DM-2');
@@ -183,7 +184,7 @@ test.describe('mocked GitHub', () => {
     const off = await fill('alpha');
     await chips.filter({ hasText: 'alpha' }).click();
     await expect.poll(() => fill('alpha')).not.toBe(off);
-    expect(await heads(page)).toEqual(['Waiting 0', 'Will be built next 2', 'Waiting for your OK 0', 'Ideas 0', 'Done 0']);
+    expect(await heads(page)).toEqual(['Will be built next 2', 'Waiting 0', 'Waiting for your OK 0', 'Ideas 0', 'Done 0']);
     expect(await stripNumbers(page)).toEqual(['0', '0', '2', '0', '0', '0']);
     await expect(page).toHaveURL(/#\/\?p=alpha$/);
     await page.reload();
@@ -197,7 +198,7 @@ test.describe('mocked GitHub', () => {
     await page.getByTestId('card-demo').click({ position: { x: 200, y: 50 } });
     await expect(page).toHaveURL(/#\/\?p=demo$/);
     await expect(chips.filter({ hasText: 'demo' })).toHaveAttribute('aria-pressed', 'true');
-    await expect.poll(() => heads(page)).toEqual(['Waiting 0', 'Will be built next 1', 'Waiting for your OK 1', 'Ideas 2', 'Done 4']);
+    await expect.poll(() => heads(page)).toEqual(['Will be built next 1', 'Waiting 0', 'Waiting for your OK 1', 'Ideas 2', 'Done 4']);
 
     await page.goto('/#/p/ZULU'); // an old project-page URL, any spelling
     await expect(page).toHaveURL(/#\/\?p=zulu$/);
@@ -238,7 +239,7 @@ test.describe('mocked GitHub', () => {
     await box.fill('ZU-1'); // older than 7 days: search looks at every day
     await expect(page.getByTestId('lane-done').getByTestId('board-item')).toHaveCount(1);
     await box.fill('thing');
-    await expect.poll(() => heads(page)).toEqual(['Waiting 0', 'Will be built next 1', 'Waiting for your OK 1', 'Ideas 1', 'Done 3']); // "Something long" is an idea; ZU-1 is older than 7 days
+    await expect.poll(() => heads(page)).toEqual(['Will be built next 1', 'Waiting 0', 'Waiting for your OK 1', 'Ideas 1', 'Done 3']); // "Something long" is an idea; ZU-1 is older than 7 days
     await page.goto('/#/ideas');
     await expect(page.getByTestId('why-decision')).toBeVisible();
     await searchAll(page, 'orphan'); // an idea
@@ -779,7 +780,7 @@ test('live: real projects load from GitHub', { tag: '@smoke' }, async ({ page })
   test.skip(!live, 'live only');
   await page.goto('/');
   await expect(page.getByTestId('lane-next')).toBeVisible({ timeout: 20_000 });
-  await expect.poll(() => heads(page)).toEqual([/^Waiting \d+$/, /^Will be built next \d+$/, /^Waiting for your OK \d+$/, /^Ideas \d+$/, /^Done \d+$/].map((r) => expect.stringMatching(r)));
+  await expect.poll(() => heads(page)).toEqual([/^Will be built next \d+$/, /^Waiting \d+$/, /^Waiting for your OK \d+$/, /^Ideas \d+$/, /^Done \d+$/].map((r) => expect.stringMatching(r)));
   await expect(page.getByTestId('strip').locator('b')).toHaveCount(6);
   await page.goto('/#/projects');
   await expect(page.getByTestId('card-backlogkit')).toBeVisible({ timeout: 20_000 });

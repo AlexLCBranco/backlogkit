@@ -135,6 +135,29 @@ export function LastSessions({ data, sort, selected }: { data: Data; sort: SortK
   );
 }
 
+/**
+ * BL-50: what is left of "Your turn" on top of Home: one line with the counts and a link to the whole box, which sits
+ * under the numbers. Nothing at all when there is nothing to answer and no chat to run.
+ */
+export function YourTurnLine({ data, sort, selected, answerCount }: { data: Data; sort: SortKey; selected: string[]; answerCount: number }) {
+  const runs = useMemo(() => sessionsPlan(data, sort, selected).rows.length, [data, sort, selected]);
+  if (!answerCount && !runs) return null;
+  const parts = [answerCount && plural(answerCount, 'question') + ' for you', runs && plural(runs, 'chat') + ' to run'].filter(Boolean);
+  return (
+    <p className={`turn-top${answerCount ? ' has-questions' : ''}`} data-testid="your-turn-line" data-no-marquee>
+      <b>Your turn:</b> <span data-testid="your-turn-counts">{parts.join(' · ')}</span>{' '}
+      <button
+        type="button"
+        className="linkish"
+        data-testid="your-turn-go"
+        onClick={() => document.getElementById('your-turn')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+      >
+        Show them ↓
+      </button>
+    </p>
+  );
+}
+
 /** BL-33: `answers` is the stuck cards that ask the owner something (drawn by App.tsx), `answerCount` how many. */
 export function YourTurn({ data, sort, selected, answers, answerCount }: { data: Data; sort: SortKey; selected: string[]; answers: ReactNode; answerCount: number }) {
   const plan = useMemo(() => sessionsPlan(data, sort, selected), [data, sort, selected]);

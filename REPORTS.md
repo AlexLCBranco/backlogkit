@@ -2,6 +2,18 @@
 
 Claude Code's end-of-run reports, newest first (rules: CLAUDE.md, "Feature backlog, built list and ideas").
 
+## 2026-12-15 — Batch G: BL-50
+
+**Built** (v1.48.0): BL-50. Home opens on the real "Will be built next" section (batch boxes, copy buttons, "Next
+session"), right under the search box. "Your turn" on top is one line ("3 questions for you · 2 chats to run" + "Show them ↓"),
+and is gone when there is nothing; the whole "Your turn" box and the numbers line are under the section. BL-45's one-line
+list is removed. The lane is first in search results too, so the lane order is the same everywhere.
+
+**Tests:** new e2e at 1909×898 (1920×1080 with bookmarks bar) and 1366×768, with 0 and 3 questions: heading and the whole
+top batch box with its copy button on screen, no scroll; no line and no empty band when nothing waits; old list gone.
+Full local suite passes (395 unit, 76 e2e).
+**Batches still waiting:** none (Ready is empty).
+
 ## 2026-12-15 — Batch F: BL-49
 
 **Built** (v1.47.0): BL-49. After every move that writes (all of /api/move), the server reads the branch again

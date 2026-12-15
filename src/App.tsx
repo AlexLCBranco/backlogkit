@@ -19,9 +19,8 @@ import { OrderPage } from './OrderPage';
 import { GraveyardPage } from './GraveyardPage';
 import { GoPublicPage } from './GoPublicPage';
 import { isDead, living } from './graveyard';
-import { LastSessions, YourTurn } from './SessionsToRun';
+import { LastSessions, YourTurn, YourTurnLine } from './SessionsToRun';
 import { ListHealth } from './ListHealth';
-import { NextUp } from './NextUp';
 import { AddedToday, CardAdded } from './AddedToday';
 import { ReasonSelect } from './ReasonSelect';
 import { codePrefixes, lookupCode, parseCode } from './code';
@@ -759,6 +758,22 @@ export function Home({ data, all = data, q, selected: valid, sort, now }: { data
   const of = (k: Lane) => visible.filter((i) => i.lane === k);
   const unblock = stuckSummary(stuckWaiting);
   const groups = builtGroups(visible);
+  // BL-50: on Home (not searching) the "Will be built next" lane comes first, right under the search box and a
+  // one-line "Your turn", so it is on the first screen; the numbers and the whole "Your turn" box come after it.
+  const nextLane = (
+    <Lane
+      k="next"
+      count={counts.next}
+      extra={
+        <>
+          <p className="muted batch-help" data-testid="batch-help">ⓘ {BATCH_HELP}</p>
+          <EstimateTotal items={of('next')} />
+        </>
+      }
+    >
+      <NextLane items={of('next')} again={visible.filter((i) => i.readyAgain && i.section === 'ready')} all={items} />
+    </Lane>
+  );
 
   return (
     <div className="board-page" onPointerDown={onMarquee}>
@@ -769,25 +784,15 @@ export function Home({ data, all = data, q, selected: valid, sort, now }: { data
       {!searching && <AddedToday data={data} selected={valid} sort={sort} now={today} />}
       <SearchBox q={q} selected={valid} sort={sort} />
       {code ? <CodeBox query={code} hits={codeHits} dead={deadRepos} /> : searching && <AnswerBox q={q} lines={answerLines(visible, visibleIdeas, items)} sort={sort} />}
-      {!searching && <YourTurn data={data} sort={sort} selected={valid} answers={grouped(answers)} answerCount={answers.length} />}
-      {!searching && <NextUp data={data} selected={valid} sort={sort} />}
+      {!searching && <YourTurnLine data={data} sort={sort} selected={valid} answerCount={answers.length} />}
+      {!searching && <div className="board next-first">{nextLane}</div>}
       <NumberStrip counts={counts} answers={answers.length} unblock={unblock} fresh={!searching && fresh.length > 0} />
+      {!searching && <YourTurn data={data} sort={sort} selected={valid} answers={grouped(answers)} answerCount={answers.length} />}
       {!searching && <LastSessions data={data} sort={sort} selected={valid} />}
       <div className="board">
+        {searching && nextLane}
         <Lane k="stuck" count={counts.stuck}>
           <StuckGroups items={stuckWaiting} />
-        </Lane>
-        <Lane
-          k="next"
-          count={counts.next}
-          extra={
-            <>
-              <p className="muted batch-help" data-testid="batch-help">ⓘ {BATCH_HELP}</p>
-              <EstimateTotal items={of('next')} />
-            </>
-          }
-        >
-          <NextLane items={of('next')} again={visible.filter((i) => i.readyAgain && i.section === 'ready')} all={items} />
         </Lane>
         <Lane k="waiting" count={counts.waiting} extra={<EstimateTotal items={of('waiting')} />}>{grouped(of('waiting'))}</Lane>
         <Lane k="ideas" count={counts.ideas}>

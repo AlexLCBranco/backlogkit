@@ -455,16 +455,6 @@ a.answer-link:hover .answer-text, button.answer-link:hover .answer-text { text-d
 .sessions-waiting ul ul li { display: inline; }
 .sessions-waiting ul ul li + li::before { content: ' · '; color: var(--muted); }
 
-.next-up { background: var(--panel); border: 1px solid #2c5a3e; border-radius: 8px; padding: 2px 14px 6px; margin: 0 0 10px; scroll-margin-top: 104px; }
-.next-up h2 { font-size: 16px; margin: 6px 0 4px; }
-.next-up-list { list-style: none; margin: 0; padding: 0; }
-.next-up-row { display: flex; align-items: center; gap: 8px; height: 28px; white-space: nowrap; border-top: 1px solid var(--line); }
-.next-up-row:first-child { border-top: none; }
-.next-up-row .id { flex: none; }
-.next-up-row .tag { flex: none; }
-.next-up-row .batch-tag { margin-left: 0; }
-.next-up-title { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.next-up-more { margin: 2px 0 0; }
 
 /* The number tiles are one thin line (BL-45); on small screens still three per row. */
 .strip { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
@@ -493,3 +483,9 @@ a.answer-link:hover .answer-text, button.answer-link:hover .answer-text { text-d
 .gp-notes-body h4 { margin: 8px 0 2px; font-size: 14px; }
 .gp-notes-body p, .gp-notes-body ul { margin: 2px 0; }
 .gp-notes-body ul { padding-left: 18px; }
+
+/* BL-50: Home opens on "Will be built next": above it only the search box and one "Your turn" line. */
+.next-first { margin: 0 0 10px; }
+.turn-top { margin: -6px 0 10px; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.turn-top.has-questions b { color: var(--bad); }
+.turn-top .linkish { margin-left: 4px; }

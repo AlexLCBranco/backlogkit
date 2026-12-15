@@ -53,12 +53,12 @@ const heads = () => screen.getAllByTestId(/^lane-/).map((c) => c.querySelector('
 const TILES = ['answer', ...LANES.map((l) => l.key)];
 const strip = () => TILES.map((k) => screen.getByTestId(`strip-${k}`).querySelector('b')!.textContent);
 const turn = () => screen.getByTestId('turn-answer');
-const ALL_HEADS = ['Waiting 0', 'Will be built next 2', 'Waiting for your OK 1', 'Ideas 3', 'Done 5'];
+const ALL_HEADS = ['Will be built next 2', 'Waiting 0', 'Waiting for your OK 1', 'Ideas 3', 'Done 5'];
 
 describe('home page: five lanes (BL-14)', () => {
   it('shows the five lanes in fixed order with counts, and the number strip with the same numbers', () => {
     show('#/');
-    expect(screen.getAllByTestId(/^lane-/).map((c) => c.dataset.testid)).toEqual(['lane-stuck', 'lane-next', 'lane-waiting', 'lane-ideas', 'lane-done']);
+    expect(screen.getAllByTestId(/^lane-/).map((c) => c.dataset.testid)).toEqual(['lane-next', 'lane-stuck', 'lane-waiting', 'lane-ideas', 'lane-done']);
     expect(heads()).toEqual(ALL_HEADS);
     expect(strip()).toEqual(['2', '0', '2', '1', '3', '5']);
     expect([...screen.getByTestId('strip').querySelectorAll('span')].map((s) => s.textContent)).toEqual(['Needs your answer', ...LANES.map((l) => l.label)]);
@@ -199,14 +199,14 @@ describe('home page: five lanes (BL-14)', () => {
     const chips = within(screen.getByRole('group', { name: 'Filter by project' })).getAllByRole('button');
     expect(chips[0]!.textContent).toBe('All projects');
     fireEvent.click(screen.getByRole('button', { name: 'other' }));
-    expect(heads()).toEqual(['Waiting 0', 'Will be built next 1', 'Waiting for your OK 0', 'Ideas 0', 'Done 1']); // unassigned ideas only under All
+    expect(heads()).toEqual(['Will be built next 1', 'Waiting 0', 'Waiting for your OK 0', 'Ideas 0', 'Done 1']); // unassigned ideas only under All
     expect(strip()).toEqual(['1', '0', '1', '0', '0', '1']);
     expect(address()).toBe('#/?p=other');
     cleanup();
     show('#/?p=other');
     expect(screen.getByRole('button', { name: 'other' }).getAttribute('aria-pressed')).toBe('true');
     fireEvent.click(screen.getByRole('button', { name: 'demo' }));
-    expect(heads()).toEqual(['Waiting 0', 'Will be built next 2', 'Waiting for your OK 1', 'Ideas 2', 'Done 5']);
+    expect(heads()).toEqual(['Will be built next 2', 'Waiting 0', 'Waiting for your OK 1', 'Ideas 2', 'Done 5']);
     fireEvent.click(screen.getByRole('button', { name: 'All projects' }));
     expect(screen.getByRole('button', { name: 'All projects' }).getAttribute('aria-pressed')).toBe('true');
     expect(heads()).toEqual(ALL_HEADS);
@@ -276,7 +276,7 @@ describe('search (BL-14: everything)', () => {
   it('a query shows the home page from any page; Done searched across every day; ideas listed', () => {
     show('#/projects?q=older', new Date(2027, 0, 1));
     expect(lines('done')).toEqual(['demo | Older thing (v1.1.0) | DM-0']);
-    expect(heads()).toEqual(['Waiting 0', 'Will be built next 0', 'Waiting for your OK 0', 'Ideas 0', 'Done 1']);
+    expect(heads()).toEqual(['Will be built next 0', 'Waiting 0', 'Waiting for your OK 0', 'Ideas 0', 'Done 1']);
     cleanup();
     show('#/ideas?q=orphan');
     expect(within(lane('ideas')).getAllByTestId('idea').map((i) => i.textContent)).toEqual(['Unassigned U-1 Orphan gadget']);
@@ -669,8 +669,10 @@ describe('a clearer Stuck section (BL-24, was BL-21)', () => {
     expect(box.querySelector('h2')!.textContent).toBe('Your turn');
     expect(within(box).getAllByTestId(/^turn-/).map((p) => p.dataset.testid)).toEqual(['turn-answer', 'turn-run']);
     expect(within(box).getAllByTestId(/^turn-/).map((p) => p.querySelector('h3')!.textContent)).toEqual(['Answer these (1)', 'Run these (4)']); // BL-42: FK-61 and FK-62 (Held, all they waited for is built) each get a row
-    // Above the numbers and the lanes.
-    expect(box.compareDocumentPosition(screen.getByTestId('strip')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // BL-50: the whole box is under the numbers; on top only its one line, then "Will be built next".
+    expect(screen.getByTestId('strip').compareDocumentPosition(box) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByTestId('your-turn-counts').textContent).toBe('1 question for you · 4 chats to run');
+    expect(screen.getByTestId('your-turn-line').compareDocumentPosition(screen.getByTestId('lane-next')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     // The question card has its project, sentence, question and Answer (locked: how to answer).
     const card = within(turn()).getByTestId('stuck-card');
     expect(row(card.querySelector('summary')!)).toBe('alpha | Alpha waits for a person* | AL-1');

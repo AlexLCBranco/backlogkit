@@ -15,7 +15,7 @@ describe('the name BacklogKit (BL-46)', () => {
     expect(batchCopy('A', [{ id: 'GT-14' }, { id: 'GT-21' }], true, 'GT-14')).toMatch(/^Build the backlog\. BacklogKit says the top batch is Batch A: GT-14, GT-21\./);
   });
   it('no text on screen writes the name in small letters (storage keys and the repo name aside)', () => {
-    for (const f of ['src/Header.tsx', 'src/nav.ts', 'src/App.tsx', 'src/SessionsToRun.tsx', 'src/NextUp.tsx', 'src/owner.tsx']) {
+    for (const f of ['src/Header.tsx', 'src/nav.ts', 'src/App.tsx', 'src/SessionsToRun.tsx', 'src/owner.tsx']) {
       const shown = readFileSync(f, 'utf8')
         .split('\n')
         .filter((l) => !/STORAGE_KEY|^\s*(\/\/|\*|\/\*)/.test(l) && !/'backlogkit'/.test(l));
