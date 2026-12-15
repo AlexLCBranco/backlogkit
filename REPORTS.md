@@ -2,6 +2,17 @@
 
 Claude Code's end-of-run reports, newest first (rules: CLAUDE.md, "Feature backlog, built list and ideas").
 
+## 2026-12-15 — Batch A: BL-53
+
+**Built** (v1.51.0): BL-53. The Going public page starts with "Waiting on you: n steps across m sites"; each site shows
+"Waiting on you (n)" first, then "Build steps (n)", file order kept. A step ending in `[notes: <heading>]` gets a
+"Why / details" fold with that one notes section; a heading not in the file shows "(notes section not found: ...)".
+The format is in the header of lib/go-public.mjs and in CLAUDE.md's "backlogkit formats" (copy it to the other repos' CLAUDE.md when convenient).
+**Tests:** 7 new unit tests (tag cut, missing heading, untagged step unchanged, tag mid-step left alone, order, counts,
+the page) and the e2e test extended (block first, no block without your steps, the fold opens that section only, top
+line). Full local suite passes (424 unit, 77 e2e).
+**Batches still waiting:** none (Ready is empty).
+
 ## 2026-12-15 — Batch A: BL-52
 
 **Built** (v1.50.0): BL-52. scripts/build-runner.cmd (double-click) runs scripts/build-runner.ts. Repo folders go in

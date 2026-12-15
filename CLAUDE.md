@@ -153,6 +153,11 @@ backlogkit (the owner's site that shows every repo's lists) reads these lines; k
   `FEATURE_BACKLOG.md`'s header (above `## Ready`): `Dropped: BT-12 (why), BT-19 (why)`. backlogkit says
   "<repo> <ID> is in no list" for every number, from 1 to the highest one the lists name, that is not an item in
   `FEATURE_BACKLOG.md` or `BUILT.md` and not on that line. Only the owner decides what goes on it; its IDs are never reused.
+- Going public (rule of 2026-12-15): in `GO_PUBLIC.md` a step (`- [ ] Owner: <step>`) may end with
+  `[notes: <heading>]`, where <heading> is the exact text of one `## ` heading in the notes below the steps. backlogkit
+  cuts the tag from the step and shows that one section (up to the next `## ` heading) in a "Why / details" fold right
+  under the step. A heading that is not in the file shows as "(notes section not found: <heading>)". The owner's own
+  open steps show first, under "Waiting on you".
 
 ## A 5-year-old must understand it (owner's rule, 2026-11-20; same text in every repo)
 

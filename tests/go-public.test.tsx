@@ -79,7 +79,10 @@ describe('the Going public page (BL-47)', () => {
     const open = demo.getAllByTestId('gp-step');
     expect(open).toHaveLength(7);
     expect(open[0]!.textContent).toBe('You say "go" for going public (this unblocks SM-22)');
-    expect(open.map((li) => li.querySelector('[data-testid="gp-who"]')!.textContent)).toEqual(['You', 'You', 'You', 'You', 'Claude Code', 'Claude Code', 'You']);
+    // BL-53: his own steps first, then the build steps, file order kept in both.
+    expect(open.map((li) => li.querySelector('[data-testid="gp-who"]')!.textContent)).toEqual(['You', 'You', 'You', 'You', 'You', 'Claude Code', 'Claude Code']);
+    expect(demo.getByTestId('gp-mine').querySelector('h3')!.textContent).toBe('Waiting on you (5)');
+    expect(demo.getByTestId('gp-build').querySelector('h3')!.textContent).toBe('Build steps (2)');
     const done = demo.getByTestId('gp-done');
     expect(done.tagName).toBe('DETAILS');
     expect(done.hasAttribute('open')).toBe(false);
@@ -88,7 +91,8 @@ describe('the Going public page (BL-47)', () => {
 
     const shiny = within(screen.getByTestId('gp-shiny'));
     expect(shiny.getByTestId('gp-left').textContent).toBe('Ready to post');
-    expect(shiny.queryByTestId('gp-open')).toBeNull();
+    expect(shiny.queryByTestId('gp-mine')).toBeNull();
+    expect(shiny.queryByTestId('gp-build')).toBeNull();
     expect(shiny.getByTestId('gp-done').querySelector('summary')!.textContent).toBe('Done (2)');
 
     const quiet = within(screen.getByTestId('gp-quiet'));
@@ -111,5 +115,78 @@ describe('the Going public page (BL-47)', () => {
 
   it('#/public is an address of its own, without project chips', () => {
     expect(parseHash('#/public?p=demo')).toMatchObject({ page: 'public', p: [] });
+  });
+});
+
+const TAGGED = [
+  'Public name: T', 'Status: S', '', '## Steps', '',
+  '- [ ] Claude Code: build it',
+  '- [ ] Owner: decide the money [notes: Money and the reason to launch]',
+  '- [x] Owner: pick a name',
+  '- [ ] Owner: read [notes: this] first, then say go',
+  '- [ ] Claude chat: write it up',
+  '- [ ] Owner: check hosting [notes: Not a heading]',
+  '', '## What the terms say', '', '- Rule one.', '', '## Money and the reason to launch', '', 'It earns nothing.', '- Costs nothing.', '', '## Later', '', 'Not now.', '',
+].join('\r\n');
+
+describe('"[notes: <heading>]" tags (BL-53)', () => {
+  const g = parseGoPublic(TAGGED)!;
+
+  it('the tag is cut from the text; the step keeps the heading and that one section only', () => {
+    expect(g.steps[1]).toEqual({
+      done: false, who: 'You', text: 'decide the money', notes: 'Money and the reason to launch',
+      section: '## Money and the reason to launch\n\nIt earns nothing.\n- Costs nothing.',
+    });
+  });
+
+  it('a heading that is not in the file: tag cut, heading kept, section null', () => {
+    expect(g.steps[5]).toEqual({ done: false, who: 'You', text: 'check hosting', notes: 'Not a heading', section: null });
+  });
+
+  it('a step without a tag is unchanged, and a "[notes: ...]" in the middle of a step is plain text', () => {
+    expect(g.steps[0]).toEqual({ done: false, who: 'Claude Code', text: 'build it' });
+    expect(g.steps[3]).toEqual({ done: false, who: 'You', text: 'read [notes: this] first, then say go' });
+  });
+
+  it('the last section runs to the end of the file; the full notes are unchanged', () => {
+    expect(parseGoPublic('## Steps\n- [ ] Owner: x [notes: Later]\n## A\na\n## Later\nNot now.\n')!.steps[0]!.section).toBe('## Later\nNot now.');
+    expect(g.notes.startsWith('## What the terms say')).toBe(true);
+    expect(g.notes).toContain('## Later');
+  });
+});
+
+describe('his steps first (BL-53)', () => {
+  it('order: his open steps, then the build steps, file order kept; counts across sites', async () => {
+    const { myOpenSteps, buildOpenSteps, waitingOnYou } = await import('../src/goPublic');
+    const g = parseGoPublic(TAGGED)!;
+    expect(myOpenSteps(g).map((s) => s.text)).toEqual(['decide the money', 'read [notes: this] first, then say go', 'check hosting']);
+    expect(buildOpenSteps(g).map((s) => s.text)).toEqual(['build it', 'write it up']);
+    const none = parseGoPublic(ALL_DONE)!;
+    const build = parseGoPublic('## Steps\n- [ ] Claude Code: x\n')!;
+    expect(waitingOnYou([{ goPublic: g }, { goPublic: none }, { goPublic: build }, { goPublic: parseGoPublic(OWNER_ONLY)! }])).toBe('Waiting on you: 4 steps across 2 sites');
+    expect(waitingOnYou([{ goPublic: parseGoPublic(OWNER_ONLY)! }])).toBe('Waiting on you: 1 step across 1 site');
+    expect(waitingOnYou([{ goPublic: none }, { goPublic: build }])).toBeNull();
+  });
+
+  it('the page: block first with its count, no block without his steps, the fold shows that section only, missing heading said', async () => {
+    show(await load({ demo: TAGGED, shiny: '## Steps\n- [ ] Claude Code: x\n', quiet: OWNER_ONLY }), '#/public');
+    expect(screen.getByTestId('gp-waiting').textContent).toBe('Waiting on you: 4 steps across 2 sites');
+    const demo = screen.getByTestId('gp-demo');
+    expect([...demo.querySelectorAll('h3')].map((h) => h.textContent)).toEqual(['Waiting on you (3)', 'Build steps (2)']);
+    const why = within(demo).getAllByTestId('gp-why');
+    expect(why).toHaveLength(1);
+    expect(why[0]!.hasAttribute('open')).toBe(false);
+    expect(why[0]!.querySelector('summary')!.textContent).toBe('Why / details');
+    expect([...why[0]!.querySelectorAll('h4')].map((h) => h.textContent)).toEqual(['Money and the reason to launch']);
+    expect(why[0]!.textContent).toContain('It earns nothing.');
+    expect(why[0]!.textContent).not.toContain('Not now.');
+    expect(within(demo).getByTestId('gp-section-missing').textContent).toBe(' (notes section not found: Not a heading)');
+    expect(within(demo).getByTestId('gp-notes')).toBeTruthy(); // the full Notes fold stays
+    expect(within(screen.getByTestId('gp-shiny')).queryByTestId('gp-mine')).toBeNull();
+  });
+
+  it('no open step of his anywhere: no top line', async () => {
+    show(await load({ demo: ALL_DONE }), '#/public');
+    expect(screen.queryByTestId('gp-waiting')).toBeNull();
   });
 });

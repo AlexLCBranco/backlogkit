@@ -1,7 +1,9 @@
 // BL-47: the Going public page. One box per project with a GO_PUBLIC.md: its public name, its status line, how many
 // steps are left, the open steps (each starting with who does it), then the done ones and the notes, folded. Read only.
+// BL-53: the owner's open steps come first ("Waiting on you"), then "Build steps"; a step with a "[notes: <heading>]"
+// tag gets its own "Why / details" fold with that one notes section.
 import { Fragment, type ReactNode } from 'react';
-import { EMPTY_GO_PUBLIC, NO_STEPS, doneSteps, goingPublic, openSteps, stepsLeft } from './goPublic';
+import { EMPTY_GO_PUBLIC, NO_STEPS, buildOpenSteps, doneSteps, goingPublic, missingSection, myOpenSteps, openSteps, stepsLeft, waitingOnYou } from './goPublic';
 import type { Data, GoPublic, GoPublicStep, Project } from './types';
 
 const DASH = '—';
@@ -15,6 +17,13 @@ function Step({ s }: { s: GoPublicStep }) {
   return (
     <li data-testid={s.done ? 'gp-done-step' : 'gp-step'}>
       {s.who && <span className={`gp-who${s.who === 'You' ? ' gp-who-you' : ''}`} data-testid="gp-who">{s.who}</span>} {inline(s.text)}
+      {s.notes !== undefined && !s.section && <span className="muted" data-testid="gp-section-missing"> {missingSection(s.notes)}</span>}
+      {s.section && (
+        <details className="gp-fold gp-why" data-testid="gp-why">
+          <summary>Why / details</summary>
+          <Notes text={s.section} />
+        </details>
+      )}
     </li>
   );
 }
@@ -44,6 +53,8 @@ function Notes({ text }: { text: string }) {
 
 function Box({ p, g }: { p: Project; g: GoPublic }) {
   const open = openSteps(g);
+  const mine = myOpenSteps(g);
+  const build = buildOpenSteps(g);
   const done = doneSteps(g);
   return (
     <article className="gp-box" data-testid={`gp-${p.repo}`}>
@@ -55,7 +66,18 @@ function Box({ p, g }: { p: Project; g: GoPublic }) {
       {g.hasSteps ? (
         <>
           <p className={`gp-left${open.length ? '' : ' gp-ready'}`} data-testid="gp-left">{stepsLeft(g)}</p>
-          {open.length > 0 && <ol className="gp-steps" data-testid="gp-open">{open.map((s, i) => <Step key={i} s={s} />)}</ol>}
+          {mine.length > 0 && (
+            <div className="gp-group gp-mine" data-testid="gp-mine">
+              <h3 className="gp-group-title">Waiting on you ({mine.length})</h3>
+              <ol className="gp-steps">{mine.map((s, i) => <Step key={i} s={s} />)}</ol>
+            </div>
+          )}
+          {build.length > 0 && (
+            <div className="gp-group" data-testid="gp-build">
+              <h3 className="gp-group-title">Build steps ({build.length})</h3>
+              <ol className="gp-steps">{build.map((s, i) => <Step key={i} s={s} />)}</ol>
+            </div>
+          )}
           {done.length > 0 && (
             <details className="gp-fold" data-testid="gp-done">
               <summary>Done ({done.length})</summary>
@@ -79,9 +101,11 @@ function Box({ p, g }: { p: Project; g: GoPublic }) {
 /** `data` must already be the living projects (App's View passes it so): a dead project is never here. */
 export function GoPublicPage({ data }: { data: Data }) {
   const list = goingPublic(data);
+  const waiting = waitingOnYou(list);
   return (
     <section className="go-public" data-testid="go-public">
       <p className="muted gp-intro">The steps left before each site can be shown to strangers. “You” means a step only you can do. Steps are ticked in Claude chat.</p>
+      {waiting && <p className="gp-waiting" data-testid="gp-waiting">{waiting}</p>}
       {list.length ? list.map((p) => <Box key={p.repo} p={p} g={p.goPublic} />) : <p className="muted" data-testid="gp-empty">{EMPTY_GO_PUBLIC}</p>}
     </section>
   );

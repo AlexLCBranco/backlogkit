@@ -479,6 +479,12 @@ a.answer-link:hover .answer-text, button.answer-link:hover .answer-text { text-d
 .gp-who { display: inline-block; font-size: 12px; font-weight: 600; padding: 0 7px; border-radius: 10px; border: 1px solid var(--line); color: var(--muted); }
 .gp-who-you { color: var(--accent); border-color: var(--accent); }
 .gp-fold { margin-top: 8px; }
+.gp-waiting { margin: 0; font-weight: 600; color: var(--accent); }
+.gp-group { margin-top: 8px; }
+.gp-group-title { font-size: 14px; margin: 0 0 2px; color: var(--muted); }
+.gp-mine .gp-group-title { color: var(--accent); }
+.gp-why { margin: 2px 0 6px; }
+.gp-why .gp-notes-body { padding: 4px 10px; border-left: 2px solid var(--line); }
 .gp-fold summary { cursor: pointer; color: var(--muted); }
 .gp-notes-body h4 { margin: 8px 0 2px; font-size: 14px; }
 .gp-notes-body p, .gp-notes-body ul { margin: 2px 0; }

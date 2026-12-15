@@ -17,3 +17,19 @@ export function stepsLeft(g: GoPublic): string {
 /** Open steps first, then done ones; each kept in file order. */
 export const openSteps = (g: GoPublic): GoPublicStep[] => g.steps.filter((s) => !s.done);
 export const doneSteps = (g: GoPublic): GoPublicStep[] => g.steps.filter((s) => s.done);
+
+// BL-53: the owner's own open steps ("You") come first, then the build steps; both in file order.
+export const myOpenSteps = (g: GoPublic): GoPublicStep[] => openSteps(g).filter((s) => s.who === 'You');
+export const buildOpenSteps = (g: GoPublic): GoPublicStep[] => openSteps(g).filter((s) => s.who !== 'You');
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/** "Waiting on you: 5 steps across 2 sites", or null when no site waits on the owner. */
+export function waitingOnYou(list: { goPublic: GoPublic }[]): string | null {
+  const counts = list.map((p) => myOpenSteps(p.goPublic).length).filter((n) => n > 0);
+  const n = counts.reduce((a, b) => a + b, 0);
+  return n ? `Waiting on you: ${plural(n, 'step', 'steps')} across ${plural(counts.length, 'site', 'sites')}` : null;
+}
+
+/** What shows after a step whose "[notes: <heading>]" names no heading in the file. */
+export const missingSection = (heading: string) => `(notes section not found: ${heading})`;
