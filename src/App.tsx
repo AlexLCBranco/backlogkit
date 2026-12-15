@@ -386,7 +386,7 @@ function ItemDetails({ item, first, drag = false }: { item: BoardItem; first: bo
         {item.id && <span className="id">{item.id}</span>}
       </summary>
       <div className="body">
-        {item.short && <div className="spec-title">{item.title}</div>}
+        {item.short && item.short !== item.title && <div className="spec-title">{item.title}</div>}
         {item.date && <div className="muted when">{item.date}</div>}
         {(item.estimate || item.took) && (
           <div className="badges">

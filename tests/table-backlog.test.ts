@@ -23,16 +23,16 @@ describe('a plan written as a table (BL-48)', () => {
     expect(planned.map((s) => [s.name, s.kind])).toEqual([['Next', 'ready'], ['Approved', 'ready'], ['Candidate', 'held']]);
   });
 
-  it('takes the ID, title and notes from the cells; the first sentence that is not a quote is the "In short"', () => {
+  it('takes the ID, title and notes from the cells; BL-51: the Feature cell is the "In short"', () => {
     const sc36 = items.find((i) => i.id === 'SC-36')!;
     expect(sc36.title).toBe('SelfChat is laggy: measure, then fix');
     expect(sc36.heading).toBe('SC-36 — SelfChat is laggy: measure, then fix');
     expect(sc36.body).toMatch(/^Owner, 2026-12-13: "selfchat is really laggy now/);
-    expect(sc36.short).toBe('Build this before anything else in this list.');
+    expect(sc36.short).toBe('SelfChat is laggy: measure, then fix');
     expect(sc36.table).toBe(true);
     expect(sc36.blocked).toBe(false);
     expect(sc36.batch).toBeNull();
-    expect(items.find((i) => i.id === 'SC-32')!.short).toBe('Next to the project chip (SC-31), one tap sets the kind: Build (the start value, not shown), Idea, Question.');
+    expect(items.find((i) => i.id === 'SC-32')!.short).toBe(items.find((i) => i.id === 'SC-32')!.title);
     expect(items.every((i) => i.short)).toBe(true);
   });
 

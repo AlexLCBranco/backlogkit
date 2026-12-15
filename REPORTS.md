@@ -2,6 +2,19 @@
 
 Claude Code's end-of-run reports, newest first (rules: CLAUDE.md, "Feature backlog, built list and ideas").
 
+## 2026-12-15 — Batch A: BL-51
+
+**Built** (v1.49.0): BL-51. A table row's card shows its Feature cell (or the sentence after "**In short:**" if the row
+has one). "**Batch:** A" at the end of the notes cell is its batch, and is taken out of the spec text. A sentence starting
+"Blocked:" in the cell is its Blocked note, read like any other (SC-43 waits for bettracker BT-113 and unblocks itself
+when that ships). firstSentence also skips "Approved 2026-12-15."-style stamps. Expanded cards no longer repeat the
+title when it is the card text.
+**Not done:** the batch menu and moves still refuse table rows (as since BL-48): they never set a batch inside a row.
+**Tests:** new unit tests on selfchat's real file of 2026-12-15 (names, batches A/A/B/C, SC-43 blocked, copy text names
+SC-40 and SC-41, In short in a row, no batch, "### " items unchanged); one new e2e (no card says only "Approved" and a
+date). Full local suite passes (403 unit, 77 e2e).
+**Batches still waiting:** none (Ready is empty).
+
 ## 2026-12-15 — Batch G: BL-50
 
 **Built** (v1.48.0): BL-50. Home opens on the real "Will be built next" section (batch boxes, copy buttons, "Next
