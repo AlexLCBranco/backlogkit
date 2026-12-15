@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { claudeArgs, claudeRunner, lastWords, readConfig, runAll, saysLimit, sessionWords, summaryText, topBatch, type RunnerConfig } from '../scripts/build-runner';
+import { claudeArgs, claudeRunner, dryRun, lastWords, readConfig, runAll, saysLimit, sessionWords, summaryText, topBatch, type RunnerConfig } from '../scripts/build-runner';
 
 const STUB = resolve(__dirname, 'build-runner-stub.mjs');
 let root: string;
@@ -131,6 +131,24 @@ describe('build runner (BL-52)', () => {
     const b = makeRepo('beta', backlogOf(item('BE-1', null)));
     const { sums } = await run([a, b], 'ship', { parallel: true });
     expect(sums.map((s) => s.built.map((x) => x.items.map((i) => i.id)))).toEqual([[['AL-1']], [['BE-1']]]);
+  }, 60_000);
+});
+
+describe('build runner dry run', () => {
+  it('shows the next batch, and warns about a folder a real run would stop at (not on main, changes not committed)', () => {
+    const a = makeRepo('alpha', backlogOf(item('AL-1', 'A')));
+    const b = makeRepo('beta', backlogOf(item('BE-1', 'A')));
+    git(b, 'checkout', '-q', '-b', 'side');
+    const c = makeRepo('gamma', backlogOf(item('GA-1', null)));
+    writeFileSync(join(c, 'scratch.txt'), 'x');
+    const d = makeRepo('delta', backlogOf());
+    const lines: string[] = [];
+    dryRun({ repos: [a, b, c, d].map((folder) => ({ folder })) }, (l) => lines.push(l));
+    expect(lines[0]).toMatch(/^alpha: next is Batch A \(AL-1\)\. It would be told: Build the backlog\./);
+    expect(lines[1]).toBe('beta: next is Batch A (BE-1), but a real run would stop here: The folder is on branch "side", not main. Switch it to main and start again.');
+    expect(lines[2]).toBe('gamma: next is GA-1, but a real run would stop here: The folder has changes that are not committed. Commit or remove them and start again.');
+    expect(lines[3]).toBe('delta: nothing to build.');
+    expect(lines).toHaveLength(4);
   }, 60_000);
 });
 

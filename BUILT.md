@@ -2,9 +2,11 @@
 
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 New entries name their backlog ID (see CLAUDE.md, "Feature backlog, built list and ideas").
-Suite time: last ~2.2 min (2026-12-15) · longest ~2.2 min (2026-12-15)
+Suite time: last ~1.5 min (2026-12-15) · longest ~2.2 min (2026-12-15)
 
 ## 2026-12-15
+- Build runner: the dry run warns about a folder a real run would stop at (v1.50.1) (took 5 min, suite 1.5 min)
+  With --dry-run, a repo whose folder is not on main or has changes not committed now says why a real run would stop there.
 - BL-52 — Build runner: one script that opens a new Claude Code session for each batch, one after the other (v1.50.0) (took 23 min, suite 2.2 min)
   Double-click scripts/build-runner.cmd and it builds each repo's top batch in a fresh session, then the next, and stops at the first batch that did not ship or at the usage limit, with a summary per repo.
 - BL-51 — selfchat's table rows: show the feature's name, read its batch and its Blocked note (v1.49.0) (took 4 min, suite 1.0 min)

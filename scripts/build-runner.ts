@@ -130,12 +130,23 @@ function readLists(folder: string): ListTexts | null {
   return { backlog: gitShow(folder, 'FEATURE_BACKLOG.md'), built: gitShow(folder, 'BUILT.md'), ideas: gitShow(folder, 'IDEAS.md') };
 }
 
-/** Brings the folder to main's newest commit. A reason in plain words when it can't (then the repo stops). */
-function pullMain(folder: string): string | null {
+/** Why a real run would not build in this folder (not on main, changes not committed), in plain words; null = fine. */
+export function folderProblem(folder: string): string | null {
   try {
     const branch = git(folder, ['rev-parse', '--abbrev-ref', 'HEAD']);
     if (branch !== 'main') return `The folder is on branch "${branch}", not main. Switch it to main and start again.`;
     if (git(folder, ['status', '--porcelain'])) return 'The folder has changes that are not committed. Commit or remove them and start again.';
+    return null;
+  } catch (e) {
+    return `The folder is not a git repo: ${errText(e)}`;
+  }
+}
+
+/** Brings the folder to main's newest commit. A reason in plain words when it can't (then the repo stops). */
+function pullMain(folder: string): string | null {
+  const problem = folderProblem(folder);
+  if (problem) return problem;
+  try {
     git(folder, ['pull', '-q', '--ff-only', 'origin', 'main']);
     return null;
   } catch (e) {
@@ -264,6 +275,29 @@ export function summaryText(sums: RepoSummary[]): string {
     .join('\n');
 }
 
+/** --dry-run: each repo's next batch and the text its session would get, or why a real run would stop there. Starts nothing. */
+export function dryRun(config: RunnerConfig, log: (line: string) => void): void {
+  const repos = config.repos.map((r) => ({ folder: resolve(r.folder), repo: r.name ?? basename(resolve(r.folder)) }));
+  const lists = new Map<string, ListTexts>();
+  for (const r of repos) {
+    const t = existsSync(r.folder) ? readLists(r.folder) : null;
+    if (t) lists.set(r.repo, t);
+  }
+  for (const r of repos) {
+    if (!lists.has(r.repo)) {
+      log(`${r.repo}: could not read main${existsSync(r.folder) ? ' (git fetch failed).' : ` (the folder ${r.folder} does not exist).`}`);
+      continue;
+    }
+    const top = topBatch(r.repo, lists);
+    if (!top) {
+      log(`${r.repo}: nothing to build.`);
+      continue;
+    }
+    const problem = folderProblem(r.folder);
+    log(problem ? `${r.repo}: next is ${batchText(top)}, but a real run would stop here: ${problem}` : `${r.repo}: next is ${batchText(top)}. It would be told: ${top.text}`);
+  }
+}
+
 // ---- the real claude ----
 
 /** The claude program on this PC: on PATH, else the newest one the Claude desktop app keeps. */
@@ -353,19 +387,7 @@ async function main() {
   };
   log(`Build runner started. Log: ${logFile}`);
 
-  if (args.includes('--dry-run')) {
-    const repos = config.repos.map((r) => ({ folder: resolve(r.folder), repo: r.name ?? basename(resolve(r.folder)) }));
-    const lists = new Map<string, ListTexts>();
-    for (const r of repos) {
-      const t = readLists(r.folder);
-      if (t) lists.set(r.repo, t);
-    }
-    for (const r of repos) {
-      const top = lists.has(r.repo) ? topBatch(r.repo, lists) : null;
-      log(`${r.repo}: ${lists.has(r.repo) ? (top ? `next is ${batchText(top)}. It would be told: ${top.text}` : 'nothing to build.') : 'could not read main.'}`);
-    }
-    return;
-  }
+  if (args.includes('--dry-run')) return dryRun(config, log);
 
   const sums = await runAll({ config, runClaude: claudeRunner(config, log), log });
   log(`Finished.\n\nSummary\n${summaryText(sums)}`);
