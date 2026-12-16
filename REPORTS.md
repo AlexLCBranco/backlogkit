@@ -2,6 +2,24 @@
 
 Claude Code's end-of-run reports, newest first (rules: CLAUDE.md, "Feature backlog, built list and ideas").
 
+## 2026-12-15 — Batch B: BL-58, BL-59
+
+**Built** (v1.55.0): BL-58. Every run, `--dry-run` and the new `scripts\build-runner.cmd --check` save the runner's check of
+the PC to `RUNNER_CHECK.md` on main (repo names and fixed reasons only, never a path; pushed without touching the
+folder; a failed push is one line and the run goes on). The Run list box shows "PC ready for every repo on the list ·
+checked today 21:40", or per repo "PC not ready: <repo>: <reason>", "not checked yet", or the no-check line, with the
+check command to copy; older than 24 h turns into "2 days ago" in the warning style. A commit that only changes
+`RUNNER_CHECK.md` does not redeploy or run CI.
+**Built** (v1.56.0): BL-59. `--install-button` registers `backlogkit-runner:` for this Windows user (no admin, nothing
+in the background, no `%1`); `--remove-button` takes it out; both then save the check. The box shows "Start the runner"
+only when the check says it is set up (greyed out on an empty list), else a setup line with the command to copy. Only
+one run at a time (lock naming the process; a dead one is ignored). The top batch box stays on the first screen.
+**Tests:** 475 unit, 96 e2e passed (3 live-only skipped), suite ~4.3 min.
+**Blocked:** none. **Ideas added:** none.
+**Test by hand:** run `scripts\build-runner.cmd --install-button` once, then click "Start the runner" and choose Open
+(the browser's question can't be automated).
+**Batches still waiting:** none in Ready. BL-56 is Held.
+
 ## 2026-12-15 — Batch A: BL-57
 
 **Built** (v1.54.0): BL-57. The Run list box starts with one sentence, worked out from the same entry views the box and
