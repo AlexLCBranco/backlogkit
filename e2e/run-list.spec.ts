@@ -239,3 +239,59 @@ test.describe('PC check in the Run list box (BL-58)', () => {
     await expect(line).toHaveAttribute('data-warn', 'true');
   });
 });
+
+// BL-59: the "Start the runner" button, shown only when the runner's check says it is set up on the PC.
+test.describe('Start the runner button (BL-59)', () => {
+  test.skip(live, 'local only');
+  const checkFile = (button: boolean) =>
+    `# Runner check\n\nChecked: ${new Date().toISOString()}\nModel: Opus 5.5 (accepted by Claude Code)\nOn the run list: alpha\nStart button: ${button ? 'set up' : 'not set up'}\n\n- alpha: ready\n`;
+  const startButton = (page: Page) => box(page).getByTestId('run-start-button');
+
+  test('set up: the button opens exactly backlogkit-runner:start, says what happens after the click, and asks the server nothing', async ({ page }) => {
+    await site(page, '- alpha Batch A: AL-1, AL-2\n', { backlogkit: { 'RUNNER_CHECK.md': checkFile(true) } });
+    await page.goto('/');
+    await expect(startButton(page)).toHaveText('Start the runner');
+    await expect(startButton(page)).toHaveAttribute('href', 'backlogkit-runner:start');
+    await expect(box(page).getByTestId('run-start-note')).toHaveText('Works only on the PC where the runner is set up.');
+    await expect(box(page).getByTestId('run-start-how')).toHaveCount(0);
+    await expect(box(page).getByTestId('run-start')).toBeVisible(); // the double-click line stays
+    const requests: string[] = [];
+    page.on('request', (r) => requests.push(r.url()));
+    // the PC's link type does not exist in the test browser: stop the navigation, keep the click
+    await page.evaluate(() => document.querySelector('[data-testid="run-start-button"]')!.addEventListener('click', (e) => e.preventDefault()));
+    await startButton(page).click();
+    await expect(box(page).getByTestId('run-start-note')).toHaveText("Asked your PC to start the runner. Your browser asks first: choose Open. A window opens on the PC. This page can't see whether it started.");
+    expect(requests).toEqual([]);
+  });
+
+  test('not set up, or no check yet: no button, and one line with what to do', async ({ page }) => {
+    for (const files of [{ 'RUNNER_CHECK.md': checkFile(false) }, {}] as Record<string, string>[]) {
+      await page.unrouteAll();
+      await site(page, '- alpha Batch A: AL-1, AL-2\n', { backlogkit: files });
+      await page.goto('/');
+      await expect(startButton(page)).toHaveCount(0);
+      await expect(box(page).getByTestId('run-start-how')).toContainText('Want a Start button here? Run scripts\\build-runner.cmd --install-button once on your PC.');
+      await expect(box(page).getByRole('button', { name: 'Copy the setup command: scripts\\build-runner.cmd --install-button' })).toBeVisible();
+      await expect(box(page).getByTestId('run-start')).toHaveText('Start the runner on your PC: build-runner.cmd in the backlogkit folder.');
+    }
+  });
+
+  test('empty run list: the button is greyed out and says why', async ({ page }) => {
+    await site(page, '', { backlogkit: { 'RUNNER_CHECK.md': checkFile(true) } });
+    await page.goto('/');
+    await expect(startButton(page)).toBeDisabled();
+    await expect(box(page).getByTestId('run-start-note')).toHaveText('The run list is empty.');
+  });
+
+  for (const size of [{ width: 1909, height: 898 }, { width: 1366, height: 768 }]) {
+    test(`at ${size.width}×${size.height} the top batch box is still on the first screen with the button`, async ({ page }) => {
+      await site(page, '# Run list\n\n- gamma Batch A: GA-1\n- alpha Batch A: AL-1, AL-2\n- alpha Batch B: AL-4\n- alpha AL-5\n', { backlogkit: { 'RUNNER_CHECK.md': checkFile(true) } });
+      await page.setViewportSize(size);
+      await page.goto('/');
+      await expect(startButton(page)).toBeVisible();
+      const top = page.getByTestId('lane-next').getByTestId('next-project').first().getByTestId('batch').first();
+      const b = (await top.boundingBox())!;
+      expect(b.y + b.height).toBeLessThanOrEqual(size.height);
+    });
+  }
+});

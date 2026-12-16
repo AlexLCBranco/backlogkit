@@ -11,8 +11,8 @@ import { changesNeedBump } from '../scripts/check-version';
 import { batchData, BATCH_FILES } from './batch-fixtures';
 
 const at = (h: number, m = 0, day = 15) => new Date(2026, 11, day, h, m);
-const check = (repos: CheckInput['repos'], when = at(21, 40)) =>
-  parseRunnerCheck(runnerCheckText({ checkedAt: when.toISOString(), model: { text: 'Opus 5.5, Medium', state: 'accepted' }, listed: repos.map((r) => r.repo), repos }))!;
+const check = (repos: CheckInput['repos'], when = at(21, 40), button = false) =>
+  parseRunnerCheck(runnerCheckText({ checkedAt: when.toISOString(), model: { text: 'Opus 5.5, Medium', state: 'accepted' }, listed: repos.map((r) => r.repo), button, repos }))!;
 
 describe('PC line (pcLines)', () => {
   const now = at(22, 5);
@@ -52,9 +52,9 @@ describe('PC line (pcLines)', () => {
 
 describe('RUNNER_CHECK.md in the /api/projects answer', () => {
   it('read in the same answer; no file → null', async () => {
-    const text = runnerCheckText({ checkedAt: '2026-12-15T21:40:00.000Z', model: { text: 'Opus 5.5', state: 'accepted' }, listed: ['alpha'], repos: [{ repo: 'alpha', state: 'branch' }] });
+    const text = runnerCheckText({ checkedAt: '2026-12-15T21:40:00.000Z', model: { text: 'Opus 5.5', state: 'accepted' }, listed: ['alpha'], button: true, repos: [{ repo: 'alpha', state: 'branch' }] });
     const d = await batchData({ ...BATCH_FILES, backlogkit: { 'RUNNER_CHECK.md': text } });
-    expect(d.runnerCheck).toEqual({ checkedAt: '2026-12-15T21:40:00.000Z', model: 'Opus 5.5', modelState: 'accepted', listed: ['alpha'], repos: [{ repo: 'alpha', state: 'branch', reason: 'the folder is not on main' }] });
+    expect(d.runnerCheck).toEqual({ checkedAt: '2026-12-15T21:40:00.000Z', model: 'Opus 5.5', modelState: 'accepted', listed: ['alpha'], button: true, repos: [{ repo: 'alpha', state: 'branch', reason: 'the folder is not on main' }] });
     expect((await batchData(BATCH_FILES)).runnerCheck).toBeNull();
   });
   it('a file with no time is not a check', () => {

@@ -1,6 +1,6 @@
 // BL-52: the build runner. One script on the owner's PC that builds batches, each in a NEW headless Claude Code session.
 //
-// Start it with scripts/build-runner.cmd (double-click), or: npx tsx scripts/build-runner.ts [--all] [--parallel] [--dry-run] [--check]
+// Start it with scripts/build-runner.cmd (double-click), or: npx tsx scripts/build-runner.ts [--all] [--parallel] [--dry-run] [--check] [--install-button | --remove-button]
 // The repo folders are in build-runner.config.json (this repo's root; never committed; see build-runner.example.json).
 // The config only says where each repo's folder is: its order decides nothing (BL-55).
 //
@@ -24,8 +24,12 @@
 // BL-58: every run, --dry-run and --check (only the check, no session) first checks the PC (each repo in the config and
 // on the run list: ready or why not; the model) and saves it to this repo's main as RUNNER_CHECK.md, the one thing the
 // runner pushes. Names and fixed reasons only, never a path. A failed push is one line; the run goes on.
+//
+// BL-59: --install-button registers the link type backlogkit-runner: for this Windows user (HKCU, no admin) to run this
+// repo's build-runner.cmd, with nothing from the link passed on; the site's "Start the runner" button opens it.
+// --remove-button takes it out. Only one run at a time: a lock file naming the run's process (a dead one is ignored).
 import { execFileSync, spawn } from 'node:child_process';
-import { appendFileSync, existsSync, mkdirSync, openSync, closeSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, openSync, closeSync, readdirSync, readFileSync, rmSync, statSync, writeSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseBacklog, parseBuiltDays, parseIdeas } from '../lib/lists.mjs';
@@ -443,11 +447,97 @@ function listProblems(entries: RunEntry[], given: Repo[], self: string): string[
  * BL-58: the check RUNNER_CHECK.md saves: every repo in the config and every repo on the run list (list = null: not
  * read), ready or the fixed reason. Repo names and reason keys only: no folder path ever gets in.
  */
-export function pcCheck(config: RunnerConfig, list: RunEntry[] | null, model: CheckInput['model'], self = ROOT, now = new Date()): CheckInput {
+export function pcCheck(config: RunnerConfig, list: RunEntry[] | null, model: CheckInput['model'], self = ROOT, now = new Date(), button = buttonSetUp()): CheckInput {
   const given = configRepos(config);
   const listed = list === null ? null : [...new Map(list.filter((e) => e.repo.toLowerCase() !== SELF_REPO).map((e) => [e.repo.toLowerCase(), e.repo])).values()];
   const names = [...new Map([...given.map((r) => r.repo), ...(listed ?? [])].map((n) => [n.toLowerCase(), n])).values()];
-  return { checkedAt: now.toISOString(), model, listed, repos: names.map((repo) => ({ repo, state: readiness(repo, given, self).state })) };
+  return { checkedAt: now.toISOString(), model, listed, button, repos: names.map((repo) => ({ repo, state: readiness(repo, given, self).state })) };
+}
+
+// ---- BL-59: the Start button (a Windows link type) and one run at a time ----
+
+/** The link type the site's "Start the runner" button opens (backlogkit-runner:start). Tests use another name. */
+export const BUTTON_SCHEME = 'backlogkit-runner';
+const classesKey = (scheme: string) => `HKCU\\Software\\Classes\\${scheme}`;
+/** This repo's build-runner.cmd. */
+export const runnerCmd = (root = ROOT) => join(root, 'scripts', 'build-runner.cmd');
+/**
+ * The fixed command Windows runs for the link: this repo's build-runner.cmd in a window, and nothing else. No %1: no
+ * part of the link (an option, a path) ever reaches the runner, whatever page opens it.
+ */
+export const buttonCommand = (cmd = runnerCmd()) => `"${join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'cmd.exe')}" /c ""${cmd}""`;
+
+const reg = (args: string[]) => execFileSync('reg', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+
+/** Registers the link type for this Windows user only (HKCU, no admin rights). Returns the sentence to show. */
+export function installButton(scheme = BUTTON_SCHEME, cmd = runnerCmd()): string {
+  if (process.platform !== 'win32') return 'The Start button works only on Windows. Nothing was set up.';
+  const key = classesKey(scheme);
+  reg(['add', key, '/ve', '/d', 'URL:BacklogKit build runner', '/f']);
+  reg(['add', key, '/v', 'URL Protocol', '/d', '', '/f']);
+  reg(['add', `${key}\\shell\\open\\command`, '/ve', '/d', buttonCommand(cmd), '/f']);
+  return 'Done: the Start button is set up on this PC. BacklogKit shows it in the Run list box after this check is saved. Your browser will ask before it starts the runner: choose Open.';
+}
+
+/** Takes the link type out again. Returns the sentence to show. */
+export function removeButton(scheme = BUTTON_SCHEME): string {
+  if (process.platform !== 'win32') return 'The Start button works only on Windows. There was nothing to remove.';
+  try {
+    reg(['delete', classesKey(scheme), '/f']);
+    return 'Done: the Start button is removed from this PC. BacklogKit stops showing it after this check is saved.';
+  } catch {
+    return 'The Start button was not set up on this PC. Nothing changed.';
+  }
+}
+
+/** The command registered for the link type; null = not registered. */
+export function buttonRegistered(scheme = BUTTON_SCHEME): string | null {
+  if (process.platform !== 'win32') return null;
+  try {
+    return /REG_SZ[ \t]+(.*?)\s*$/m.exec(reg(['query', `${classesKey(scheme)}\\shell\\open\\command`, '/ve']))?.[1] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** The button is set up: the link type runs exactly this repo's build-runner.cmd. */
+export const buttonSetUp = (scheme = BUTTON_SCHEME, cmd = runnerCmd()) => buttonRegistered(scheme)?.toLowerCase() === buttonCommand(cmd).toLowerCase();
+
+export const RUN_GOING = 'A run is already going.';
+
+/** Is that process still running? */
+const alive = (pid: number) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code === 'EPERM';
+  }
+};
+
+/**
+ * One run at a time on this PC (a double-click and the Start button alike): a lock file naming the run's process. A
+ * lock whose process is gone (a crashed run) is ignored. → the release, or the process id of the run that is going.
+ */
+export function runLock(file: string): { release: () => void } | { busy: number } {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const fd = openSync(file, 'wx');
+      writeSync(fd, String(process.pid));
+      closeSync(fd);
+      return { release: () => { if (readFileSync(file, 'utf8').trim() === String(process.pid)) rmSync(file, { force: true }); } };
+    } catch {
+      let pid = 0;
+      try {
+        pid = Number(readFileSync(file, 'utf8').trim());
+      } catch {
+        continue; // it went away meanwhile: try again
+      }
+      if (pid && pid !== process.pid && alive(pid)) return { busy: pid };
+      rmSync(file, { force: true }); // left by a run that is gone
+    }
+  }
+  return { busy: 0 };
 }
 
 /** BL-58: the model part of the check, from prepare()'s answer (null = not checked). */
@@ -457,8 +547,10 @@ export const checkModelPart = (config: Pick<RunnerConfig, 'model' | 'effort'>, o
 });
 
 /** BL-58: the check's lines for the runner's window. */
-export const checkLines = (c: CheckInput): string[] =>
-  c.repos.map((r) => `PC check: ${r.repo}: ${r.state === 'ready' ? 'ready' : r.state === 'own' ? "the runner's own repo (never built by it)" : `not ready: ${NOT_READY[r.state]}`}`);
+export const checkLines = (c: CheckInput): string[] => [
+  ...c.repos.map((r) => `PC check: ${r.repo}: ${r.state === 'ready' ? 'ready' : r.state === 'own' ? "the runner's own repo (never built by it)" : `not ready: ${NOT_READY[r.state]}`}`),
+  `PC check: the Start button is ${c.button ? 'set up' : 'not set up (scripts\\build-runner.cmd --install-button sets it up)'}`,
+];
 
 /**
  * BL-58: saves RUNNER_CHECK.md straight to main on GitHub from `root` (this repo's clone), without touching its folder:
@@ -772,12 +864,27 @@ async function main() {
   const configPath = args.find((a) => !a.startsWith('--')) ?? join(root, CONFIG_FILE);
   // --run-list=<folder>: read RUN_LIST.md from that clone's origin/main instead of this one's (the tests use it).
   const listFrom = args.find((a) => a.startsWith('--run-list='))?.slice('--run-list='.length) || root;
+  // BL-59: --install-button / --remove-button set up or take out the site's Start button, then save the check (so the
+  // site knows), like --check.
+  const install = args.includes('--install-button');
+  const remove = args.includes('--remove-button');
+  if (install || remove) console.log(install ? installButton() : removeButton());
   if (!existsSync(configPath)) {
+    if (install || remove) return console.log(`BacklogKit learns this from the runner's check, which needs ${CONFIG_FILE}. Make it (copy build-runner.example.json), then run scripts\\build-runner.cmd --check.`);
     console.error(`No config at ${configPath}.\nCopy build-runner.example.json to ${CONFIG_FILE} and put your repo folders in it.`);
     process.exit(1);
   }
   const config = readConfig(readFileSync(configPath, 'utf8'));
   if (args.includes('--parallel')) config.parallel = true;
+
+  // BL-59: one run at a time on this PC, whether started by a double-click or the Start button.
+  const lockFile = process.env.BACKLOGKIT_RUN_LOCK || join(resolve(root, git(root, ['rev-parse', '--git-dir'])), 'backlogkit-run.lock');
+  const held = runLock(lockFile);
+  if ('busy' in held) {
+    console.log(`${RUN_GOING} Nothing was started. Wait for it to finish (its window shows when).`);
+    return;
+  }
+  process.on('exit', held.release);
 
   const logDir = join(root, 'build-runner-logs');
   mkdirSync(logDir, { recursive: true });
@@ -791,7 +898,7 @@ async function main() {
 
   const all = args.includes('--all');
   // BL-58: --check only checks the PC (folders, model) and saves the check to GitHub. It starts no build session.
-  const checkOnly = args.includes('--check');
+  const checkOnly = args.includes('--check') || install || remove;
   // BL-55: without --all the run list decides everything; an empty or unreadable list ends at once (after the check).
   const list = readRunList(listFrom);
   if (!list && !all && !checkOnly) {
@@ -802,7 +909,7 @@ async function main() {
   if (empty && list!.bad.length) log(`These lines of ${RUN_LIST} can't be read, so they are left out: ${list!.bad.join(' | ')}`);
 
   // BL-54: the model check (a run that would build nothing skips it). BL-58: then the PC check is saved, every time.
-  const exec = empty && !checkOnly ? null : claudeExec(config);
+  const exec = (empty && !checkOnly) || install || remove ? null : claudeExec(config);
   const modelOk = exec ? await prepare(config, exec, log) : null;
   const check = pcCheck(config, list?.entries ?? null, checkModelPart(config, modelOk));
   for (const l of checkLines(check)) log(l);

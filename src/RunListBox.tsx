@@ -6,7 +6,7 @@ import { createContext, useContext, useMemo, useState, type ReactNode } from 're
 import { useOwner } from './owner';
 import { Info } from './SessionsToRun';
 import { CopyButton } from './CopyButton';
-import { CHECK_COMMAND, PC_NOT_LIVE, pcLines } from './pcCheck';
+import { CHECK_COMMAND, INSTALL_COMMAND, PC_NOT_LIVE, START_ASKED, START_EMPTY, START_HOW, START_LINK, START_ONLY_HERE, pcLines } from './pcCheck';
 import type { Data } from './types';
 import type { SortKey } from './sort';
 import { codeIndex } from './waits';
@@ -127,6 +127,8 @@ export function RunListBox() {
       <p className={`run-now${views.some((v) => v.state === 'ready') ? '' : ' run-now-none'}`}>
         <span data-testid="run-now">{runNowSentence(views)}</span>
         {can && !list.length && addAllButton}
+        {/* BL-59: only when the runner's check says the button is set up on the PC. */}
+        {data.runnerCheck?.button && <StartButton empty={!list.length} />}
       </p>
       {views.length > 0 && (
         <ol className="run-entries">
@@ -153,6 +155,12 @@ export function RunListBox() {
       )}
       <p className="run-next">
         <span data-testid="run-start">{RUN_START}</span> <span className="muted run-cant-see" data-testid="run-cant-see">{RUN_CANT_SEE}</span>
+        {!data.runnerCheck?.button && (
+          <span className="run-start-how" data-testid="run-start-how">
+            {' '}
+            {START_HOW} <CopyButton text={INSTALL_COMMAND} label={`Copy the setup command: ${INSTALL_COMMAND}`} />
+          </span>
+        )}
       </p>
       {/* BL-58: the runner's last check of the PC, for the repos on the list now, on the same row (BL-45 / BL-50: the batch boxes stay on the first screen). */}
       <div className="run-foot">
@@ -161,6 +169,28 @@ export function RunListBox() {
       </div>
 
     </section>
+  );
+}
+
+/** BL-59: "Start the runner": a plain link to the PC's link type (the browser asks Open? first). Greyed out on an empty list. */
+function StartButton({ empty }: { empty: boolean }) {
+  const [asked, setAsked] = useState(false);
+  if (empty)
+    return (
+      <>
+        <button type="button" className="move run-start-btn" data-testid="run-start-button" disabled title={START_EMPTY}>
+          Start the runner
+        </button>
+        <span className="muted run-start-note" data-testid="run-start-note">{START_EMPTY}</span>
+      </>
+    );
+  return (
+    <>
+      <a className="move run-start-btn" data-testid="run-start-button" href={START_LINK} title={START_ONLY_HERE} onClick={() => setAsked(true)}>
+        Start the runner
+      </a>
+      <span className="muted run-start-note" data-testid="run-start-note" role="status">{asked ? START_ASKED : START_ONLY_HERE}</span>
+    </>
   );
 }
 

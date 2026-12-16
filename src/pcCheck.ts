@@ -8,6 +8,14 @@ export const CHECK_COMMAND = 'scripts\\build-runner.cmd --check';
 export const PC_NO_CHECK = `The PC has not been checked yet. Run ${CHECK_COMMAND}, or just start a run.`;
 export const PC_NOT_LIVE = "the runner's last report, not live";
 
+// BL-59: the Start button. The link opens the PC's registered link type; nothing in it reaches the runner.
+export const START_LINK = 'backlogkit-runner:start';
+export const INSTALL_COMMAND = 'scripts\\build-runner.cmd --install-button';
+export const START_ONLY_HERE = 'Works only on the PC where the runner is set up.';
+export const START_ASKED = "Asked your PC to start the runner. Your browser asks first: choose Open. A window opens on the PC. This page can't see whether it started.";
+export const START_EMPTY = 'The run list is empty.';
+export const START_HOW = `Want a Start button here? Run ${INSTALL_COMMAND} once on your PC.`;
+
 const DAY = 86_400_000;
 const hm = (d: Date) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 const dayStart = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();

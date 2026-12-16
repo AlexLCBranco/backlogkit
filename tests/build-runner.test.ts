@@ -8,6 +8,7 @@ import { join, resolve } from 'node:path';
 import { parseRunList } from '../lib/run-list.mjs';
 import { SELF_REFUSAL } from '../src/runList';
 import { RUN_LIST_EMPTY, checkModelPart, dryRunList, pcCheck, runList, runListSummary } from '../scripts/build-runner';
+import { BUTTON_SCHEME, buttonCommand, buttonRegistered, buttonSetUp, installButton, removeButton, runLock, runnerCmd } from '../scripts/build-runner';
 import { parseRunnerCheck, runnerCheckText } from '../lib/runner-check.mjs';
 import { checkModel, claudeArgs, claudeExec, claudeRunner, dryRun, modelName, modelSummary, modelText, prepare, sameModel, lastWords, readConfig, runAll, saysLimit, sessionWords, summaryText, topBatch, type RunnerConfig } from '../scripts/build-runner';
 
@@ -443,7 +444,7 @@ describe('build runner: the run list (BL-55)', () => {
     const a = makeRepo('alpha', three());
     const file = join(root, 'config.json');
     writeFileSync(file, JSON.stringify({ repos: [{ folder: a }], claude: [process.execPath, STUB] }));
-    const cmd = (...flags: string[]) => execFileSync(process.execPath, [resolve('node_modules/tsx/dist/cli.mjs'), resolve('scripts/build-runner.ts'), file, `--run-list=${kit}`, ...flags], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+    const cmd = (...flags: string[]) => execFileSync(process.execPath, [resolve('node_modules/tsx/dist/cli.mjs'), resolve('scripts/build-runner.ts'), file, `--run-list=${kit}`, ...flags], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, BACKLOGKIT_RUN_LOCK: join(root, 'run.lock') } });
     expect(cmd()).toContain('The run list is empty. Pick batches in BacklogKit.');
     // pushed from another clone: the runner must fetch, not trust its checkout
     const other = join(root, 'kit-other');
@@ -462,7 +463,7 @@ describe('build runner: the run list (BL-55)', () => {
 describe('build runner: the PC check (BL-58)', () => {
   const tsx = resolve('node_modules/tsx/dist/cli.mjs');
   const cmdIn = (file: string, kit: string, ...flags: string[]) =>
-    execFileSync(process.execPath, [tsx, resolve('scripts/build-runner.ts'), file, `--run-list=${kit}`, ...flags], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+    execFileSync(process.execPath, [tsx, resolve('scripts/build-runner.ts'), file, `--run-list=${kit}`, ...flags], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, BACKLOGKIT_RUN_LOCK: join(root, 'run.lock') } });
   const onMain = (name: string) => git(root, '--git-dir', join(root, `${name}-origin.git`), 'show', 'main:RUNNER_CHECK.md');
   const pushList = (text: string) => {
     const other = join(root, 'kit-other');
@@ -482,9 +483,9 @@ describe('build runner: the PC check (BL-58)', () => {
     writeFileSync(join(dirty, 'new.txt'), 'x');
     const config: RunnerConfig = { repos: [{ folder: ready }, { folder: branch }, { folder: dirty }, { folder: join(root, 'gone') }], model: 'claude-opus-5-5', effort: 'medium' };
     const list = parseRunList('- ready Batch A: RE-1\n- selfchat Batch D: SC-44\n- backlogkit Batch A: BL-1\n').entries;
-    const check = pcCheck(config, list, checkModelPart(config, true), root, new Date('2026-12-15T21:40:00Z'));
+    const check = pcCheck(config, list, checkModelPart(config, true), root, new Date('2026-12-15T21:40:00Z'), false);
     const text = runnerCheckText(check);
-    expect(text).toContain('Checked: 2026-12-15T21:40:00.000Z\nModel: Opus 5.5, Medium (accepted by Claude Code)\nOn the run list: ready, selfchat\n\n- ready: ready\n- branchy: not ready: the folder is not on main\n- dirty: not ready: the folder has changes that are not committed\n- gone: not ready: the folder does not exist\n- selfchat: not ready: no folder in the runner\'s config\n');
+    expect(text).toContain('Checked: 2026-12-15T21:40:00.000Z\nModel: Opus 5.5, Medium (accepted by Claude Code)\nOn the run list: ready, selfchat\nStart button: not set up\n\n- ready: ready\n- branchy: not ready: the folder is not on main\n- dirty: not ready: the folder has changes that are not committed\n- gone: not ready: the folder does not exist\n- selfchat: not ready: no folder in the runner\'s config\n');
     expect(text).not.toContain(root);
     expect(text).not.toContain(tmpdir());
     expect(text).not.toMatch(/[A-Za-z]:\\|\/Users\/|\/tmp\//);
@@ -508,7 +509,7 @@ describe('build runner: the PC check (BL-58)', () => {
     expect(out).toContain('Saved the PC check to GitHub (RUNNER_CHECK.md).');
     expect(out).toContain('Check done. No session was started.');
     expect(existsSync(stubLog)).toBe(false); // no session (no model set, so not even the model check)
-    expect(onMain('kit')).toContain('On the run list: alpha\n\n- alpha: ready');
+    expect(onMain('kit')).toMatch(/On the run list: alpha\nStart button: (set up|not set up)\n\n- alpha: ready/);
     expect(git(kit, 'rev-parse', 'HEAD')).toBe(head); // the clone's folder and branch are left alone
     expect(git(kit, 'status', '--porcelain')).toBe('');
     // with a model set: only the model check runs, never a build session
@@ -525,7 +526,7 @@ describe('build runner: the PC check (BL-58)', () => {
     const file = join(root, 'config.json');
     writeFileSync(file, JSON.stringify({ repos: [{ folder: a }], claude: [process.execPath, STUB] }));
     expect(cmdIn(file, kit)).toContain('The run list is empty.');
-    expect(onMain('kit')).toContain('On the run list: (empty)\n\n- alpha: ready');
+    expect(onMain('kit')).toMatch(/On the run list: \(empty\)\nStart button: (set up|not set up)\n\n- alpha: ready/);
     pushList('# Run list\n\n- alpha Batch A: AL-1\n');
     writeFileSync(join(a, 'wip.txt'), 'x');
     expect(cmdIn(file, kit, '--dry-run')).toContain('A real run would start nothing: alpha: The folder has changes that are not committed.');
@@ -546,5 +547,76 @@ describe('build runner: the PC check (BL-58)', () => {
     expect(out).toMatch(/Could not save the PC check to GitHub \(RUNNER_CHECK\.md\): .* The run goes on\./);
     expect(out).toContain('1. alpha · Batch A · AL-1: built');
     expect(() => onMain('kit')).toThrow();
+  }, 90_000);
+});
+
+// BL-59: the Start button's link type (under a test-only name, never the real one) and one run at a time.
+describe('build runner: the Start button and one run at a time (BL-59)', () => {
+  const windows = process.platform === 'win32';
+  it.runIf(windows)('setup registers the link type; it runs this repo\'s .cmd with nothing from the link; remove takes it out', () => {
+    const scheme = `backlogkit-runner-test-${process.pid}`;
+    expect(scheme).not.toBe(BUTTON_SCHEME);
+    try {
+      expect(installButton(scheme)).toMatch(/^Done: the Start button is set up on this PC\./);
+      const cmd = buttonRegistered(scheme)!;
+      expect(cmd).toBe(buttonCommand());
+      expect(cmd).toContain(`""${runnerCmd()}""`);
+      expect(runnerCmd()).toBe(resolve('scripts', 'build-runner.cmd'));
+      expect(cmd).not.toMatch(/%\d|%\*|%L/i); // nothing from the link is passed on
+      expect(buttonSetUp(scheme)).toBe(true);
+      expect(buttonSetUp(scheme, join(root, 'other.cmd'))).toBe(false); // another folder's runner is not this one
+      expect(execFileSync('reg', ['query', `HKCU\\Software\\Classes\\${scheme}`, '/v', 'URL Protocol'], { encoding: 'utf8' })).toContain('URL Protocol');
+    } finally {
+      expect(removeButton(scheme)).toMatch(/^Done: the Start button is removed/);
+    }
+    expect(buttonRegistered(scheme)).toBeNull();
+    expect(buttonSetUp(scheme)).toBe(false);
+    expect(removeButton(scheme)).toBe('The Start button was not set up on this PC. Nothing changed.');
+  });
+
+  it('the check file says set up / not set up', () => {
+    const config: RunnerConfig = { repos: [{ folder: join(root, 'gone') }] };
+    const text = (b: boolean) => runnerCheckText(pcCheck(config, [], checkModelPart(config, null), root, new Date(), b));
+    expect(text(true)).toContain('Start button: set up\n');
+    expect(parseRunnerCheck(text(true))!.button).toBe(true);
+    expect(text(false)).toContain('Start button: not set up\n');
+    expect(parseRunnerCheck(text(false))!.button).toBe(false);
+  });
+
+  it('a lock held by a running process: busy; a lock left by a dead process is ignored', () => {
+    const file = join(root, 'run.lock');
+    const first = runLock(file);
+    expect('release' in first).toBe(true);
+    writeFileSync(file, String(process.ppid)); // a process that is running
+    expect(runLock(file)).toEqual({ busy: process.ppid });
+    const dead = execFileSync(process.execPath, ['-e', 'console.log(process.pid)'], { encoding: 'utf8' }).trim();
+    writeFileSync(file, dead);
+    const again = runLock(file);
+    expect('release' in again).toBe(true);
+    expect(readFileSync(file, 'utf8')).toBe(String(process.pid));
+    if ('release' in again) again.release();
+    expect(existsSync(file)).toBe(false);
+  });
+
+  it('a start while a run is going starts no session; a lock from a crashed run does not stop it', () => {
+    const kit = makeRepo('kit', backlogOf());
+    const a = makeRepo('alpha', backlogOf(item('AL-1', 'A')));
+    const other = join(root, 'kit-other');
+    git(root, 'clone', '-q', join(root, 'kit-origin.git'), other);
+    writeFileSync(join(other, 'RUN_LIST.md'), '# Run list\n\n- alpha Batch A: AL-1\n');
+    git(other, 'add', '-A');
+    git(other, 'commit', '-qm', 'run list');
+    git(other, 'push', '-q', 'origin', 'main');
+    const file = join(root, 'config.json');
+    writeFileSync(file, JSON.stringify({ repos: [{ folder: a }], claude: [process.execPath, STUB] }));
+    const lockFile = join(root, 'run.lock');
+    const cmd = () => execFileSync(process.execPath, [resolve('node_modules/tsx/dist/cli.mjs'), resolve('scripts/build-runner.ts'), file, `--run-list=${kit}`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, STUB_MODE: 'ship', BACKLOGKIT_RUN_LOCK: lockFile } });
+    writeFileSync(lockFile, String(process.ppid)); // "a run is going"
+    expect(cmd()).toContain('A run is already going. Nothing was started.');
+    expect(existsSync(stubLog)).toBe(false);
+    const dead = execFileSync(process.execPath, ['-e', 'console.log(process.pid)'], { encoding: 'utf8' }).trim();
+    writeFileSync(lockFile, dead); // a crashed run's lock
+    expect(cmd()).toContain('1. alpha · Batch A · AL-1: built');
+    expect(existsSync(lockFile)).toBe(false); // let go when the run ends
   }, 90_000);
 });

@@ -28,4 +28,9 @@ See `FEATURE_BACKLOG.md` for what is being built.
   only thing the runner pushes; a failed push is one line and the run goes on). The site shows it in the Run list box.
   `scripts\build-runner.cmd --check` only does that check and saves it: no build session, a few seconds (plus one tiny
   "say OK" model check when the config sets a model). A commit that only changes `RUNNER_CHECK.md` does not redeploy or run CI either.
+  BL-59: `scripts\build-runner.cmd --install-button` (once) registers the link type `backlogkit-runner:` for this
+  Windows user only (HKCU, no admin rights) to run this repo's `build-runner.cmd`; nothing from the link is passed on
+  (no `%1`), and nothing runs in the background. The check then tells the site, which shows a "Start the runner"
+  button (the browser asks "Open?" each time; never tick "always allow"). `--remove-button` takes it out. Only one run
+  at a time: a second start says "A run is already going." (a lock naming the run's process; a dead one is ignored).
 - `npm test` (unit, mocked GitHub), `npx playwright test` (built site, mocked API), `LIVE_URL=https://… npx playwright test` (live).
