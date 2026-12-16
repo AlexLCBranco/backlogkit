@@ -22,6 +22,8 @@ describe('/api/projects', () => {
     const body = await r.text();
     expect(r.status).toBe(200);
     expect(r.headers.get('cache-control')).toContain('s-maxage=60');
+    // BL-62: a stale copy is served at most one more minute (was 5: the PC check looked minutes old, 2026-12-16)
+    expect(r.headers.get('cache-control')).toMatch(/stale-while-revalidate=60(\D|$)/);
     expect(JSON.parse(body).tokenSet).toBe(true);
     expect(JSON.parse(body).projects[0].counts.planned).toBe(3);
     expect(body).not.toContain(TOKEN);

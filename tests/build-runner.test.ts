@@ -7,9 +7,10 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parseRunList } from '../lib/run-list.mjs';
 import { SELF_REFUSAL } from '../src/runList';
-import { RUN_LIST_EMPTY, checkModelPart, dryRunList, pcCheck, runList, runListSummary } from '../scripts/build-runner';
+import { RUN_LIST_EMPTY, checkModelPart, dryRunList, lastLine, pcCheck, runList, runListSummary } from '../scripts/build-runner';
 import { BUTTON_SCHEME, buttonCommand, buttonRegistered, buttonSetUp, installButton, removeButton, runLock, runnerCmd } from '../scripts/build-runner';
 import { parseRunnerCheck, runnerCheckText } from '../lib/runner-check.mjs';
+import { parseRunnerStatus, scrub } from '../lib/runner-status.mjs';
 import { checkModel, claudeArgs, claudeExec, claudeRunner, dryRun, modelName, modelSummary, modelText, prepare, sameModel, lastWords, readConfig, runAll, saysLimit, sessionWords, summaryText, topBatch, type RunnerConfig } from '../scripts/build-runner';
 
 const STUB = resolve(__dirname, 'build-runner-stub.mjs');
@@ -379,6 +380,50 @@ describe('build runner: the run list (BL-55)', () => {
     ]);
   }, 90_000);
 
+  it('BL-62: saves the run status at four moments only: start, a batch starts, a batch ends, the end; never a path', async () => {
+    const a = makeRepo('alpha', three(), '# Built\n\n## 2026-12-14\n- AL-9 — Old thing (v0.9.0)\n');
+    const b = makeRepo('beta', backlogOf(item('BE-1', 'A')));
+    process.env.STUB_MODE = 'ship';
+    process.env.STUB_SKIP = 'BE-1';
+    const texts: string[] = [];
+    const config: RunnerConfig = { repos: [a, b].map((folder) => ({ folder })), claude: [process.execPath, STUB], sessionTimeoutMinutes: 45 };
+    try {
+      await runList({ config, runClaude: claudeRunner(config, () => {}), log: () => {}, list: parseRunList('- alpha Batch Z: AL-9\n- alpha Batch A: AL-1\n- beta Batch A: BE-1\n- beta Batch B: BE-2\n'), status: (t) => texts.push(t) });
+    } finally {
+      delete process.env.STUB_SKIP;
+    }
+    const seen = texts.map((t) => parseRunnerStatus(t)!);
+    const states = seen.map((st) => `${st.state}: ${st.lines.map((l) => l.state).join(', ')}`);
+    expect(states).toEqual([
+      'running: waiting, waiting, waiting, waiting', // the run starts
+      'running: skipped, waiting, waiting, waiting', // a batch ends (skipped: already built)
+      'running: skipped, building, waiting, waiting', // a batch's session starts
+      'running: skipped, built, waiting, waiting', // it ends: built
+      'running: skipped, built, building, waiting',
+      'running: skipped, built, stopped, waiting', // stopped: its last line
+      'ended: skipped, built, stopped, not reached', // the run ends ("not reached" is saved with it)
+    ]);
+    const last = seen.at(-1)!;
+    expect(last.lines.map((l) => l.detail)).toEqual(['already built (v0.9.0).', '1.0.2', 'Backlog is empty. I built nothing.', 'beta stopped at beta · Batch A · BE-1.']);
+    expect(last.timeoutMinutes).toBe(45);
+    expect(last.endedAt).not.toBeNull();
+    expect(seen[2]!.lines[1]!.detail).toMatch(/^\d{4}-\d\d-\d\dT/); // building since
+    for (const t of texts) {
+      expect(t).not.toContain(root);
+      expect(t).not.toContain(tmpdir());
+      expect(t).not.toMatch(/[A-Za-z]:\\|\/Users\/|\/tmp\//);
+    }
+  }, 90_000);
+
+  it('BL-62: a reason is written without folder paths; a stopped batch shows the session’s last line', () => {
+    expect(scrub('Error: C:\\Users\\alexc\\footykit\\src\\a.ts failed')).toBe('Error: (a path) failed');
+    expect(scrub('see /home/me/x/y.ts and ~/repo/z.md, \\\\server\\share\\f')).toBe('see (a path) and (a path) (a path)');
+    expect(scrub('3/4 done (v1.2.0) a/b')).toBe('3/4 done (v1.2.0) a/b');
+    expect(scrub('x'.repeat(500))).toHaveLength(200);
+    expect(lastLine('Stopped: AL-1 was not in BUILT.md after the session; it said: Line one.\nThe last line.')).toBe('The last line.');
+    expect(lastLine('Stopped: the session ran longer than 45 min, so it was stopped.')).toBe('Stopped: the session ran longer than 45 min, so it was stopped.');
+  });
+
   it('the usage limit stops everything after it', async () => {
     const a = makeRepo('alpha', three());
     const b = makeRepo('beta', backlogOf(item('BE-1', 'A')));
@@ -535,6 +580,24 @@ describe('build runner: the PC check (BL-58)', () => {
     expect(onMain('kit')).toContain('- alpha: not ready: the folder has changes that are not committed');
   }, 90_000);
 
+  it('BL-62: a run saves RUNNER_STATUS.md to main, ended, with each line; the clone is left alone', () => {
+    const kit = makeRepo('kit', backlogOf());
+    const a = makeRepo('alpha', backlogOf(item('AL-1', 'A')));
+    pushList('# Run list\n\n- alpha Batch A: AL-1\n');
+    const file = join(root, 'config.json');
+    writeFileSync(file, JSON.stringify({ repos: [{ folder: a }], claude: [process.execPath, STUB] }));
+    process.env.STUB_MODE = 'ship';
+    const head = git(kit, 'rev-parse', 'HEAD');
+    const out = cmdIn(file, kit);
+    expect(out).toContain('Saved the run status to GitHub (RUNNER_STATUS.md).');
+    const status = git(root, '--git-dir', join(root, 'kit-origin.git'), 'show', 'main:RUNNER_STATUS.md');
+    expect(status).toContain('Run: ended\n');
+    expect(status).toMatch(/^- alpha Batch A: AL-1 → built: 1.0.1$/m);
+    expect(status).not.toContain(root);
+    expect(git(kit, 'rev-parse', 'HEAD')).toBe(head);
+    expect(git(kit, 'status', '--porcelain')).toBe('');
+  }, 90_000);
+
   it('a failed push is one line, and the run goes on and builds', () => {
     const kit = makeRepo('kit', backlogOf());
     const a = makeRepo('alpha', backlogOf(item('AL-1', 'A')));
@@ -547,6 +610,8 @@ describe('build runner: the PC check (BL-58)', () => {
     process.env.STUB_MODE = 'ship';
     const out = cmdIn(file, kit);
     expect(out).toMatch(/Could not save the PC check to GitHub \(RUNNER_CHECK\.md\): .* The run goes on\./);
+    // BL-62: every run status save fails too, and the run still builds
+    expect(out).toMatch(/Could not save the run status to GitHub \(RUNNER_STATUS\.md\): .* The run goes on\./);
     expect(out).toContain('1. alpha · Batch A · AL-1: built');
     expect(() => onMain('kit')).toThrow();
   }, 90_000);

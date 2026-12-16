@@ -1,0 +1,119 @@
+// BL-62: the Run list box while the build runner works, when it went quiet, and after it ended (RUNNER_STATUS.md in
+// the /api/projects answer), and the page asking for news once a minute. Against the built site, GitHub mocked.
+import { expect, test, type Page } from '@playwright/test';
+import { BATCH_FILES, batchData } from '../tests/batch-fixtures';
+import { runnerStatusText, type RunnerStatus } from '../lib/runner-status.mjs';
+import { runnerCheckText } from '../lib/runner-check.mjs';
+
+const live = !!process.env.LIVE_URL;
+const LIST = '# Run list\n\n- alpha Batch A: AL-1, AL-2\n- alpha Batch B: AL-4\n- alpha AL-5\n';
+const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
+const hm = (iso: string) => new Date(iso).toTimeString().slice(0, 5);
+const e = (letter: string | null, ...ids: string[]) => ({ repo: 'alpha', letter, ids });
+const running = (updated = 1): RunnerStatus => ({
+  state: 'running',
+  startedAt: ago(30),
+  updatedAt: ago(updated),
+  endedAt: null,
+  timeoutMinutes: 20,
+  lines: [
+    { entry: e('A', 'AL-1', 'AL-2'), state: 'built', detail: '1.4.0' },
+    { entry: e('B', 'AL-4'), state: 'building', detail: ago(updated) },
+    { entry: e(null, 'AL-5'), state: 'waiting', detail: null },
+  ],
+});
+const check = (ready: boolean, at: string) => runnerCheckText({ checkedAt: at, model: { text: 'Opus 5.5', state: 'accepted' }, listed: ['alpha'], button: true, repos: [{ repo: 'alpha', state: ready ? 'ready' : 'dirty' }] });
+
+/** The site, owner unlocked; `files()` is read on every /api/projects request, which are counted. */
+async function site(page: Page, files: () => Record<string, string>) {
+  const asked = { n: 0 };
+  await page.addInitScript(() => localStorage.setItem('backlogkit.owner', 'pw-e2e'));
+  await page.route('**/api/projects', async (r) => {
+    asked.n++;
+    await r.fulfill({ json: { ...(await batchData({ ...BATCH_FILES, backlogkit: { 'RUN_LIST.md': LIST, ...files() } })), canMove: true } });
+  });
+  return asked;
+}
+const box = (page: Page) => page.getByTestId('run-list');
+const row = (page: Page, n: number) => box(page).getByTestId('run-entry').nth(n);
+
+test.describe('The runner’s run in the Run list box (BL-62)', () => {
+  test.skip(live, 'local only');
+
+  test('running: big plain words instead of "If you start…" and Start; a mark per line; done and building lines can’t be moved', async ({ page }) => {
+    const s = running();
+    await site(page, () => ({ 'RUNNER_STATUS.md': runnerStatusText(s), 'RUNNER_CHECK.md': check(true, ago(31)) }));
+    await page.goto('/');
+    await expect(box(page).getByTestId('run-status')).toHaveText(`The runner is working: batch 2 of 3 · alpha Batch B · started ${hm(s.updatedAt)}. Last report ${hm(s.updatedAt)}.`);
+    await expect(box(page).getByTestId('run-now')).toHaveCount(0);
+    await expect(box(page).getByTestId('run-start-button')).toHaveCount(0);
+    await expect(box(page).getByTestId('run-edits-later')).toHaveText('The runner read this list when it started: changes here count from its next run.');
+    await expect(box(page).getByTestId('run-mark')).toHaveText(['✓ built (v1.4.0)', `▶ building now (since ${hm(s.updatedAt)})`]);
+    for (const n of [0, 1]) for (const b of ['run-up', 'run-down', 'run-remove']) await expect(row(page, n).getByTestId(b)).toBeDisabled();
+    await expect(row(page, 1).getByTestId('run-remove')).toHaveAttribute('title', 'The runner is building this one now');
+    await expect(row(page, 2).getByTestId('run-mark')).toHaveCount(0); // waiting: no mark
+    await expect(row(page, 2).getByTestId('run-up')).toBeEnabled();
+    await expect(row(page, 2).getByTestId('run-remove')).toBeEnabled();
+  });
+
+  test('no word for longer than the session limit + 10 min: says so, and the Start button comes back', async ({ page }) => {
+    const s = running(31); // limit 20 + 10
+    await site(page, () => ({ 'RUNNER_STATUS.md': runnerStatusText(s), 'RUNNER_CHECK.md': check(true, ago(31)) }));
+    await page.goto('/');
+    await expect(box(page).getByTestId('run-status')).toHaveText(`No word from the runner since ${hm(s.updatedAt)}. It may have been closed. If its window is gone, start it again.`);
+    await expect(box(page).getByTestId('run-start-button')).toBeVisible();
+    await expect(box(page).getByTestId('run-now')).toBeVisible();
+    await expect(row(page, 1).getByTestId('run-mark')).toHaveText('▶ building at the last report');
+    await expect(row(page, 1).getByTestId('run-remove')).toBeEnabled();
+  });
+
+  test('ended: one sentence with what happened; a stopped line says why on hover; Hide keeps it hidden until the next run', async ({ page }) => {
+    const s: RunnerStatus = { ...running(), state: 'ended', endedAt: ago(5), updatedAt: ago(5), lines: [{ entry: e('A', 'AL-1', 'AL-2'), state: 'built', detail: '1.4.0' }, { entry: e('B', 'AL-4'), state: 'stopped', detail: 'Tests failed in the e2e suite.' }, { entry: e(null, 'AL-5'), state: 'not reached', detail: null }] };
+    let text = runnerStatusText(s);
+    await site(page, () => ({ 'RUNNER_STATUS.md': text }));
+    await page.goto('/');
+    await expect(box(page).getByTestId('run-status')).toContainText(`Last run ended ${hm(s.endedAt!)}: 1 built, 1 stopped (alpha Batch B), 1 not reached.`);
+    await expect(row(page, 1).getByTestId('run-mark')).toHaveText('■ stopped');
+    await expect(row(page, 1).getByTestId('run-mark')).toHaveAttribute('title', "The session's last line: Tests failed in the e2e suite.");
+    await expect(box(page).getByTestId('run-now')).toBeVisible(); // not running: the usual sentence
+    await box(page).getByTestId('run-hide').click();
+    await expect(box(page).getByTestId('run-status')).toHaveCount(0);
+    await expect(box(page).getByTestId('run-mark')).toHaveCount(0);
+    await expect(box(page).getByTestId('run-cant-see')).toBeVisible();
+    await page.reload();
+    await expect(box(page).getByTestId('run-cant-see')).toBeVisible();
+    // the next run brings it back
+    text = runnerStatusText({ ...running(), startedAt: ago(1) });
+    await page.reload();
+    await expect(box(page).getByTestId('run-status')).toContainText('The runner is working');
+  });
+
+  test('no status file: the box is as before', async ({ page }) => {
+    await site(page, () => ({}));
+    await page.goto('/');
+    await expect(box(page).getByTestId('run-cant-see')).toHaveText("This page can't see whether the runner is running.");
+    await expect(box(page).getByTestId('run-status')).toHaveCount(0);
+    await expect(box(page).getByTestId('run-mark')).toHaveCount(0);
+  });
+
+  test('while running the page asks for news once a minute; a newer ready check takes the "not ready" lines away; nothing asked when not running', async ({ page }) => {
+    await page.clock.install();
+    let files: Record<string, string> = { 'RUNNER_STATUS.md': runnerStatusText(running()), 'RUNNER_CHECK.md': check(false, ago(10)) };
+    const asked = await site(page, () => files);
+    await page.goto('/');
+    await expect(box(page).getByTestId('pc-line')).toContainText('PC not ready: alpha');
+    expect(asked.n).toBe(1);
+    // the runner reports again, and the PC was checked again (ready)
+    files = { 'RUNNER_STATUS.md': runnerStatusText({ ...running(0), state: 'ended', endedAt: new Date().toISOString() }), 'RUNNER_CHECK.md': check(true, new Date().toISOString()) };
+    await page.clock.runFor(30_000);
+    expect(asked.n).toBe(1); // not before a minute
+    await page.clock.runFor(31_000);
+    await expect.poll(() => asked.n).toBe(2);
+    await expect(box(page).getByTestId('pc-line')).toHaveText(/^PC ready for every repo on the list/);
+    await expect(box(page).getByTestId('pc-line')).not.toHaveAttribute('data-warn');
+    await expect(box(page).getByTestId('run-status')).toContainText('Last run ended');
+    // ended: no more asking
+    await page.clock.runFor(5 * 60_000);
+    expect(asked.n).toBe(2);
+  });
+});

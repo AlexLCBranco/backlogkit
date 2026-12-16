@@ -81,6 +81,6 @@ describe('a commit that only changes RUNNER_CHECK.md', () => {
   });
   it('CI skips it', async () => {
     const { readFileSync } = await import('node:fs');
-    expect(readFileSync('.github/workflows/ci.yml', 'utf8')).toContain("paths-ignore: ['RUN_LIST.md', 'RUNNER_CHECK.md']");
+    expect(readFileSync('.github/workflows/ci.yml', 'utf8')).toContain("paths-ignore: ['RUN_LIST.md', 'RUNNER_CHECK.md', 'RUNNER_STATUS.md']");
   });
 });

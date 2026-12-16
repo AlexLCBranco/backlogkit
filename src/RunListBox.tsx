@@ -11,6 +11,7 @@ import type { Data } from './types';
 import type { SortKey } from './sort';
 import { codeIndex } from './waits';
 import type { RunEntry } from '../lib/run-list.mjs';
+import { RUN_EDITS_LATER, RUN_HIDDEN_KEY, endedSentence, lineMark, runPhase, runningSentence, staleSentence, type LineMark } from './runStatus';
 import {
   NOT_ON_RUN_LIST,
   RUN_CANT_PROMISE,
@@ -104,9 +105,31 @@ export function RunListBox() {
   }, [ctx]);
   const unstick = useMemo(() => (ctx ? willUnstick(ctx.data, ctx.list, ctx.sort) : { items: [], more: 0 }), [ctx]);
   const folds = useRunListFolds(unstick);
+  const [hidden, setHidden] = useState<string | null>(() => {
+    try {
+      return localStorage.getItem(RUN_HIDDEN_KEY);
+    } catch {
+      return null;
+    }
+  });
   if (!ctx) return null;
   const { list, save, busy, data, sort } = ctx;
   const can = o.unlocked;
+  // BL-62: the runner's last report about its run (RUNNER_STATUS.md). An ended run's report can be hidden in this browser.
+  const status = data.runnerStatus ?? null;
+  const phase = status ? runPhase(status) : null;
+  const shown = status && !(phase === 'ended' && hidden === status.startedAt) ? status : null;
+  const running = phase === 'running';
+  const markOf = (e: RunEntry): LineMark | null => (shown ? lineMark(shown, e) : null);
+  const hide = () => {
+    if (!status) return;
+    setHidden(status.startedAt);
+    try {
+      localStorage.setItem(RUN_HIDDEN_KEY, status.startedAt);
+    } catch {
+      // storage blocked: hidden until the page is reloaded
+    }
+  };
   // BL-61: a stuck line whose blocker a line above it builds: the line that frees it.
   const freedBy = new Map(unstick.items.filter((u) => !u.warn).map((u) => [u.ownKey, u.line]));
   const more = addAll(data, list, sort);
@@ -145,38 +168,71 @@ export function RunListBox() {
         {folds.heads}
       </div>
       {/* BL-57: what a double-click would build now, from the same views as the entries below. */}
+      {running && status ? (
+        // BL-62: while the runner reports it is working, its words replace "If you start the runner now…" and Start.
+        <p className="run-now run-working" data-testid="run-working" title="The runner's last report, not live">
+          <span data-testid="run-status">{runningSentence(status)}</span>
+        </p>
+      ) : (
       <p className={`run-now${views.some((v) => v.state === 'ready' || freedBy.has(v.key)) ? '' : ' run-now-none'}`}>
         <span data-testid="run-now">{runNowSentence(views, new Set(freedBy.keys()))}</span>
         {can && !list.length && addAllButton}
         {/* BL-59: only when the runner's check says the button is set up on the PC. */}
         {data.runnerCheck?.button && <StartButton empty={!list.length} />}
       </p>
+      )}
       {views.length > 0 && (
         <ol className="run-entries">
-          {views.map((v, n) => (
+          {views.map((v, n) => {
+            // BL-62: while the runner works, the line it builds and the ones it has done can not be moved or removed.
+            const m = markOf(v.entry);
+            const locked = running && !!m && (m.building || m.done);
+            const lockedWhy = m?.building ? 'The runner is building this one now' : 'The runner has done this one in this run';
+            return (
             <li key={v.key} className={`run-entry run-is-${v.state}`} data-testid="run-entry" data-key={v.key}>
               <span className="run-label" data-testid="run-label">{v.label}</span>
               <StateBadge v={v} after={freedBy.get(v.key)} />
+              <RunMark m={markOf(v.entry)} stale={phase === 'stale'} />
               {can && (
                 <span className="run-buttons">
-                  <button type="button" className="move arrow" data-testid="run-up" disabled={busy || n === 0} aria-label={`Move ${v.label} up`} title={n === 0 ? 'It is built first already' : 'Build it one place sooner'} onClick={() => void save(moveEntry(list, v.key, -1), `${v.label} is ${nth(n)} on the run list now.`)}>
+                  <button type="button" className="move arrow" data-testid="run-up" disabled={busy || n === 0 || locked} aria-label={`Move ${v.label} up`} title={locked ? lockedWhy : n === 0 ? 'It is built first already' : 'Build it one place sooner'} onClick={() => void save(moveEntry(list, v.key, -1), `${v.label} is ${nth(n)} on the run list now.`)}>
                     ▲
                   </button>
-                  <button type="button" className="move arrow" data-testid="run-down" disabled={busy || n === views.length - 1} aria-label={`Move ${v.label} down`} title={n === views.length - 1 ? 'It is built last already' : 'Build it one place later'} onClick={() => void save(moveEntry(list, v.key, 1), `${v.label} is ${nth(n + 2)} on the run list now.`)}>
+                  <button type="button" className="move arrow" data-testid="run-down" disabled={busy || n === views.length - 1 || locked} aria-label={`Move ${v.label} down`} title={locked ? lockedWhy : n === views.length - 1 ? 'It is built last already' : 'Build it one place later'} onClick={() => void save(moveEntry(list, v.key, 1), `${v.label} is ${nth(n + 2)} on the run list now.`)}>
                     ▼
                   </button>
-                  <button type="button" className="move" data-testid="run-remove" disabled={busy} title="Take it off the run list. It stays in the plan." onClick={() => void save(removeEntry(list, v.key), `${v.label} is off the run list. It stays in the plan.`)}>
+                  <button type="button" className="move" data-testid="run-remove" disabled={busy || locked} title={locked ? lockedWhy : 'Take it off the run list. It stays in the plan.'} onClick={() => void save(removeEntry(list, v.key), `${v.label} is off the run list. It stays in the plan.`)}>
                     Remove
                   </button>
                 </span>
               )}
             </li>
-          ))}
+            );
+          })}
         </ol>
       )}
       {folds.bodies}
       <p className="run-next">
-        <span data-testid="run-start">{RUN_START}</span> <span className="muted run-cant-see" data-testid="run-cant-see">{RUN_CANT_SEE}</span>
+        {running ? (
+          <span className="muted" data-testid="run-edits-later">{RUN_EDITS_LATER}</span>
+        ) : (
+          <>
+            <span data-testid="run-start">{RUN_START}</span>{' '}
+            {/* BL-62: what the runner last reported replaces "can't see"; never called live. */}
+            {phase === 'stale' && status ? (
+              <span className="run-stale" data-testid="run-status" role="status">{staleSentence(status)}</span>
+            ) : shown && phase === 'ended' ? (
+              <span className="run-ended" data-testid="run-status">
+                {endedSentence(shown)}{' '}
+                <button type="button" className="linkish run-hide" data-testid="run-hide" title="Hide this until the next run starts" onClick={hide}>
+                  Hide
+                </button>
+              </span>
+            ) : (
+              <span className="muted run-cant-see" data-testid="run-cant-see">{RUN_CANT_SEE}</span>
+            )}
+          </>
+        )}
         {!data.runnerCheck?.button && (
           <span className="run-start-how" data-testid="run-start-how">
             {' '}
@@ -191,6 +247,18 @@ export function RunListBox() {
       </div>
 
     </section>
+  );
+}
+
+/** BL-62: one list line's mark from the runner's last report: ✓ built, ▶ building now, ■ stopped, – skipped. */
+function RunMark({ m, stale }: { m: LineMark | null; stale: boolean }) {
+  if (!m) return null;
+  const text = stale && m.building ? 'building at the last report' : m.text;
+  const kind = m.building ? 'building' : m.mark === '✓' ? 'built' : m.mark === '■' ? 'stopped' : 'skipped';
+  return (
+    <span className={`run-mark run-mark-${kind}`} data-testid="run-mark" data-mark={kind} title={m.title}>
+      {m.mark} {text}
+    </span>
   );
 }
 

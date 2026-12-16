@@ -4,6 +4,7 @@ import type { GoPublic } from '../lib/go-public.mjs';
 import type { SitesFile } from '../lib/sites.mjs';
 import type { RunList } from '../lib/run-list.mjs';
 import type { RunnerCheck } from '../lib/runner-check.mjs';
+import type { RunnerStatus } from '../lib/runner-status.mjs';
 import type { BuiltDay, Counts, Idea, Report, Section, SuiteRecord } from '../lib/lists.mjs';
 
 export type { GoPublic, GoPublicStep } from '../lib/go-public.mjs';
@@ -68,6 +69,8 @@ export interface Data {
   runList?: { file: boolean } & RunList;
   /** BL-58: the build runner's last check of the PC (RUNNER_CHECK.md); null = never checked. */
   runnerCheck?: RunnerCheck | null;
+  /** BL-62: what the build runner last reported about its run (RUNNER_STATUS.md); null = no file. */
+  runnerStatus?: RunnerStatus | null;
   projects: Project[];
   /** One-click moves are set up on the server (BL-11: OWNER_PASSWORD and GITHUB_WRITE_TOKEN). */
   canMove?: boolean;

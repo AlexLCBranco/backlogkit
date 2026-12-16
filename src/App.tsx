@@ -1,6 +1,8 @@
 // The site: Home (five lanes across all repos with a number strip on top, BL-14), Projects (one compact card each,
 // BL-10), Ideas, Everything built, and Build order (BL-23, OrderPage.tsx), under the shared pinned header (BL-19, NAV_PATTERN.md). Every state lives in
 // the address (src/nav.ts); old #/p/<repo> and #/all addresses still open Home.
+import { startPolling, takeNews } from './poll';
+import { POLL_MS } from './runStatus';
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { Header, type PageHistory } from './Header';
 import { PageRows } from './PageRows';
@@ -1110,6 +1112,19 @@ export function App() {
       })
       .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
   }, []);
+
+  // BL-62: while the runner reports it is working, ask for its news once a minute (never while the tab is hidden).
+  // Only the runner's status and check are taken from the answer; a failed ask changes nothing.
+  const runnerWorking = data?.runnerStatus?.state === 'running';
+  useEffect(() => {
+    if (!runnerWorking) return;
+    return startPolling(() => {
+      fetch('/api/projects')
+        .then((r) => (r.ok ? r.json() : null))
+        .then((body: Data | null) => body && !('error' in body) && setData((d) => (d ? takeNews(d, body) : d)))
+        .catch(() => {});
+    }, POLL_MS);
+  }, [runnerWorking]);
 
   useEffect(() => {
     document.title = titleOf(nav);

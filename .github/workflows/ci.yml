@@ -8,7 +8,7 @@ on:
     branches: [main, 'claude/**']
     # BL-55: a commit that only saves the run list (RUN_LIST.md, from the site) runs nothing: no tests, and no live
     # check (that costs Vercel requests).
-    paths-ignore: ['RUN_LIST.md', 'RUNNER_CHECK.md']
+    paths-ignore: ['RUN_LIST.md', 'RUNNER_CHECK.md', 'RUNNER_STATUS.md']
   pull_request: {}
 
 jobs:

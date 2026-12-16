@@ -1,0 +1,89 @@
+// BL-62: what the Run list box says about the build runner's run, from RUNNER_STATUS.md (the runner writes it at four
+// moments: a run starts, a batch starts, a batch ends, the run ends). The page can't watch the PC: it always says
+// "last report <time>", never "live", and a "running" report that is too old turns into "no word since". Pure functions.
+import type { RunnerStatus, StatusLine } from '../lib/runner-status.mjs';
+import { runEntryKey, type RunEntry } from '../lib/run-list.mjs';
+
+export type { RunnerStatus, StatusLine } from '../lib/runner-status.mjs';
+
+/** How many minutes past the session time limit a "running" report may be before the box says "no word since". */
+export const STALE_EXTRA_MINUTES = 10;
+/** The page asks for news at most this often while the runner is running (one /api/projects request). */
+export const POLL_MS = 60_000;
+export const RUN_HIDDEN_KEY = 'backlogkit.run-hidden';
+export const RUN_EDITS_LATER = 'The runner read this list when it started: changes here count from its next run.';
+
+export type RunPhase = 'running' | 'stale' | 'ended';
+
+const hm = (d: Date) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+const sameDay = (a: Date, b: Date) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+/** "00:31" today, "yesterday 00:31", else "2026-12-14 00:31". */
+export function when(isoTime: string, now = new Date()): string {
+  const d = new Date(isoTime);
+  if (sameDay(d, now)) return hm(d);
+  const y = new Date(now);
+  y.setDate(y.getDate() - 1);
+  if (sameDay(d, y)) return `yesterday ${hm(d)}`;
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${hm(d)}`;
+}
+
+/** running: a recent "running" report; stale: "running" but older than the session time limit + 10 min; ended. */
+export function runPhase(s: RunnerStatus, now = new Date()): RunPhase {
+  if (s.state === 'ended') return 'ended';
+  const age = now.getTime() - new Date(s.updatedAt).getTime();
+  return age > (s.timeoutMinutes + STALE_EXTRA_MINUTES) * 60_000 ? 'stale' : 'running';
+}
+
+/** "footykit Batch J", or "boardkit BD-9". */
+export const lineName = (e: RunEntry) => (e.letter ? `${e.repo} Batch ${e.letter}` : `${e.repo} ${e.ids[0] ?? ''}`);
+
+/** "The runner is working: batch 3 of 11 · footykit Batch J · started 00:31. Last report 00:31." */
+export function runningSentence(s: RunnerStatus, now = new Date()): string {
+  const total = s.lines.length;
+  const at = s.lines.findIndex((l) => l.state === 'building');
+  const last = `Last report ${when(s.updatedAt, now)}.`;
+  if (at < 0) {
+    const done = s.lines.filter((l) => l.state !== 'waiting').length;
+    return `The runner is working: ${done} of ${total} done, the next one is starting. ${last}`;
+  }
+  const l = s.lines[at]!;
+  return `The runner is working: batch ${at + 1} of ${total} · ${lineName(l.entry)}${l.detail ? ` · started ${when(l.detail, now)}` : ''}. ${last}`;
+}
+
+export const staleSentence = (s: RunnerStatus, now = new Date()) => `No word from the runner since ${when(s.updatedAt, now)}. It may have been closed. If its window is gone, start it again.`;
+
+/** "Last run ended 02:10: 9 built, 1 stopped (calendarkit Batch K), 1 not reached." */
+export function endedSentence(s: RunnerStatus, now = new Date()): string {
+  const of = (st: StatusLine['state']) => s.lines.filter((l) => l.state === st);
+  const stopped = of('stopped');
+  const parts = [
+    `${of('built').length} built`,
+    stopped.length && `${stopped.length} stopped (${stopped.map((l) => lineName(l.entry)).join(', ')})`,
+    of('skipped').length && `${of('skipped').length} skipped`,
+    of('not reached').length && `${of('not reached').length} not reached`,
+  ].filter(Boolean);
+  return `Last run ended ${when(s.endedAt ?? s.updatedAt, now)}: ${parts.join(', ')}.`;
+}
+
+export interface LineMark {
+  mark: '✓' | '▶' | '■' | '–';
+  /** The words beside the mark. */
+  text: string;
+  /** Hover: the session's last line, or why it was skipped. */
+  title: string;
+  /** Built, stopped or skipped in this run: nothing to move. */
+  done: boolean;
+  building: boolean;
+}
+
+/** One list line's mark from the run's report; null = waiting (no mark), not reached, or not in that run. */
+export function lineMark(s: RunnerStatus, e: RunEntry, now = new Date()): LineMark | null {
+  const l = s.lines.find((x) => runEntryKey(x.entry) === runEntryKey(e));
+  if (!l) return null;
+  if (l.state === 'built') return { mark: '✓', text: `built${l.detail ? ` (v${l.detail})` : ''}`, title: 'Built in the last run', done: true, building: false };
+  if (l.state === 'building') return { mark: '▶', text: `building now${l.detail ? ` (since ${when(l.detail, now)})` : ''}`, title: 'The runner is building this one', done: false, building: true };
+  if (l.state === 'stopped') return { mark: '■', text: 'stopped', title: l.detail ? `The session's last line: ${l.detail}` : 'Stopped', done: true, building: false };
+  if (l.state === 'skipped') return { mark: '–', text: 'skipped', title: l.detail ? `Skipped: ${l.detail}` : 'Skipped', done: true, building: false };
+  return null;
+}
