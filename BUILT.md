@@ -28,6 +28,9 @@ Suite time: last ~4.3 min (2026-12-15) · longest ~4.3 min (2026-12-15)
 - BL-49 — A batch move that did not reach GitHub is never shown as saved (v1.47.0) (took 7 min, suite 1.0 min)
   After every move the site reads GitHub again; if the new order is not there, the old order stays on screen and a red line says "Not saved", with the reason.
 
+### Internal
+- Runner tests no longer push a test PC check to the real repo: every test that starts the runner uses a throwaway clone (a guard test checks it)
+
 ## 2026-12-14
 - Notes under other headings are no longer counted as planned items (v1.46.1)
   SelfChat's spec notes (Design, Batches, Tests...) no longer count as planned items, so its card says 9 planned and the daily lists check stops failing on them.

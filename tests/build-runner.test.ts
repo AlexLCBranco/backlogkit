@@ -194,8 +194,10 @@ describe('build runner model (BL-54)', () => {
   const cli = (config: RunnerConfig, ...flags: string[]) => {
     const file = join(root, 'config.json');
     writeFileSync(file, JSON.stringify(config));
+    // BL-58: a throwaway "backlogkit" to read the run list from and save the PC check to, never the real one on GitHub
+    const kit = existsSync(join(root, 'kit')) ? join(root, 'kit') : makeRepo('kit', backlogOf());
     try {
-      return { code: 0, out: execFileSync(process.execPath, [resolve('node_modules/tsx/dist/cli.mjs'), resolve('scripts/build-runner.ts'), file, ...flags], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }) };
+      return { code: 0, out: execFileSync(process.execPath, [resolve('node_modules/tsx/dist/cli.mjs'), resolve('scripts/build-runner.ts'), file, `--run-list=${kit}`, ...flags], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, BACKLOGKIT_RUN_LOCK: join(root, 'run.lock') } }) };
     } catch (e) {
       const x = e as { status: number; stdout: string; stderr: string };
       return { code: x.status, out: `${x.stdout}${x.stderr}` };
@@ -619,4 +621,18 @@ describe('build runner: the Start button and one run at a time (BL-59)', () => {
     expect(cmd()).toContain('1. alpha · Batch A · AL-1: built');
     expect(existsSync(lockFile)).toBe(false); // let go when the run ends
   }, 90_000);
+});
+
+// BL-58 fix: a test that starts the runner command must point it at a throwaway clone (--run-list=…), or the PC check
+// it saves is pushed to the real backlogkit on GitHub (it was, three times, on 2026-12-15).
+describe('runner tests never touch the real repo', () => {
+  it('every command started here reads and saves through a throwaway clone, with its own run lock', () => {
+    const src = readFileSync(__filename, 'utf8');
+    const starts = src.split('\n').filter((l) => /execFileSync\(process\.execPath, \[[^\]]*scripts\/build-runner\.ts/.test(l));
+    expect(starts.length).toBeGreaterThan(0);
+    for (const l of starts) {
+      expect(l).toContain('--run-list=');
+      expect(l).toContain('BACKLOGKIT_RUN_LOCK');
+    }
+  });
 });
