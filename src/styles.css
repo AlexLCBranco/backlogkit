@@ -544,3 +544,18 @@ button.run-add.is-on { color: var(--ok); }
 .gp-sites { margin: 4px 0 0; font-size: 13px; }
 .gp-sites a { color: var(--accent); }
 .card.card-flash { border-color: var(--accent); transition: border-color 0.3s; }
+/* BL-61: the two folds: titles on the Run list heading row, open ones' lines under the list */
+.run-list .run-fold-heads { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; font-size: 12.5px; }
+.run-list .run-fold-head { padding: 0; border: none; background: none; color: var(--text); font: inherit; font-size: 12.5px; cursor: pointer; }
+.run-list .run-fold-head:hover { text-decoration: underline; }
+.run-list .run-fold-bodies { margin: 0 0 4px; font-size: 12.5px; }
+.run-list .run-fold-body h4 { margin: 2px 0 1px; font-size: 12.5px; font-weight: 600; }
+.run-list .run-fold-list { margin: 0; padding: 0 0 0 14px; list-style: none; }
+.run-list .run-fold-list li { padding: 1px 0; }
+.run-list .run-fold-list li > * { margin-right: 8px; }
+.run-list .run-fold-list button.move { margin-left: 0; }
+.run-list .run-fold-warn, .run-list .run-fold-why { color: var(--warn); }
+.run-list .run-fold-empty, .run-list .run-fold-note { margin: 0 0 0 14px; }
+.run-list .run-fold-more { margin-left: 0; font-size: 12px; color: var(--muted); }
+.run-list .run-later { color: var(--muted); }
+.run-add-all-wrap { display: inline-flex; }

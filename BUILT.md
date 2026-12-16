@@ -5,6 +5,8 @@ New entries name their backlog ID (see CLAUDE.md, "Feature backlog, built list a
 Suite time: last ~4.5 min (2026-12-16) · longest ~4.5 min (2026-12-16)
 
 ## 2026-12-16
+- BL-61 — Run list: what is left out, and what it will unlock (v1.58.0) (took 21 min, suite 4.5 min)
+  Next to “Run list” are two folds: “Can be built, not in the list” (with Add) and “Will come unstuck”, which warns, with a one-click fix, when a stuck item would be built before the thing it waits for or not at all.
 - Run list box: a little less space between its lines (v1.57.2)
   The top batch box fits on a 1366×768 screen again with a full Run list; CI had found it 13 px too low since BL-58.
 - Project card: the site links have a line of their own (v1.57.1)

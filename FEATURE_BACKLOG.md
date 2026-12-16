@@ -9,19 +9,6 @@ results in one line). Everything automatable is tested automatically; no manual 
 
 ## Ready
 
-### BL-61 — Run list: what is left out, and what it will unlock
-**In short:** Under the Run list you see every batch that is ready but not in the list, and every stuck item that will come unstuck because the list builds the thing it waits for.
-**Batch:** B
-From the owner, 2026-12-15 (screenshot: Run list (10), bettracker Batch L down to gauntlet Batch P; "Add every batch that can be built" greyed out): "i gotta have the option of seeing which ready to be built items aint here and if there will be unlocked items that are gonna be unlocked cause the thing that locks them will be built".
-Two folds inside the Run list box (`RunListBox.tsx`), under the list, each closed by default with its count in the title, and remembered open or closed in this browser:
-- "Ready, not in the list (N)": every batch under Ready in any repo that has at least one item that is not blocked and that is not a line of the Run list. One line per batch, in the Run list's own wording (`rotationkit · Batch K · RK-37, RK-38, RK-39`), with an "Add" button (owner unlocked) that puts it at the bottom of the list, saved at once, with Undo. N = 0: "Every batch that can be built is in the list." The greyed "Add every batch that can be built" button gets a tooltip that says why it is grey.
-- "Will come unstuck (N)": every item whose `Blocked:` line waits only for other items (no "?") and whose every waited-for ID is either already in `BUILT.md` or is in a batch of the Run list. One line per item: `rotationkit RK-42 · waits for RK-37 · built by line 3 of this list`. If its own batch is in the list ABOVE the batch that unlocks it, the line turns into a warning with the button that fixes it: "It is built before the thing it waits for. Move rotationkit Batch M below Batch K" (one click, Undo). If its own batch is not in the list, the line says so and has the same "Add" button (added right below the batch that unlocks it).
-- An item that waits for something NOT in the list and not built is not shown here; a third quiet line under the fold counts them: "3 more stuck items wait for things that are not in this list" and opens the Stuck section.
-- An item that asks the owner a question ("?") never counts as coming unstuck, whatever the list builds.
-- The data comes from what the page has already loaded (the lists and `RUN_LIST.md`); no new requests. Works for a visitor who is not the owner: the folds show, the buttons do not.
-**Tests (automatic):** unit, with made-up lists: a ready batch not in the list is listed, one in the list is not, a fully blocked batch is not; an item waiting for an ID in the list is listed with the right line number; waiting for two IDs, one outside the list → not listed, counted in the "more stuck" line; a "?" item never listed; the built-before-its-blocker warning and its fix. e2e: Add moves a batch from the fold into the list without a reload and Undo puts it back; both folds remember open / closed.
-**Estimate:** build ~35–50 min · suite ~5 min
-
 ### BL-62 — The Run list says when the runner is working, and on what
 **In short:** While the build runner is going, the Run list box says so in big plain words: which batch it is on, how many are done, and when it last reported; each line of the list gets a mark for built, building now, stopped or waiting.
 **Batch:** B

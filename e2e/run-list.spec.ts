@@ -298,3 +298,87 @@ test.describe('Start the runner button (BL-59)', () => {
     });
   }
 });
+
+// BL-61: under the list, what is ready but left out, and what the list frees.
+test.describe('Run list folds (BL-61)', () => {
+  test.skip(live, 'local only');
+  const fold = (page: Page, id: string) => box(page).getByTestId(id);
+
+  test('Add moves a batch from "Ready, not in the list" into the list without a reload, and Undo puts it back', async ({ page }) => {
+    const { sent } = await site(page, '# Run list\n\n- alpha Batch A: AL-1, AL-2\n');
+    await page.goto('/');
+    const left = fold(page, 'fold-left-out');
+    await expect(left).toHaveText(/Can be built, not in the list \(2\)/);
+    await expect(box(page).getByTestId('left-out')).toHaveCount(0); // closed by default
+    await left.click();
+    await expect(box(page).getByTestId('left-out-label')).toHaveText(['alpha · Batch B · AL-4', 'alpha · AL-5']);
+    await expect(box(page).getByTestId('left-out-self')).toContainText("backlogkit's own batches are not here");
+    await box(page).getByTestId('left-out').first().getByTestId('left-out-add').click();
+    await expect(page.getByTestId('notice')).toContainText('alpha · Batch B · AL-4 is on the run list now, number 2.');
+    await expect.poll(() => entries(page)).toEqual(['alpha · Batch A · AL-1, AL-2', 'alpha · Batch B · AL-4']);
+    await expect(box(page).getByTestId('left-out-label')).toHaveText(['alpha · AL-5']);
+    expect(sent.at(-1)!.lines).toEqual(['- alpha Batch A: AL-1, AL-2', '- alpha Batch B: AL-4']);
+    await page.getByTestId('undo').click();
+    await expect.poll(() => entries(page)).toEqual(['alpha · Batch A · AL-1, AL-2']);
+    await expect(box(page).getByTestId('left-out-label')).toHaveText(['alpha · Batch B · AL-4', 'alpha · AL-5']);
+    // all in: the empty sentence, and the greyed "Add every…" button says why it is grey
+    await box(page).getByTestId('run-add-all').click();
+    await expect(box(page).getByTestId('left-out-none')).toHaveText('Every batch that can be built is in the list.');
+    await expect(box(page).getByTestId('run-add-all')).toBeDisabled();
+    await expect(box(page).getByTestId('run-add-all-why')).toHaveAttribute('title', /^Grey because every batch that can be built is on the list already/);
+  });
+
+  test('"Will come unstuck": the line that frees it; a warning with its fix when it is built too early or not at all', async ({ page }) => {
+    await site(page, '# Run list\n\n- alpha Batch A: AL-1, AL-2\n');
+    await page.goto('/');
+    const un = fold(page, 'fold-unstick');
+    await expect(un).toHaveText(/Will come unstuck \(1\)/);
+    await un.click();
+    await expect(box(page).getByTestId('unstick-text')).toHaveText(['beta BE-2 · waits for AL-1 · built by line 1 of this list']);
+    await expect(box(page).getByTestId('unstick-why')).toHaveText('⚠ Its own batch, beta Batch A, is not in the list, so it is not built.');
+    // BE-1 waits for AL-4, which is not on the list
+    await expect(box(page).getByTestId('unstick-more')).toHaveText('1 more stuck item waits for things that are not in this list');
+    await box(page).getByTestId('unstick-add').click();
+    await expect(page.getByTestId('notice')).toContainText('beta Batch A is on the run list now, right below line 1.');
+    await expect.poll(() => entries(page)).toEqual(['alpha · Batch A · AL-1, AL-2', 'beta · Batch A · BE-1, BE-2']);
+    await expect(box(page).getByTestId('unstick')).not.toHaveAttribute('data-warn');
+    // the line says it is freed by line 1, and the runner sentence counts it
+    await expect(box(page).getByTestId('run-entry').nth(1).getByTestId('run-state')).toHaveText('⏳ stuck now; free once line 1 is built');
+    await expect(box(page).getByTestId('run-now')).toHaveText('If you start the runner now it builds 2 batches, starting with alpha Batch A.');
+    // too early: beta above alpha B, and BE-1 waits for AL-4
+    await box(page).getByTestId('run-entry').nth(1).getByTestId('run-up').click();
+    await page.getByTestId('fold-left-out').click();
+    await box(page).getByTestId('left-out').first().getByTestId('left-out-add').click(); // alpha B, at the bottom
+    await expect.poll(() => entries(page)).toEqual(['beta · Batch A · BE-1, BE-2', 'alpha · Batch A · AL-1, AL-2', 'alpha · Batch B · AL-4']);
+    const early = box(page).getByTestId('unstick').filter({ hasText: 'BE-1' });
+    await expect(early).toHaveAttribute('data-warn', 'before');
+    await expect(early.getByTestId('unstick-fix')).toHaveText('Move beta Batch A below Batch B');
+    await early.getByTestId('unstick-fix').click();
+    await expect(page.getByTestId('notice')).toContainText('beta Batch A is below Batch B now, so it is built after the thing it waits for.');
+    await expect.poll(() => entries(page)).toEqual(['alpha · Batch A · AL-1, AL-2', 'alpha · Batch B · AL-4', 'beta · Batch A · BE-1, BE-2']);
+    await page.getByTestId('undo').click();
+    await expect.poll(() => entries(page)).toEqual(['beta · Batch A · BE-1, BE-2', 'alpha · Batch A · AL-1, AL-2', 'alpha · Batch B · AL-4']);
+  });
+
+  test('both folds remember open or closed in this browser; a visitor sees them without buttons', async ({ page }) => {
+    await site(page, '# Run list\n\n- alpha Batch A: AL-1, AL-2\n');
+    await page.goto('/');
+    await fold(page, 'fold-left-out').click();
+    await fold(page, 'fold-unstick').click();
+    await page.reload();
+    await expect(fold(page, 'fold-left-out')).toHaveAttribute('data-open', 'true');
+    await expect(fold(page, 'fold-unstick')).toHaveAttribute('data-open', 'true');
+    await fold(page, 'fold-unstick').click();
+    await page.reload();
+    await expect(fold(page, 'fold-left-out')).toHaveAttribute('data-open', 'true');
+    await expect(fold(page, 'fold-unstick')).not.toHaveAttribute('data-open');
+    // locked: the folds show, the buttons do not
+    await page.evaluate(() => localStorage.removeItem('backlogkit.owner'));
+    await page.unrouteAll();
+    await page.route('**/api/projects', async (r) => r.fulfill({ json: await batchData({ ...BATCH_FILES, backlogkit: { 'RUN_LIST.md': '# Run list\n\n- alpha Batch A: AL-1, AL-2\n' } }) }));
+    await page.addInitScript(() => localStorage.removeItem('backlogkit.owner'));
+    await page.reload();
+    await expect(box(page).getByTestId('left-out')).toHaveCount(2);
+    await expect(box(page).getByTestId('left-out-add')).toHaveCount(0);
+  });
+});

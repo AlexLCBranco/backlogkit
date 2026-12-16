@@ -32,6 +32,11 @@ import {
   runListLines,
   runNowSentence,
   type RunEntryView,
+  insertAfter,
+  leftOut,
+  placeAfter,
+  unlockerName,
+  willUnstick,
 } from './runList';
 
 export const RUN_HELP_TEXT = 'The runner on your PC builds these batches, top to bottom, one new Claude Code chat each. It builds nothing that is not on this list.';
@@ -66,8 +71,15 @@ export function RunListProvider({ data, sort, children }: { data: Data; sort: So
 
 const useRunList = () => useContext(Ctx);
 
-function StateBadge({ v }: { v: RunEntryView }) {
+function StateBadge({ v, after }: { v: RunEntryView; after?: number }) {
   if (v.state === 'ready') return null;
+  // BL-61: stuck now, but a line above it builds what it waits for (the runner reads main again before each line).
+  if (v.state === 'blocked' && after)
+    return (
+      <span className="run-state run-later" data-testid="run-state" title={v.why ?? ''}>
+        ⏳ stuck now; free once line {after} is built
+      </span>
+    );
   if (v.state === 'built')
     return (
       <span className="run-state run-built" data-testid="run-state">
@@ -90,22 +102,30 @@ export function RunListBox() {
     const index = codeIndex(ctx.data);
     return ctx.list.map((e) => runEntryView(ctx.data, e, index));
   }, [ctx]);
+  const unstick = useMemo(() => (ctx ? willUnstick(ctx.data, ctx.list, ctx.sort) : { items: [], more: 0 }), [ctx]);
+  const folds = useRunListFolds(unstick);
   if (!ctx) return null;
   const { list, save, busy, data, sort } = ctx;
   const can = o.unlocked;
+  // BL-61: a stuck line whose blocker a line above it builds: the line that frees it.
+  const freedBy = new Map(unstick.items.filter((u) => !u.warn).map((u) => [u.ownKey, u.line]));
   const more = addAll(data, list, sort);
   const added = more.length - list.length;
+  // BL-61: a greyed button says why it is grey (the title sits on a wrapper: a disabled button shows no tooltip in every browser).
+  const addAllWhy = added ? 'Put every batch below that can be built on the list, top to bottom as the page shows them' : busy ? 'Saving the list…' : 'Grey because every batch that can be built is on the list already. Open “Can be built, not in the list” to check.';
   const addAllButton = (
+    <span className="run-add-all-wrap" title={addAllWhy} data-testid="run-add-all-why">
     <button
       type="button"
       className="move"
       data-testid="run-add-all"
       disabled={busy || added === 0}
-      title={added ? 'Put every batch below that can be built on the list, top to bottom as the page shows them' : 'Every batch that can be built is on the list already'}
+      title={addAllWhy}
       onClick={() => void save(more, `Added ${added} ${added === 1 ? 'batch' : 'batches'} to the run list.`)}
     >
       Add every batch that can be built
     </button>
+    </span>
   );
   return (
     <section className="run-list" data-testid="run-list" data-no-marquee>
@@ -122,10 +142,11 @@ export function RunListBox() {
             </button>
           </span>
         )}
+        {folds.heads}
       </div>
       {/* BL-57: what a double-click would build now, from the same views as the entries below. */}
-      <p className={`run-now${views.some((v) => v.state === 'ready') ? '' : ' run-now-none'}`}>
-        <span data-testid="run-now">{runNowSentence(views)}</span>
+      <p className={`run-now${views.some((v) => v.state === 'ready' || freedBy.has(v.key)) ? '' : ' run-now-none'}`}>
+        <span data-testid="run-now">{runNowSentence(views, new Set(freedBy.keys()))}</span>
         {can && !list.length && addAllButton}
         {/* BL-59: only when the runner's check says the button is set up on the PC. */}
         {data.runnerCheck?.button && <StartButton empty={!list.length} />}
@@ -135,7 +156,7 @@ export function RunListBox() {
           {views.map((v, n) => (
             <li key={v.key} className={`run-entry run-is-${v.state}`} data-testid="run-entry" data-key={v.key}>
               <span className="run-label" data-testid="run-label">{v.label}</span>
-              <StateBadge v={v} />
+              <StateBadge v={v} after={freedBy.get(v.key)} />
               {can && (
                 <span className="run-buttons">
                   <button type="button" className="move arrow" data-testid="run-up" disabled={busy || n === 0} aria-label={`Move ${v.label} up`} title={n === 0 ? 'It is built first already' : 'Build it one place sooner'} onClick={() => void save(moveEntry(list, v.key, -1), `${v.label} is ${nth(n)} on the run list now.`)}>
@@ -153,6 +174,7 @@ export function RunListBox() {
           ))}
         </ol>
       )}
+      {folds.bodies}
       <p className="run-next">
         <span data-testid="run-start">{RUN_START}</span> <span className="muted run-cant-see" data-testid="run-cant-see">{RUN_CANT_SEE}</span>
         {!data.runnerCheck?.button && (
@@ -256,3 +278,149 @@ export function RunListAdd({ repo, letter, firstId }: { repo: string; letter: st
   );
 }
 
+
+// ---- BL-61: what is left out of the list, and what it will unlock (two folds) ----
+// Their titles sit on the "Run list" heading row (room there, so the top batch box stays on the first screen); an open
+// fold's lines show under the list.
+
+export const FOLD_LEFT_KEY = 'backlogkit.fold.run-left-out';
+export const FOLD_UNSTICK_KEY = 'backlogkit.fold.run-unstick';
+/** The page's words never use "Ready" as a label (one vocabulary, BL-14): this is the owner's "ready, not in the list". */
+export const LEFT_OUT_TITLE = 'Can be built, not in the list';
+export const LEFT_OUT_HELP = 'Batches the runner could build that are not on this list, so it will not build them.';
+export const LEFT_OUT_NONE = 'Every batch that can be built is in the list.';
+export const LEFT_OUT_SELF = "backlogkit's own batches are not here: the runner never builds them. Build them in a normal Claude Code chat.";
+export const UNSTICK_TITLE = 'Will come unstuck';
+export const UNSTICK_HELP = 'Stuck items that this list frees: everything they wait for is built, or is built by a line of this list.';
+export const UNSTICK_NONE = 'Nothing on this list frees a stuck item.';
+
+function readFold(key: string): boolean {
+  try {
+    return localStorage.getItem(key) === 'open';
+  } catch {
+    return false;
+  }
+}
+
+/** A fold's open or closed, remembered in this browser (closed by default). */
+function useFold(key: string): [boolean, () => void] {
+  const [open, setOpen] = useState(() => readFold(key));
+  const toggle = () => {
+    const next = !open;
+    setOpen(next);
+    try {
+      localStorage.setItem(key, next ? 'open' : 'closed');
+    } catch {
+      // storage blocked: remembered until the page is reloaded
+    }
+  };
+  return [open, toggle];
+}
+
+function FoldHead({ testId, title, count, help, open, toggle }: { testId: string; title: string; count: number; help: string; open: boolean; toggle: () => void }) {
+  return (
+    <button type="button" className={`run-fold-head${open ? ' is-open' : ''}`} data-testid={testId} data-open={open || undefined} aria-expanded={open} title={help} onClick={toggle}>
+      <span aria-hidden="true">{open ? '▾' : '▸'}</span> {title} <span className="muted count">({count})</span>
+    </button>
+  );
+}
+
+/** BL-61: the folds' state and what they show, from what the page has already loaded (no new request). */
+function useRunListFolds(unstick: ReturnType<typeof willUnstick>) {
+  const ctx = useRunList();
+  const left = useFold(FOLD_LEFT_KEY);
+  const un = useFold(FOLD_UNSTICK_KEY);
+  const out = useMemo(() => (ctx ? leftOut(ctx.data, ctx.list, ctx.sort) : { batches: [], self: 0 }), [ctx]);
+  const openStuck = () => document.getElementById('lane-stuck')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const heads = (
+    <span className="run-fold-heads" data-testid="run-folds">
+      <FoldHead testId="fold-left-out" title={LEFT_OUT_TITLE} count={out.batches.length} help={LEFT_OUT_HELP} open={left[0]} toggle={left[1]} />
+      <FoldHead testId="fold-unstick" title={UNSTICK_TITLE} count={unstick.items.length} help={UNSTICK_HELP} open={un[0]} toggle={un[1]} />
+      {unstick.more > 0 && (
+        <button type="button" className="linkish run-fold-more" data-testid="unstick-more" title="Go to Stuck" onClick={openStuck}>
+          {unstick.more} more stuck {unstick.more === 1 ? 'item waits' : 'items wait'} for things that are not in this list
+        </button>
+      )}
+    </span>
+  );
+  const bodies = (left[0] || un[0]) && <FoldBodies out={out} unstick={unstick} left={left[0]} un={un[0]} />;
+  return { heads, bodies };
+}
+
+/** BL-61: the open folds' lines. Everyone sees them; the buttons are the owner's (unlocked). */
+function FoldBodies({ out, unstick, left, un }: { out: ReturnType<typeof leftOut>; unstick: ReturnType<typeof willUnstick>; left: boolean; un: boolean }) {
+  const ctx = useRunList();
+  const o = useOwner();
+  if (!ctx) return null;
+  const { list, save, busy } = ctx;
+  const can = o.unlocked;
+  return (
+    <div className="run-fold-bodies">
+      {left && (
+        <div className="run-fold-body" data-testid="fold-left-out-body">
+          <h4>
+            {LEFT_OUT_TITLE} <span className="muted count">({out.batches.length})</span>
+          </h4>
+          {out.batches.length ? (
+            <ul className="run-fold-list">
+              {out.batches.map((b) => (
+                <li key={b.key} data-testid="left-out" data-key={b.key}>
+                  <span data-testid="left-out-label">{b.label}</span>
+                  {can && (
+                    <button type="button" className="move" data-testid="left-out-add" disabled={busy} title="Put this batch at the bottom of the run list" onClick={() => void save(addEntry(list, b.entry), `${b.label} is on the run list now, ${nth(list.length + 1)}.`)}>
+                      Add
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="muted run-fold-empty" data-testid="left-out-none">{LEFT_OUT_NONE}</p>
+          )}
+          {out.self > 0 && <p className="muted run-fold-note" data-testid="left-out-self">{LEFT_OUT_SELF}</p>}
+        </div>
+      )}
+      {un && (
+        <div className="run-fold-body" data-testid="fold-unstick-body">
+          <h4>
+            {UNSTICK_TITLE} <span className="muted count">({unstick.items.length})</span>
+          </h4>
+          {unstick.items.length ? (
+            <ul className="run-fold-list">
+              {unstick.items.map((u) => {
+                const unlocker = unlockerName(list[u.line - 1]!);
+                return (
+                  <li key={`${u.repo}:${u.id}`} className={u.warn ? 'run-fold-warn' : ''} data-testid="unstick" data-warn={u.warn ?? undefined}>
+                    <span data-testid="unstick-text">{u.text}</span>
+                    {u.warn === 'before' && (
+                      <>
+                        <span className="run-fold-why" data-testid="unstick-why">⚠ It is built before the thing it waits for.</span>
+                        {can && (
+                          <button type="button" className="move" data-testid="unstick-fix" disabled={busy} onClick={() => void save(placeAfter(list, u.ownKey, u.unlockerKey), `${u.ownName} is below ${unlocker} now, so it is built after the thing it waits for.`)}>
+                            Move {u.ownName} below {unlocker}
+                          </button>
+                        )}
+                      </>
+                    )}
+                    {u.warn === 'missing' && (
+                      <>
+                        <span className="run-fold-why" data-testid="unstick-why">⚠ Its own batch, {u.ownName}, is not in the list, so it is not built.</span>
+                        {can && (
+                          <button type="button" className="move" data-testid="unstick-add" disabled={busy} title={`Put ${u.ownName} right below line ${u.line}`} onClick={() => void save(insertAfter(list, u.ownEntry, u.unlockerKey), `${u.ownName} is on the run list now, right below line ${u.line}.`)}>
+                            Add
+                          </button>
+                        )}
+                      </>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <p className="muted run-fold-empty" data-testid="unstick-none">{UNSTICK_NONE}</p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

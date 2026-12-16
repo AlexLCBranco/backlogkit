@@ -5,7 +5,7 @@
 import type { Data, Project } from './types';
 import { batchesOf, readyMembers, waitReason, type Batch } from './batches';
 import { sortProjects, type SortKey } from './sort';
-import { codeIndex, type CodeIndex } from './waits';
+import { asksOwner, blockedIds, codeIndex, type CodeIndex } from './waits';
 import { runEntryKey, runListLine, type RunEntry } from '../lib/run-list.mjs';
 
 export type { RunEntry } from '../lib/run-list.mjs';
@@ -78,9 +78,10 @@ const shortName = (v: RunEntryView) => (v.entry.letter ? `${v.entry.repo} Batch 
  * BL-57: one sentence, what the runner would do if started now. The runner builds exactly the entries whose view is
  * "ready", in order, and skips every other one (built, blocked, gone, backlogkit's own), so this counts those.
  */
-export function runNowSentence(views: RunEntryView[]): string {
+export function runNowSentence(views: RunEntryView[], later: ReadonlySet<string> = new Set()): string {
   if (!views.length) return RUN_NOW_EMPTY;
-  const ready = views.filter((v) => v.state === 'ready');
+  // BL-61: a stuck line that a line above it unsticks is built too: the runner reads main again before each line.
+  const ready = views.filter((v) => v.state === 'ready' || (v.state === 'blocked' && later.has(v.key)));
   if (!ready.length) return RUN_NOW_NONE;
   const skipped = views.length - ready.length;
   const n = ready.length;
@@ -175,3 +176,127 @@ export function addAll(data: Data, list: RunEntry[], sort: SortKey): RunEntry[] 
   for (const { repo, batch } of pageBatches(data, sort)) if (!addProblem(data, repo, batch, index)) out = addEntry(out, entryOf(repo, batch));
   return out;
 }
+
+// ---- BL-61: what is left out of the list, and what the list will unlock ----
+
+/** Moves the entry `key` to just below the entry `after` (the list is unchanged when either is missing). */
+export function placeAfter(list: RunEntry[], key: string, after: string): RunEntry[] {
+  const e = list.find((x) => runEntryKey(x) === key);
+  if (!e || !list.some((x) => runEntryKey(x) === after)) return list;
+  const rest = list.filter((x) => runEntryKey(x) !== key);
+  const at = rest.findIndex((x) => runEntryKey(x) === after);
+  return [...rest.slice(0, at + 1), e, ...rest.slice(at + 1)];
+}
+
+/** Puts `e` just below the entry `after` (at the bottom when `after` is not on the list); unchanged when `e` is on it. */
+export function insertAfter(list: RunEntry[], e: RunEntry, after: string): RunEntry[] {
+  if (hasEntry(list, e)) return list;
+  const at = list.findIndex((x) => runEntryKey(x) === after);
+  return at < 0 ? [...list, e] : [...list.slice(0, at + 1), e, ...list.slice(at + 1)];
+}
+
+export interface LeftOut {
+  entry: RunEntry;
+  key: string;
+  /** "rotationkit · Batch K · RK-37, RK-38, RK-39", in the Run list's own wording. */
+  label: string;
+}
+
+/**
+ * BL-61 "Ready, not in the list": every batch the runner could build (an item that is not stuck, nothing that makes
+ * the list refuse it) that is not a line of the Run list, in page order. `self` counts backlogkit's own batches left
+ * out (the runner never builds them), for one quiet line.
+ */
+export function leftOut(data: Data, list: RunEntry[], sort: SortKey): { batches: LeftOut[]; self: number } {
+  const index = codeIndex(data);
+  const batches: LeftOut[] = [];
+  let self = 0;
+  for (const { repo, batch } of pageBatches(data, sort)) {
+    const entry = entryOf(repo, batch);
+    if (hasEntry(list, entry)) continue;
+    if (isSelf(repo)) {
+      self++;
+      continue;
+    }
+    if (addProblem(data, repo, batch, index)) continue;
+    batches.push({ entry, key: runEntryKey(entry), label: entryLabel(repo, batch.letter, entry.ids) });
+  }
+  return { batches, self };
+}
+
+export type UnstickWarn = 'before' | 'missing' | null;
+export interface Unstick {
+  repo: string;
+  id: string;
+  /** The IDs it waits for that a line of the list builds (the ones already built are left out). */
+  waits: string[];
+  /** The last line (1 = top) of the list that builds one of them: it is free after that line. */
+  line: number;
+  /** That line's entry key. */
+  unlockerKey: string;
+  unlockerLabel: string;
+  /** "rotationkit Batch M", or "rotationkit RK-42" for an item with no batch: its own batch, as a sentence names it. */
+  ownName: string;
+  /** Its own batch's entry: the line on the list, or the one "Add" puts there. */
+  ownEntry: RunEntry;
+  ownKey: string;
+  /** Its own batch's line on the list (1 = top); null when it is not on the list. */
+  ownLine: number | null;
+  /** before: its own batch is built before the thing it waits for; missing: its own batch is not on the list. */
+  warn: UnstickWarn;
+  /** "rotationkit RK-42 · waits for RK-37 · built by line 3 of this list". */
+  text: string;
+}
+
+/**
+ * BL-61 "Will come unstuck": every stuck Ready item whose Blocked line asks nothing ("?") and waits only for items that
+ * are built or that a line of the list builds (at least one of them). more = the other stuck items that ask nothing:
+ * they wait for something that is not on the list and not built.
+ */
+export function willUnstick(data: Data, list: RunEntry[], sort: SortKey): { items: Unstick[]; more: number } {
+  const index = codeIndex(data);
+  const views = list.map((e) => runEntryView(data, e, index));
+  const lineOf = new Map<string, number>(); // ID → the line (0-based) that builds it
+  views.forEach((v, n) => {
+    if (v.state === 'ready') for (const id of v.ids) if (!lineOf.has(id)) lineOf.set(id, n);
+  });
+  const items: Unstick[] = [];
+  let more = 0;
+  for (const p of sortProjects(data.projects, sort)) {
+    const members = readyMembers(p, index);
+    const batches = batchesOf(members);
+    for (const m of members) {
+      if (!m.blocked || m.readyAgain || !m.id || asksOwner(m.blockedText)) continue;
+      const ids = blockedIds(m.blockedText, m.id);
+      const built = (id: string) => (index.get(id)?.built.length ?? 0) > 0;
+      const inList = ids.filter((id) => !built(id) && lineOf.has(id));
+      if (!ids.length || ids.some((id) => !built(id) && !lineOf.has(id)) || !inList.length) {
+        more++;
+        continue;
+      }
+      const at = Math.max(...inList.map((id) => lineOf.get(id)!));
+      const b = batches.find((x) => x.items.includes(m))!;
+      const ownEntry: RunEntry = b.open.length ? entryOf(p.repo, b) : { repo: p.repo, letter: b.letter, ids: b.letter ? b.items.map((i) => i.id).filter((i): i is string => !!i) : [m.id] };
+      const ownAt = list.findIndex((e) => e.repo.toLowerCase() === p.repo.toLowerCase() && batchOfEntry(batches, e) === b);
+      const warn: UnstickWarn = ownAt < 0 ? 'missing' : ownAt < at ? 'before' : null;
+      items.push({
+        repo: p.repo,
+        id: m.id,
+        waits: inList,
+        line: at + 1,
+        unlockerKey: views[at]!.key,
+        unlockerLabel: views[at]!.label,
+        ownName: b.letter ? `${p.repo} Batch ${b.letter}` : `${p.repo} ${m.id}`,
+        ownEntry,
+        ownKey: runEntryKey(ownEntry),
+        ownLine: ownAt < 0 ? null : ownAt + 1,
+        warn,
+        text: `${p.repo} ${m.id} · waits for ${inList.join(', ')} · built by line ${at + 1} of this list`,
+      });
+    }
+  }
+  return { items, more };
+}
+
+/** "Batch K", or the item's ID for a batch with no letter: how a warning names the batch that unlocks it. */
+export const unlockerName = (e: RunEntry) => (e.letter ? `Batch ${e.letter}` : (e.ids[0] ?? ''));
