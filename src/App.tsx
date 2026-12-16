@@ -168,11 +168,14 @@ export function Card({ p, onOpen, sort, unblock = 0 }: { p: Project; onOpen?: ()
           <span className="nw">{dash(p.latestVersion && `v${p.latestVersion}`)}</span> · <span className="nw">{dash(p.devices?.join(', '))}</span> ·{' '}
           <span className="nw">pushed {dash(day(p.github?.pushedAt ?? null))}</span> · <span className="nw">built {dash(p.latestBuiltDate)}</span>
         </span>{' '}
-        · <SiteLinks p={p} link={<ExtLink href={p.url}>{p.url?.replace(/^https?:\/\//, '')}</ExtLink>} /> ·{' '}
-        <span data-testid="repo-link"><ExtLink href={p.github?.url ?? null}>repo</ExtLink></span>
+        · <span data-testid="repo-link"><ExtLink href={p.github?.url ?? null}>repo</ExtLink></span>
         {p.github && (p.github.private || p.github.archived) && (
           <span className="muted"> ({[p.github.private && 'private', p.github.archived && 'archived'].filter(Boolean).join(', ')})</span>
         )}
+      </p>
+      {/* BL-60: the sites on a line of their own (one site, or private and public), then what only one of them has. */}
+      <p className="meta sites-line" data-testid="sites-line">
+        <SiteLinks p={p} link={<ExtLink href={p.url}>{p.url?.replace(/^https?:\/\//, '')}</ExtLink>} />
       </p>
       <SitesFolds p={p} />
       <p className="counts" data-testid="counts">

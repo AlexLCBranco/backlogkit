@@ -535,7 +535,8 @@ button.run-add.is-on { color: var(--ok); }
 .site-link { color: var(--accent); white-space: nowrap; }
 .site-off { color: var(--muted); white-space: nowrap; }
 .sites-error { color: var(--warn); }
-.sites-folds { margin: 0 0 8px; font-size: 13px; }
+.card .meta.sites-line { margin-top: -4px; }
+.sites-folds { margin: -4px 0 8px; font-size: 13px; }
 .sites-fold > summary { cursor: pointer; color: #c9ced8; }
 .sites-fold ul { margin: 4px 0 4px 18px; padding: 0; }
 .tag.sites-tag { margin-left: 6px; font-size: 11.5px; padding: 0 6px; color: #e0b8ff; border-color: #503a66; }

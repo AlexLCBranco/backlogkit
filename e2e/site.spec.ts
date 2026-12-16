@@ -338,6 +338,9 @@ test.describe('mocked GitHub', () => {
     await expect(demo).not.toContainText('Backlog changed');
     const meta = (await demo.getByTestId('meta').boundingBox())!;
     expect(meta.height).toBeLessThan(45); // a line or two, not a block of rows
+    // BL-60: the site link is on its own short line, so it never makes the meta line wrap
+    await expect(demo.getByTestId('sites-line')).toHaveText('One site: demo.vercel.app');
+    expect((await demo.getByTestId('sites-line').boundingBox())!.height).toBeLessThan(25);
     const alpha = page.getByTestId('card-alpha');
     await expect(alpha.getByTestId('meta-line')).toHaveText('— · — · pushed 2026-11-17 · built —');
     await expect(alpha.getByTestId('live-link')).toHaveText('—');
