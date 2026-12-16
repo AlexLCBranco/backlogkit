@@ -3,8 +3,8 @@
 The build runner's last check of the PC (`scripts\build-runner.cmd --check`, or any run). The runner writes this file; BacklogKit shows it in the Run list box.
 Repo names and plain reasons only: never a folder path or anything else from the PC.
 
-Checked: 2026-12-16T02:22:36.915Z
-Model: Opus 5.5, Medium (accepted by Claude Code)
+Checked: 2026-12-16T02:22:42.524Z
+Model: this PC's default model, Huge effort (refused by Claude Code: the runner starts no session)
 On the run list: bettracker, footykit, selfchat, calendarkit, rotationkit, gauntlet
 
 - alpha: ready
