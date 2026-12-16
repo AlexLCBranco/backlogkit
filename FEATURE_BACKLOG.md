@@ -9,27 +9,6 @@ results in one line). Everything automatable is tested automatically; no manual 
 
 ## Ready
 
-### BL-58 — BacklogKit shows whether the PC is ready for the runner
-**In short:** The Run list box shows the runner's last check of your PC ("PC ready, checked today 21:40", or "Not ready: selfchat has no folder in the runner's config"), so you know before you double-click whether it will start at all.
-**Batch:** B
-
-From Claude chat, 2026-12-15 (the owner: "both"). The runner starts nothing when a repo on the run list has no folder in `build-runner.config.json`, or its folder does not exist, is not on `main`, or has changes that are not committed (`listProblems` / `folderProblem` in `scripts/build-runner.ts`). Today only the runner's window says so; the site and Claude chat can't see the PC.
-
-- Every run and every `--dry-run` (run list mode and `--all`) ends its checks by saving the result to this repo on GitHub as `RUNNER_CHECK.md`: the time, and one line per repo in the config and per repo on the run list: ready, or the same plain sentence the runner prints. Also the model and effort from the config (BL-54), and whether they passed their check.
-- This repo is public: write repo names and reasons only, never a folder path, a user name or anything else from the PC.
-- This is a push by the runner (today it never pushes). Keep it to this one file, straight to `main`; if the push fails, say so in one line and go on, never stop a run for it. A commit that only changes `RUNNER_CHECK.md` must not redeploy the site or run CI (same rule as `RUN_LIST.md`: `vercel.json` ignoreCommand, `scripts/ignore-build.mjs`). If BL-56 (`RUNS.md`) is built too, the two files are separate and both are on that ignore list.
-- `scripts/build-runner.cmd --check`: only does this check and saves it, starts no session, a few seconds. Say so in the .cmd's comment and in README.
-- The site reads the file in the same /api/projects answer (no extra request) and shows one line in the Run list box, replacing BL-57's "BacklogKit can't see your PC" line:
-  - "PC ready for every repo on the list · checked today 21:40"
-  - "PC not ready: <repo>: <reason> · checked today 21:40" in the warning style, one line per repo with a problem.
-  - a repo on the run list that the last check did not cover (added to the config or the list later): "<repo>: not checked yet. Run the check."
-  - no file yet: "The PC has not been checked yet. Run `scripts\build-runner.cmd --check`, or just start a run."
-- It always says when the check was made and that it is the last thing the runner reported, not a live view (CLAUDE.md: anything the site cannot know is said in plain words, never guessed). Older than 24 hours: the time turns into "checked 2 days ago", in the warning style.
-- BL-45 / BL-50 hold here too: one line, the batch boxes stay on the first screen.
-
-Tests (automatic): the runner writes the right lines for ready, no folder in the config, folder missing, not on main, uncommitted changes (throwaway repos, stand-in claude), never writes a path, `--check` starts no session, a failed push does not stop a run; a commit that only changes `RUNNER_CHECK.md` is ignored by the build; the site shows ready, not ready with the reason, "not checked yet" for a repo the check did not cover, the no-file text, and the old-check wording.
-**Estimate:** build ~35–50 min · suite ~5 min
-
 ### BL-59 — A "Start the runner" button in the Run list box
 **In short:** The Run list box gets a "Start the runner" button: one click (and "Open" in the browser's question) starts the run on your PC, so you no longer go find build-runner.cmd in the folder.
 **Batch:** B

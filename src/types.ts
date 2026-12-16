@@ -2,6 +2,7 @@
 import type { AddedToday } from '../lib/added.mjs';
 import type { GoPublic } from '../lib/go-public.mjs';
 import type { RunList } from '../lib/run-list.mjs';
+import type { RunnerCheck } from '../lib/runner-check.mjs';
 import type { BuiltDay, Counts, Idea, Report, Section, SuiteRecord } from '../lib/lists.mjs';
 
 export type { GoPublic, GoPublicStep } from '../lib/go-public.mjs';
@@ -61,6 +62,8 @@ export interface Data {
   snapshot?: { readable: boolean; ideas: boolean; since: string | null };
   /** BL-55: RUN_LIST.md here: the batches the build runner builds, in order. Missing on old answers = empty. */
   runList?: { file: boolean } & RunList;
+  /** BL-58: the build runner's last check of the PC (RUNNER_CHECK.md); null = never checked. */
+  runnerCheck?: RunnerCheck | null;
   projects: Project[];
   /** One-click moves are set up on the server (BL-11: OWNER_PASSWORD and GITHUB_WRITE_TOKEN). */
   canMove?: boolean;

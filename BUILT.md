@@ -5,6 +5,8 @@ New entries name their backlog ID (see CLAUDE.md, "Feature backlog, built list a
 Suite time: last ~3.6 min (2026-12-15) · longest ~3.6 min (2026-12-15)
 
 ## 2026-12-15
+- BL-58 — BacklogKit shows whether the PC is ready for the runner (v1.55.0) (took 14 min, suite 3.6 min)
+  The Run list box has a line from the runner's last check of your PC: "PC ready for every repo on the list · checked today 21:40", or per repo why not (no folder in the config, not on main, changes not committed), with when it was checked and the check command to copy; `build-runner.cmd --check` does only that check.
 - BL-57 — The Run list box says in words what a double-click would build right now (v1.54.0) (took 10 min, suite 3.6 min)
   On top of the Run list one sentence says what the runner would build if started now (or that it builds nothing, with the "Add every batch" button beside it), a muted line says what the site can't promise, and every batch not on the list says "Not on the run list: the runner will not build it."
 - BL-55 — Run list: pick the batches in BacklogKit, and the build runner builds exactly those, in that order (v1.53.0) (took 19 min, suite 3.2 min)

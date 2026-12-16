@@ -5,6 +5,8 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
 import { useOwner } from './owner';
 import { Info } from './SessionsToRun';
+import { CopyButton } from './CopyButton';
+import { CHECK_COMMAND, PC_NOT_LIVE, pcLines } from './pcCheck';
 import type { Data } from './types';
 import type { SortKey } from './sort';
 import { codeIndex } from './waits';
@@ -152,8 +154,37 @@ export function RunListBox() {
       <p className="run-next">
         <span data-testid="run-start">{RUN_START}</span> <span className="muted run-cant-see" data-testid="run-cant-see">{RUN_CANT_SEE}</span>
       </p>
-      <p className="muted run-cant-promise" data-testid="run-cant-promise">{RUN_CANT_PROMISE}</p>
+      {/* BL-58: the runner's last check of the PC, for the repos on the list now, on the same row (BL-45 / BL-50: the batch boxes stay on the first screen). */}
+      <div className="run-foot">
+        <span className="muted run-cant-promise" data-testid="run-cant-promise">{RUN_CANT_PROMISE}</span>
+        <PcCheck />
+      </div>
+
     </section>
+  );
+}
+
+/** BL-58: whether the PC is ready, from the runner's last check; a warning comes with the check command to copy. */
+function PcCheck() {
+  const ctx = useRunList();
+  if (!ctx) return null;
+  const lines = pcLines(ctx.data.runnerCheck, ctx.list.map((e) => e.repo));
+  const warn = lines.some((l) => l.warn);
+  return (
+    <span className="run-pc" data-testid="pc-check" title={PC_NOT_LIVE}>
+      {lines.map((l, n) => (
+        <span key={n} className={`run-pc-line${l.warn ? ' run-pc-warn' : ''}`} data-testid="pc-line" data-warn={l.warn || undefined}>
+          {l.text}
+          {n === lines.length - 1 && (
+            <>
+              {' '}
+              <span className="muted run-pc-live" data-testid="pc-not-live">({PC_NOT_LIVE})</span>
+              {warn && <CopyButton text={CHECK_COMMAND} label={`Copy the check command: ${CHECK_COMMAND}`} />}
+            </>
+          )}
+        </span>
+      ))}
+    </span>
   );
 }
 

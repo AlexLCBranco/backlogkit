@@ -18,8 +18,8 @@ export const RUN_CANT_SEE = "This page can't see whether the runner is running."
 // BL-57: what a double-click would build right now, from the same entry views the box shows (and the runner uses).
 export const RUN_NOW_EMPTY = 'If you start the runner now it builds nothing: the run list is empty.';
 export const RUN_NOW_NONE = "If you start the runner now it builds nothing: every batch on the list is built or can't be built now.";
-/** BL-57: the two things the site can't promise (BL-58 replaces the second with a real check). */
-export const RUN_CANT_PROMISE = "A batch that does not ship stops that repo's later batches. BacklogKit can't see your PC: the runner starts nothing if a repo's folder is missing from its config or has changes that are not committed.";
+/** BL-57: what the site can't promise. BL-58: whether the PC is ready is the runner's check (pcCheck.ts). */
+export const RUN_CANT_PROMISE = "A batch that does not ship stops that repo's later batches.";
 export const NOT_ON_RUN_LIST = 'Not on the run list: the runner will not build it.';
 
 type Member = ReturnType<typeof readyMembers>[number];

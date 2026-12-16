@@ -1,0 +1,45 @@
+// BL-58: the line in the Run list box that says whether the PC is ready for the runner, from the runner's last check
+// (RUNNER_CHECK.md, in the /api/projects answer). It is the last thing the runner reported, never a live view, and it
+// always says when that was.
+import type { RunnerCheck } from '../lib/runner-check.mjs';
+import { SELF_REPO } from './runList';
+
+export const CHECK_COMMAND = 'scripts\\build-runner.cmd --check';
+export const PC_NO_CHECK = `The PC has not been checked yet. Run ${CHECK_COMMAND}, or just start a run.`;
+export const PC_NOT_LIVE = "the runner's last report, not live";
+
+const DAY = 86_400_000;
+const hm = (d: Date) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+const dayStart = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+
+/** "today 21:40", "yesterday 21:40", or past 24 hours "2 days ago" (old: shown as a warning). */
+export function checkedWhen(checkedAt: string, now = new Date()): { text: string; old: boolean } {
+  const at = new Date(checkedAt);
+  const age = now.getTime() - at.getTime();
+  if (age > DAY) {
+    const days = Math.max(1, Math.floor(age / DAY));
+    return { text: `${days} ${days === 1 ? 'day' : 'days'} ago`, old: true };
+  }
+  return { text: `${dayStart(at) < dayStart(now) ? 'yesterday' : 'today'} ${hm(at)}`, old: false };
+}
+
+export interface PcLine { text: string; warn: boolean }
+
+/**
+ * The box's PC lines for the repos on the run list now: one "ready" line, or one warning line per repo with a problem
+ * (not ready, or not covered by the last check). No check yet: the no-check line.
+ */
+export function pcLines(check: RunnerCheck | null | undefined, listRepos: string[], now = new Date()): PcLine[] {
+  if (!check) return [{ text: PC_NO_CHECK, warn: true }];
+  const when = checkedWhen(check.checkedAt, now);
+  const at = `checked ${when.text}`;
+  const repos = [...new Map(listRepos.filter((r) => r.toLowerCase() !== SELF_REPO).map((r) => [r.toLowerCase(), r])).values()];
+  const problems: PcLine[] = [];
+  for (const repo of repos) {
+    const r = check.repos.find((x) => x.repo.toLowerCase() === repo.toLowerCase());
+    if (!r) problems.push({ text: `${repo}: not checked yet. Run the check. · last ${at}`, warn: true });
+    else if (r.state !== 'ready' && r.state !== 'own') problems.push({ text: `PC not ready: ${repo}: ${r.reason ?? 'the runner could not say why'} · ${at}`, warn: true });
+  }
+  if (problems.length) return problems;
+  return [{ text: repos.length ? `PC ready for every repo on the list · ${at}` : `PC checked ${when.text} · the run list is empty`, warn: when.old }];
+}

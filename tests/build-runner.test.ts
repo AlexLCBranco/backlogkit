@@ -7,7 +7,8 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parseRunList } from '../lib/run-list.mjs';
 import { SELF_REFUSAL } from '../src/runList';
-import { RUN_LIST_EMPTY, dryRunList, runList, runListSummary } from '../scripts/build-runner';
+import { RUN_LIST_EMPTY, checkModelPart, dryRunList, pcCheck, runList, runListSummary } from '../scripts/build-runner';
+import { parseRunnerCheck, runnerCheckText } from '../lib/runner-check.mjs';
 import { checkModel, claudeArgs, claudeExec, claudeRunner, dryRun, modelName, modelSummary, modelText, prepare, sameModel, lastWords, readConfig, runAll, saysLimit, sessionWords, summaryText, topBatch, type RunnerConfig } from '../scripts/build-runner';
 
 const STUB = resolve(__dirname, 'build-runner-stub.mjs');
@@ -454,5 +455,96 @@ describe('build runner: the run list (BL-55)', () => {
     const out = cmd('--dry-run');
     expect(out).toContain('1. alpha · Batch B · AL-2: would be built (AL-2). It would be told: Build Batch B.');
     expect(existsSync(stubLog)).toBe(false);
+  }, 90_000);
+});
+
+// BL-58: the runner's check of the PC, saved to this repo's main as RUNNER_CHECK.md (throwaway repos, stand-in claude).
+describe('build runner: the PC check (BL-58)', () => {
+  const tsx = resolve('node_modules/tsx/dist/cli.mjs');
+  const cmdIn = (file: string, kit: string, ...flags: string[]) =>
+    execFileSync(process.execPath, [tsx, resolve('scripts/build-runner.ts'), file, `--run-list=${kit}`, ...flags], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  const onMain = (name: string) => git(root, '--git-dir', join(root, `${name}-origin.git`), 'show', 'main:RUNNER_CHECK.md');
+  const pushList = (text: string) => {
+    const other = join(root, 'kit-other');
+    if (!existsSync(other)) git(root, 'clone', '-q', join(root, 'kit-origin.git'), other);
+    git(other, 'pull', '-q', 'origin', 'main');
+    writeFileSync(join(other, 'RUN_LIST.md'), text);
+    git(other, 'add', '-A');
+    git(other, 'commit', '-qm', 'run list');
+    git(other, 'push', '-q', 'origin', 'main');
+  };
+
+  it('one line per repo: ready, no folder in the config, folder missing, not on main, changes not committed; never a path', () => {
+    const ready = makeRepo('ready', backlogOf(item('RE-1', 'A')));
+    const branch = makeRepo('branchy', backlogOf(item('BR-1', 'A')));
+    git(branch, 'checkout', '-q', '-b', 'side');
+    const dirty = makeRepo('dirty', backlogOf(item('DI-1', 'A')));
+    writeFileSync(join(dirty, 'new.txt'), 'x');
+    const config: RunnerConfig = { repos: [{ folder: ready }, { folder: branch }, { folder: dirty }, { folder: join(root, 'gone') }], model: 'claude-opus-5-5', effort: 'medium' };
+    const list = parseRunList('- ready Batch A: RE-1\n- selfchat Batch D: SC-44\n- backlogkit Batch A: BL-1\n').entries;
+    const check = pcCheck(config, list, checkModelPart(config, true), root, new Date('2026-12-15T21:40:00Z'));
+    const text = runnerCheckText(check);
+    expect(text).toContain('Checked: 2026-12-15T21:40:00.000Z\nModel: Opus 5.5, Medium (accepted by Claude Code)\nOn the run list: ready, selfchat\n\n- ready: ready\n- branchy: not ready: the folder is not on main\n- dirty: not ready: the folder has changes that are not committed\n- gone: not ready: the folder does not exist\n- selfchat: not ready: no folder in the runner\'s config\n');
+    expect(text).not.toContain(root);
+    expect(text).not.toContain(tmpdir());
+    expect(text).not.toMatch(/[A-Za-z]:\\|\/Users\/|\/tmp\//);
+    const back = parseRunnerCheck(text)!;
+    expect(back.repos.find((r) => r.repo === 'selfchat')).toEqual({ repo: 'selfchat', state: 'no-config', reason: "no folder in the runner's config" });
+    expect(back.listed).toEqual(['ready', 'selfchat']);
+    expect(back.modelState).toBe('accepted');
+    expect(checkModelPart({}, null)).toEqual({ text: "this PC's default model", state: 'default' });
+    expect(checkModelPart({ model: 'opus' }, false).state).toBe('refused');
+  });
+
+  it('--check saves the check to main without touching the folder, and starts no session', () => {
+    const kit = makeRepo('kit', backlogOf());
+    const a = makeRepo('alpha', backlogOf(item('AL-1', 'A')));
+    pushList('# Run list\n\n- alpha Batch A: AL-1\n');
+    const file = join(root, 'config.json');
+    writeFileSync(file, JSON.stringify({ repos: [{ folder: a }], claude: [process.execPath, STUB] }));
+    const head = git(kit, 'rev-parse', 'HEAD');
+    const out = cmdIn(file, kit, '--check');
+    expect(out).toContain('PC check: alpha: ready');
+    expect(out).toContain('Saved the PC check to GitHub (RUNNER_CHECK.md).');
+    expect(out).toContain('Check done. No session was started.');
+    expect(existsSync(stubLog)).toBe(false); // no session (no model set, so not even the model check)
+    expect(onMain('kit')).toContain('On the run list: alpha\n\n- alpha: ready');
+    expect(git(kit, 'rev-parse', 'HEAD')).toBe(head); // the clone's folder and branch are left alone
+    expect(git(kit, 'status', '--porcelain')).toBe('');
+    // with a model set: only the model check runs, never a build session
+    writeFileSync(file, JSON.stringify({ repos: [{ folder: a }], claude: [process.execPath, STUB], model: 'claude-opus-5-5' }));
+    cmdIn(file, kit, '--check');
+    const asked = readFileSync(stubLog, 'utf8').trim().split('\n').map((l) => (JSON.parse(l) as { args: string[] }).args.at(-1));
+    expect(asked.every((p) => p === '--help' || p === 'Reply with the word OK.')).toBe(true);
+    expect(onMain('kit')).toContain('Model: Opus 5.5 (accepted by Claude Code)');
+  }, 90_000);
+
+  it('a run and a dry run save the check too; an empty list still saves it', () => {
+    const kit = makeRepo('kit', backlogOf());
+    const a = makeRepo('alpha', backlogOf(item('AL-1', 'A')));
+    const file = join(root, 'config.json');
+    writeFileSync(file, JSON.stringify({ repos: [{ folder: a }], claude: [process.execPath, STUB] }));
+    expect(cmdIn(file, kit)).toContain('The run list is empty.');
+    expect(onMain('kit')).toContain('On the run list: (empty)\n\n- alpha: ready');
+    pushList('# Run list\n\n- alpha Batch A: AL-1\n');
+    writeFileSync(join(a, 'wip.txt'), 'x');
+    expect(cmdIn(file, kit, '--dry-run')).toContain('A real run would start nothing: alpha: The folder has changes that are not committed.');
+    expect(onMain('kit')).toContain('- alpha: not ready: the folder has changes that are not committed');
+  }, 90_000);
+
+  it('a failed push is one line, and the run goes on and builds', () => {
+    const kit = makeRepo('kit', backlogOf());
+    const a = makeRepo('alpha', backlogOf(item('AL-1', 'A')));
+    pushList('# Run list\n\n- alpha Batch A: AL-1\n');
+    // GitHub refuses the push (a hook in the "GitHub" repo), but fetching still works
+    const hook = join(root, 'kit-origin.git', 'hooks', 'pre-receive');
+    writeFileSync(hook, '#!/bin/sh\necho "refused for the test" >&2\nexit 1\n', { mode: 0o755 });
+    const file = join(root, 'config.json');
+    writeFileSync(file, JSON.stringify({ repos: [{ folder: a }], claude: [process.execPath, STUB] }));
+    process.env.STUB_MODE = 'ship';
+    const out = cmdIn(file, kit);
+    expect(out).toMatch(/Could not save the PC check to GitHub \(RUNNER_CHECK\.md\): .* The run goes on\./);
+    expect(out).toContain('1. alpha · Batch A · AL-1: built');
+    expect(() => onMain('kit')).toThrow();
   }, 90_000);
 });

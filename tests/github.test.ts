@@ -113,7 +113,7 @@ describe('loadAll: UNASSIGNED_IDEAS.md (BL-7)', () => {
   it('a failed read is a notice, the rest still loads', async () => {
     const { d } = await load({ repos, files, fails: { backlogkit: 500 }, projectsJson: projectsJson(entries) });
     expect(d.unassigned).toEqual({ file: false, ideas: [] });
-    expect(d.problems).toEqual(['UNASSIGNED_IDEAS.md not read: backlogkit/UNASSIGNED_IDEAS.md: HTTP 500', 'RUN_LIST.md not read: backlogkit/RUN_LIST.md: HTTP 500']);
+    expect(d.problems).toEqual(['UNASSIGNED_IDEAS.md not read: backlogkit/UNASSIGNED_IDEAS.md: HTTP 500', 'RUN_LIST.md not read: backlogkit/RUN_LIST.md: HTTP 500', 'RUNNER_CHECK.md not read: backlogkit/RUNNER_CHECK.md: HTTP 500']);
     expect(d.projects.find((p) => p.repo === 'demo')!.counts.planned).toBe(3);
   });
 });

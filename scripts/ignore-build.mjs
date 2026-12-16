@@ -5,8 +5,9 @@
 import { execFileSync } from 'node:child_process'
 import { pathToFileURL } from 'node:url'
 
-/** Only files the site never needs a new build for: today just RUN_LIST.md. */
-export const onlyRunList = (files) => files.length > 0 && files.every((f) => f === 'RUN_LIST.md')
+/** Only files the site never needs a new build for: RUN_LIST.md, and RUNNER_CHECK.md (BL-58, the runner's PC check). Both are read live. */
+export const LIVE_FILES = ['RUN_LIST.md', 'RUNNER_CHECK.md']
+export const onlyRunList = (files) => files.length > 0 && files.every((f) => LIVE_FILES.includes(f))
 
 /** The files changed between `base` and HEAD in `cwd`; null when git can't tell. */
 export function changedFiles(base, cwd = process.cwd()) {
@@ -25,6 +26,6 @@ export function decide(env = process.env, cwd = process.cwd()) {
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const code = decide()
-  console.log(code === 0 ? 'Only RUN_LIST.md changed: no new build (the site reads the run list live).' : 'The site changed: build.')
+  console.log(code === 0 ? 'Only RUN_LIST.md / RUNNER_CHECK.md changed: no new build (the site reads them live).' : 'The site changed: build.')
   process.exit(code)
 }

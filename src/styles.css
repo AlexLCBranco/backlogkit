@@ -517,5 +517,11 @@ a.answer-link:hover .answer-text, button.answer-link:hover .answer-text { text-d
 .run-off { color: var(--muted); font-size: 12px; }
 .run-list .run-next { margin: 6px 0 0; font-size: 13px; }
 .run-list .run-cant-see { font-size: 12px; }
-.run-list .run-cant-promise { margin: 2px 0 0; font-size: 12px; }
+.run-list .run-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; margin: 2px 0 0; font-size: 12px; }
+.run-list .run-cant-promise { font-size: 12px; }
+.run-list .run-pc { display: contents; }
+.run-list .run-pc-line { font-size: 12px; color: var(--ok); }
+.run-list .run-pc-warn { color: var(--warn); }
+.run-list .run-pc-live { font-size: 11px; }
+.run-list .run-pc-line button.copy { vertical-align: middle; }
 button.run-add.is-on { color: var(--ok); }

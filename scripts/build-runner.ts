@@ -1,6 +1,6 @@
 // BL-52: the build runner. One script on the owner's PC that builds batches, each in a NEW headless Claude Code session.
 //
-// Start it with scripts/build-runner.cmd (double-click), or: npx tsx scripts/build-runner.ts [--all] [--parallel] [--dry-run]
+// Start it with scripts/build-runner.cmd (double-click), or: npx tsx scripts/build-runner.ts [--all] [--parallel] [--dry-run] [--check]
 // The repo folders are in build-runner.config.json (this repo's root; never committed; see build-runner.example.json).
 // The config only says where each repo's folder is: its order decides nothing (BL-55).
 //
@@ -19,7 +19,11 @@
 //   2. Start a new headless session in that folder with exactly the text the site's copy button gives (BL-36).
 //   3. When it ends, pull again: every open ID of that batch must be in BUILT.md on main. Yes → next round. No → stop
 //      this repo and keep the session's last words as the reason. Never retry, never skip ahead.
-// Claude Code saying the usage limit is reached stops every repo. The runner never pushes (the sessions do).
+// Claude Code saying the usage limit is reached stops every repo. The sessions push their own work.
+//
+// BL-58: every run, --dry-run and --check (only the check, no session) first checks the PC (each repo in the config and
+// on the run list: ready or why not; the model) and saves it to this repo's main as RUNNER_CHECK.md, the one thing the
+// runner pushes. Names and fixed reasons only, never a path. A failed push is one line; the run goes on.
 import { execFileSync, spawn } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, openSync, closeSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
@@ -30,6 +34,7 @@ import { codeIndex } from '../src/waits';
 import { DEFAULT_SORT } from '../src/sort';
 import { SELF_REFUSAL, SELF_REPO, entryLabel, pageBatches, runEntryView } from '../src/runList';
 import { RUN_LIST, parseRunList, type RunList, type RunEntry } from '../lib/run-list.mjs';
+import { NOT_READY, RUNNER_CHECK, runnerCheckText, type CheckInput, type RepoState } from '../lib/runner-check.mjs';
 import type { Data, Project } from '../src/types';
 
 // ---- config ----
@@ -232,17 +237,20 @@ export function readRunList(root: string): RunList | null {
   return parseRunList(gitShow(root, RUN_LIST));
 }
 
-/** Why a real run would not build in this folder (not on main, changes not committed), in plain words; null = fine. */
-export function folderProblem(folder: string): string | null {
+/** BL-58: why a real run would not build in this folder: the reason's key (for RUNNER_CHECK.md) and the window's sentence; null = fine. */
+export function folderState(folder: string): { state: 'branch' | 'dirty' | 'not-git'; text: string } | null {
   try {
     const branch = git(folder, ['rev-parse', '--abbrev-ref', 'HEAD']);
-    if (branch !== 'main') return `The folder is on branch "${branch}", not main. Switch it to main and start again.`;
-    if (git(folder, ['status', '--porcelain'])) return 'The folder has changes that are not committed. Commit or remove them and start again.';
+    if (branch !== 'main') return { state: 'branch', text: `The folder is on branch "${branch}", not main. Switch it to main and start again.` };
+    if (git(folder, ['status', '--porcelain'])) return { state: 'dirty', text: 'The folder has changes that are not committed. Commit or remove them and start again.' };
     return null;
   } catch (e) {
-    return `The folder is not a git repo: ${errText(e)}`;
+    return { state: 'not-git', text: `The folder is not a git repo: ${errText(e)}` };
   }
 }
+
+/** Why a real run would not build in this folder (not on main, changes not committed), in plain words; null = fine. */
+export const folderProblem = (folder: string): string | null => folderState(folder)?.text ?? null;
 
 /** Brings the folder to main's newest commit. A reason in plain words when it can't (then the repo stops). */
 function pullMain(folder: string): string | null {
@@ -416,21 +424,73 @@ export interface RunListResult { entries: EntryResult[]; sessions: SessionModel[
 
 const versionsText = (b: BuiltBatch) => b.items.map((i) => `${i.id}${i.version ? ` v${i.version}` : ''}`).join(', ');
 
+/** BL-58: one repo on this PC: ready, the runner's own repo, or why not (its key, and the window's sentence, which may name the folder). */
+function readiness(name: string, given: Repo[], self: string): { state: RepoState; text: string | null } {
+  const r = given.find((x) => x.repo.toLowerCase() === name.toLowerCase());
+  if (!r) return name.toLowerCase() === SELF_REPO ? { state: 'own', text: null } : { state: 'no-config', text: `${name} has no folder in ${CONFIG_FILE}. Add it, like { "folder": "C:\\\\Users\\\\you\\\\${name}" }.` };
+  if (isSelf(r, self)) return { state: 'own', text: null };
+  if (!existsSync(r.folder)) return { state: 'missing', text: `${name}: the folder ${r.folder} does not exist.` };
+  const p = folderState(r.folder);
+  return p ? { state: p.state, text: `${name}: ${p.text}` } : { state: 'ready', text: null };
+}
+
 /** Which listed repos can't be built here, in plain words (one sentence each); [] = every one is fine. */
 function listProblems(entries: RunEntry[], given: Repo[], self: string): string[] {
-  const out: string[] = [];
-  for (const name of [...new Set(entries.map((e) => e.repo))]) {
-    if (name.toLowerCase() === SELF_REPO) continue;
-    const r = given.find((x) => x.repo.toLowerCase() === name.toLowerCase());
-    if (!r) out.push(`${name} has no folder in ${CONFIG_FILE}. Add it, like { "folder": "C:\\\\Users\\\\you\\\\${name}" }.`);
-    else if (isSelf(r, self)) continue;
-    else if (!existsSync(r.folder)) out.push(`${name}: the folder ${r.folder} does not exist.`);
-    else {
-      const p = folderProblem(r.folder);
-      if (p) out.push(`${name}: ${p}`);
+  return [...new Set(entries.map((e) => e.repo))].map((name) => readiness(name, given, self).text).filter((t): t is string => !!t);
+}
+
+/**
+ * BL-58: the check RUNNER_CHECK.md saves: every repo in the config and every repo on the run list (list = null: not
+ * read), ready or the fixed reason. Repo names and reason keys only: no folder path ever gets in.
+ */
+export function pcCheck(config: RunnerConfig, list: RunEntry[] | null, model: CheckInput['model'], self = ROOT, now = new Date()): CheckInput {
+  const given = configRepos(config);
+  const listed = list === null ? null : [...new Map(list.filter((e) => e.repo.toLowerCase() !== SELF_REPO).map((e) => [e.repo.toLowerCase(), e.repo])).values()];
+  const names = [...new Map([...given.map((r) => r.repo), ...(listed ?? [])].map((n) => [n.toLowerCase(), n])).values()];
+  return { checkedAt: now.toISOString(), model, listed, repos: names.map((repo) => ({ repo, state: readiness(repo, given, self).state })) };
+}
+
+/** BL-58: the model part of the check, from prepare()'s answer (null = not checked). */
+export const checkModelPart = (config: Pick<RunnerConfig, 'model' | 'effort'>, ok: boolean | null): CheckInput['model'] => ({
+  text: modelText(config),
+  state: !config.model && !config.effort ? 'default' : ok === null ? 'unchecked' : ok ? 'accepted' : 'refused',
+});
+
+/** BL-58: the check's lines for the runner's window. */
+export const checkLines = (c: CheckInput): string[] =>
+  c.repos.map((r) => `PC check: ${r.repo}: ${r.state === 'ready' ? 'ready' : r.state === 'own' ? "the runner's own repo (never built by it)" : `not ready: ${NOT_READY[r.state]}`}`);
+
+/**
+ * BL-58: saves RUNNER_CHECK.md straight to main on GitHub from `root` (this repo's clone), without touching its folder:
+ * the commit is made from origin/main with only that file changed (a separate index), then pushed. One retry when main
+ * moved meanwhile. Never throws: a failure is one line in the log and the run goes on.
+ */
+export function saveCheck(root: string, text: string, log: (line: string) => void): boolean {
+  const index = join(resolve(root, git(root, ['rev-parse', '--git-dir'])), 'backlogkit-check.index');
+  const withIndex = (args: string[], input?: string) =>
+    execFileSync('git', ['-C', root, ...args], { encoding: 'utf8', input, env: { ...process.env, GIT_INDEX_FILE: index }, stdio: ['pipe', 'pipe', 'pipe'] }).trim();
+  let why = '';
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      git(root, ['fetch', '-q', 'origin', 'main']);
+      const base = git(root, ['rev-parse', 'origin/main']);
+      withIndex(['read-tree', base]);
+      const blob = withIndex(['hash-object', '-w', '--stdin'], text);
+      withIndex(['update-index', '--add', '--cacheinfo', `100644,${blob},${RUNNER_CHECK}`]);
+      const tree = withIndex(['write-tree']);
+      if (tree === git(root, ['rev-parse', `${base}^{tree}`])) return true; // nothing new
+      const commit = withIndex(['commit-tree', tree, '-p', base, '-m', 'Runner check (build runner on the PC)'], '');
+      git(root, ['push', '-q', 'origin', `${commit}:refs/heads/main`]);
+      log(`Saved the PC check to GitHub (${RUNNER_CHECK}). BacklogKit shows it in the Run list box.`);
+      return true;
+    } catch (e) {
+      why = errText(e);
+    } finally {
+      rmSync(index, { force: true });
     }
   }
-  return out;
+  log(`Could not save the PC check to GitHub (${RUNNER_CHECK}): ${why} The run goes on.`);
+  return false;
 }
 
 /** BL-55: builds exactly the run list's batches, in its order. */
@@ -730,26 +790,29 @@ async function main() {
   log(`Build runner started. Log: ${logFile}`);
 
   const all = args.includes('--all');
-  // BL-55: without --all the run list decides everything; an empty or unreadable list ends at once.
-  let list: RunList | null = null;
-  if (!all) {
-    list = readRunList(listFrom);
-    if (!list) {
-      log(RUN_LIST_UNREAD);
-      process.exit(1);
-    }
-    if (!list.entries.length) {
-      if (list.bad.length) log(`These lines of ${RUN_LIST} can't be read, so they are left out: ${list.bad.join(' | ')}`);
-      log(RUN_LIST_EMPTY);
-      return;
-    }
+  // BL-58: --check only checks the PC (folders, model) and saves the check to GitHub. It starts no build session.
+  const checkOnly = args.includes('--check');
+  // BL-55: without --all the run list decides everything; an empty or unreadable list ends at once (after the check).
+  const list = readRunList(listFrom);
+  if (!list && !all && !checkOnly) {
+    log(RUN_LIST_UNREAD);
+    process.exit(1);
   }
+  const empty = !all && !!list && !list.entries.length;
+  if (empty && list!.bad.length) log(`These lines of ${RUN_LIST} can't be read, so they are left out: ${list!.bad.join(' | ')}`);
 
-  const exec = claudeExec(config);
-  if (!(await prepare(config, exec, log))) process.exit(1);
-  if (args.includes('--dry-run')) return list ? dryRunList(config, list, log) : dryRun(config, log);
+  // BL-54: the model check (a run that would build nothing skips it). BL-58: then the PC check is saved, every time.
+  const exec = empty && !checkOnly ? null : claudeExec(config);
+  const modelOk = exec ? await prepare(config, exec, log) : null;
+  const check = pcCheck(config, list?.entries ?? null, checkModelPart(config, modelOk));
+  for (const l of checkLines(check)) log(l);
+  saveCheck(listFrom, runnerCheckText(check), log);
+  if (checkOnly) return log('Check done. No session was started.');
+  if (empty) return log(RUN_LIST_EMPTY);
+  if (!modelOk || !exec) process.exit(1);
+  if (args.includes('--dry-run')) return all ? dryRun(config, log) : dryRunList(config, list!, log);
 
-  if (list) {
+  if (!all && list) {
     const res = await runList({ config, runClaude: claudeRunner(config, log, exec), log, list });
     log(`Finished.\n\nSummary\n${runListSummary(res)}\n${modelSummary([res])}`);
     return;

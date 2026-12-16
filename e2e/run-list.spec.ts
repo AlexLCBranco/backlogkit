@@ -12,7 +12,7 @@ async function site(page: Page, start = '', extra: Record<string, Record<string,
   let text = start;
   const history: string[] = [];
   const sent: { lines: string[]; note: string }[] = [];
-  const files = () => ({ ...BATCH_FILES, ...extra, backlogkit: { ...SELF, ...(text ? { 'RUN_LIST.md': text } : {}) } });
+  const files = () => ({ ...BATCH_FILES, ...extra, backlogkit: { ...SELF, ...(extra.backlogkit ?? {}), ...(text ? { 'RUN_LIST.md': text } : {}) } });
   await page.addInitScript(() => localStorage.setItem('backlogkit.owner', 'pw-e2e'));
   await page.route('**/api/projects', async (r) => r.fulfill({ json: { ...(await batchData(files())), canMove: true } }));
   await page.route('**/api/move', async (r) => {
@@ -45,7 +45,10 @@ test.describe('Run list (BL-55)', () => {
     await expect(box(page).getByTestId('run-now')).toHaveText('If you start the runner now it builds nothing: the run list is empty.');
     await expect(box(page).getByTestId('run-start')).toHaveText('Start the runner on your PC: build-runner.cmd in the backlogkit folder.');
     await expect(box(page).getByTestId('run-cant-see')).toHaveText("This page can't see whether the runner is running.");
-    await expect(box(page).getByTestId('run-cant-promise')).toHaveText("A batch that does not ship stops that repo's later batches. BacklogKit can't see your PC: the runner starts nothing if a repo's folder is missing from its config or has changes that are not committed.");
+    await expect(box(page).getByTestId('run-cant-promise')).toHaveText("A batch that does not ship stops that repo's later batches.");
+    // BL-58: no check yet: says how to check
+    await expect(box(page).getByTestId('pc-line')).toContainText('The PC has not been checked yet. Run scripts\\build-runner.cmd --check, or just start a run.');
+    await expect(box(page).getByTestId('pc-line')).toHaveAttribute('data-warn', 'true');
     // the fix sits beside the warning (owner unlocked); nothing to clear
     await expect(box(page).locator('.run-now').getByTestId('run-add-all')).toBeEnabled();
     await expect(box(page).getByTestId('run-clear')).toHaveCount(0);
@@ -191,4 +194,48 @@ test.describe('Run list (BL-55)', () => {
       }
     });
   }
+});
+
+// BL-58: the runner's last check of the PC (RUNNER_CHECK.md, read in the same /api/projects answer).
+test.describe('PC check in the Run list box (BL-58)', () => {
+  test.skip(live, 'local only');
+  const checkFile = (repos: string, ago = 0) =>
+    `# Runner check\n\nChecked: ${new Date(Date.now() - ago).toISOString()}\nModel: Opus 5.5 (accepted by Claude Code)\nOn the run list: alpha\n\n${repos}`;
+
+  test('ready: one line with when it was checked, and that it is not live', async ({ page }) => {
+    await site(page, '- alpha Batch A: AL-1, AL-2\n', { backlogkit: { 'RUNNER_CHECK.md': checkFile('- alpha: ready\n') } });
+    await page.goto('/');
+    const line = box(page).getByTestId('pc-line');
+    await expect(line).toHaveCount(1);
+    await expect(line).toContainText(/^PC ready for every repo on the list · checked (today|yesterday) \d\d:\d\d/);
+    await expect(line).not.toHaveAttribute('data-warn');
+    await expect(box(page).getByTestId('pc-not-live')).toHaveText("(the runner's last report, not live)");
+    await expect(line.locator('button.copy')).toHaveCount(0);
+  });
+
+  test('not ready: the reason in the warning style, with the check command to copy; a repo not covered says so', async ({ page }) => {
+    await site(page, '- alpha Batch A: AL-1, AL-2\n- alpha Batch B: AL-4\n- alpha AL-5\n', {
+      backlogkit: { 'RUNNER_CHECK.md': checkFile('- alpha: not ready: the folder has changes that are not committed\n') },
+    });
+    await page.goto('/');
+    const lines = box(page).getByTestId('pc-line');
+    await expect(lines).toHaveCount(1);
+    await expect(lines).toContainText(/^PC not ready: alpha: the folder has changes that are not committed · checked (today|yesterday) \d\d:\d\d/);
+    await expect(lines).toHaveAttribute('data-warn', 'true');
+    await expect(lines.getByRole('button', { name: 'Copy the check command: scripts\\build-runner.cmd --check' })).toBeVisible();
+  });
+
+  test('a repo on the list that the check did not cover: "not checked yet"', async ({ page }) => {
+    await site(page, '- alpha Batch A: AL-1, AL-2\n', { backlogkit: { 'RUNNER_CHECK.md': checkFile('- beta: ready\n') } });
+    await page.goto('/');
+    await expect(box(page).getByTestId('pc-line')).toContainText(/^alpha: not checked yet\. Run the check\. · last checked/);
+  });
+
+  test('an old check turns into "2 days ago", in the warning style', async ({ page }) => {
+    await site(page, '- alpha Batch A: AL-1, AL-2\n', { backlogkit: { 'RUNNER_CHECK.md': checkFile('- alpha: ready\n', 2.5 * 86_400_000) } });
+    await page.goto('/');
+    const line = box(page).getByTestId('pc-line');
+    await expect(line).toContainText(/^PC ready for every repo on the list · checked 2 days ago/);
+    await expect(line).toHaveAttribute('data-warn', 'true');
+  });
 });
