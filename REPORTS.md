@@ -2,6 +2,32 @@
 
 Claude Code's end-of-run reports, newest first (rules: CLAUDE.md, "Feature backlog, built list and ideas").
 
+## 2026-12-16 — Batch B: BL-61, BL-62
+
+**Built** (v1.58.0): BL-61. Next to "Run list" are two folds, closed by default, open or closed remembered in this
+browser. "Can be built, not in the list (N)" lists every batch the runner could build that is not on the list, with Add
+(the site's one-vocabulary rule forbids "Ready" as a label, so the owner's "Ready, not in the list" is worded this way).
+"Will come unstuck (N)" lists every stuck item whose Blocked line asks nothing and waits only for things that are built
+or that a line of the list builds ("beta BE-2 · waits for AL-1 · built by line 1 of this list"). It warns, with a
+one-click fix and Undo, when the item's batch is above that line or not on the list. A quiet link counts the other
+stuck items and goes to Stuck. A stuck line that a line above it frees says "⏳ stuck now; free once line N is built",
+and "If you start the runner now…" counts it. The greyed "Add every batch" button says why in its tooltip. No new requests.
+**Built** (v1.59.0): BL-62. The runner saves `RUNNER_STATUS.md` to main when a run starts, when a batch's session starts,
+when a batch ends (built / stopped / skipped) and when the run ends. It holds names, IDs, versions and times only, and
+anything in a session's last line that looks like a path becomes "(a path)". A failed push is one line and the run goes
+on. A commit that only changes that file does not redeploy the site or run CI. The box says "The runner is working:
+batch 3 of 11 · … Last report …" in place of "If you start…" and Start. Each line shows ✓ / ▶ / ■ / –, and the line
+being built and the ones done can't be moved. "No word from the runner since …" brings Start back, and an ended run is
+one line with Hide. While the runner is working, the page asks for news once a minute and never while the tab is
+hidden: at most 60 requests an hour per open tab. It takes only the status and the PC check from the answer.
+**Stale "PC not ready" (2026-12-16 00:12):** it was the cache, not a fault in the code, but the cache ran longer than
+"one minute". `/api/projects` sent `stale-while-revalidate=300`, so after a quiet spell the first visit could get a copy
+about 6 min old. The page also never asked again after it opened. Now it is `=60` (at most ~2 min), and the page asks
+again while the runner works.
+**Tests:** 505 unit and 104 e2e tests passed. The full local suite took ~4.7 min.
+**Blocked:** none. **Ideas added:** none. **Test by hand:** nothing.
+**Batches still waiting:** none in Ready. BL-56 is Held.
+
 ## 2026-12-16 — Batch A: BL-60
 
 **Built** (v1.57.0): BL-60. Each repo's `SITES.md` is read with the other list files (one more GitHub read per repo on

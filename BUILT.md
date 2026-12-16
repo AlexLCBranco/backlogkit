@@ -2,12 +2,12 @@
 
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 New entries name their backlog ID (see CLAUDE.md, "Feature backlog, built list and ideas").
-Suite time: last ~4.5 min (2026-12-16) · longest ~4.5 min (2026-12-16)
+Suite time: last ~4.7 min (2026-12-16) · longest ~4.7 min (2026-12-16)
 
 ## 2026-12-16
-- BL-62 — The Run list says when the runner is working, and on what (v1.59.0) (took 12 min, suite 4.5 min)
+- BL-62 — The Run list says when the runner is working, and on what (v1.59.0) (took 12 min, suite 4.7 min)
   While a run goes, the box says “The runner is working: batch 3 of 11 · … Last report 00:31.”, each line shows ✓ / ▶ / ■ / –, and the page asks for news once a minute; a quiet runner turns into “No word from the runner since …”, and an ended run into one summary line with Hide.
-- BL-61 — Run list: what is left out, and what it will unlock (v1.58.0) (took 21 min, suite 4.5 min)
+- BL-61 — Run list: what is left out, and what it will unlock (v1.58.0) (took 21 min, suite 4.7 min)
   Next to “Run list” are two folds: “Can be built, not in the list” (with Add) and “Will come unstuck”, which warns, with a one-click fix, when a stuck item would be built before the thing it waits for or not at all.
 - Run list box: a little less space between its lines (v1.57.2)
   The top batch box fits on a 1366×768 screen again with a full Run list; CI had found it 13 px too low since BL-58.
