@@ -8,66 +8,80 @@ Planned items only, by repo.
 
 ### Ready
 
-#### BL-49 — A batch move that did not reach GitHub is never shown as saved
-**In short:** After you press "Run this next", ▲ or ▼, the page checks that GitHub really has the new order; if it does not, the old order comes back and a red line says "Not saved".
-**Batch:** F
+#### BL-60 — Private site and public site, side by side, for every project
+**In short:** Each project's card says whether it has one site or two (your private one and the one for everyone), with both links and a plain list of what only your private one has.
+**Batch:** A
+From the owner, 2026-12-15: "just make it clear the distincitions between the personal and public versions if both exist on backlogkit". Words used everywhere: "Private" (the owner's own copy) and "Public" (the copy for everyone), as calendarkit's `GO_PUBLIC.md` does.
+- Source: each repo's `SITES.md` on `main` (rotationkit writes the first one in RK-40; format: line 1 `Private: <url or "not live yet">`, line 2 `Public: <url or "not live yet">`, then `## Only on the private site` and `## Only on the public site`, each a list of `- ` lines). A repo with no `SITES.md` shows "One site" and its `projects.json` link, as today. Read it with the same fetch that reads the other list files (no extra request per page view beyond what the lists already cost; Vercel budget).
+- Project card: two labelled links, "Private ↗" and "Public ↗" ("not live yet" shows as grey text, not a link), and a fold "What only the private one has (N)" listing the lines; the same for public-only when it is not "nothing".
+- Planned and built items: a spec's `**Sites:** both | private only | public only` line shows as a small chip on the item's card ("Private only", "Public only"; "both" shows no chip). An item with no such line in a repo that HAS a `SITES.md` gets a "Sites?" chip, because there the rule is that every spec says it.
+- Going public page: each project's box links to this private / public list.
+- A `SITES.md` that does not follow the format shows "(SITES.md could not be read: line N)" on the card, never a guess.
+**Tests (automatic):** parser: a full file, "not live yet", "- nothing", a broken line; the card for a repo with and without the file; the three chips; the Going public link.
+**Estimate:** build ~30–45 min · suite ~5 min
 
-Top priority: a failure of the backlog system (owner's rule, 2026-11-21: "this app can't have glitches").
+#### BL-61 — Run list: what is left out, and what it will unlock
+**In short:** Under the Run list you see every batch that is ready but not in the list, and every stuck item that will come unstuck because the list builds the thing it waits for.
+**Batch:** B
+From the owner, 2026-12-15 (screenshot: Run list (10), bettracker Batch L down to gauntlet Batch P; "Add every batch that can be built" greyed out): "i gotta have the option of seeing which ready to be built items aint here and if there will be unlocked items that are gonna be unlocked cause the thing that locks them will be built".
+Two folds inside the Run list box (`RunListBox.tsx`), under the list, each closed by default with its count in the title, and remembered open or closed in this browser:
+- "Ready, not in the list (N)": every batch under Ready in any repo that has at least one item that is not blocked and that is not a line of the Run list. One line per batch, in the Run list's own wording (`rotationkit · Batch K · RK-37, RK-38, RK-39`), with an "Add" button (owner unlocked) that puts it at the bottom of the list, saved at once, with Undo. N = 0: "Every batch that can be built is in the list." The greyed "Add every batch that can be built" button gets a tooltip that says why it is grey.
+- "Will come unstuck (N)": every item whose `Blocked:` line waits only for other items (no "?") and whose every waited-for ID is either already in `BUILT.md` or is in a batch of the Run list. One line per item: `rotationkit RK-42 · waits for RK-37 · built by line 3 of this list`. If its own batch is in the list ABOVE the batch that unlocks it, the line turns into a warning with the button that fixes it: "It is built before the thing it waits for. Move rotationkit Batch M below Batch K" (one click, Undo). If its own batch is not in the list, the line says so and has the same "Add" button (added right below the batch that unlocks it).
+- An item that waits for something NOT in the list and not built is not shown here; a third quiet line under the fold counts them: "3 more stuck items wait for things that are not in this list" and opens the Stuck section.
+- An item that asks the owner a question ("?") never counts as coming unstuck, whatever the list builds.
+- The data comes from what the page has already loaded (the lists and `RUN_LIST.md`); no new requests. Works for a visitor who is not the owner: the folds show, the buttons do not.
+**Tests (automatic):** unit, with made-up lists: a ready batch not in the list is listed, one in the list is not, a fully blocked batch is not; an item waiting for an ID in the list is listed with the right line number; waiting for two IDs, one outside the list → not listed, counted in the "more stuck" line; a "?" item never listed; the built-before-its-blocker warning and its fix. e2e: Add moves a batch from the fold into the list without a reload and Undo puts it back; both folds remember open / closed.
+**Estimate:** build ~35–50 min · suite ~5 min
 
-What happened (owner, 2026-12-15, screenshot in Claude chat): "Will be built next" showed rotationkit with Batch G (RK-20)
-first, "Next session", copy button "Build the backlog.", and Batch D "2nd". The owner pasted that into Claude Code.
-Claude Code read `main` and found Ready as D, E, F, G (head 08e65f9), so it built nothing and asked (BL-36's guard worked).
-Checked from Claude chat the same night:
-- rotationkit `main` has Ready in the order D, E, F, G, with RK-20 last and still `Blocked: waits for rotationkit RK-22`.
-- GitHub's push log (`gh api "repos/AlexLCBranco/rotationkit/activity?ref=main"`) has no BacklogKit commit on `main`,
-  on any day, and no forced push. No `backlogkit:` commit is in the file's history.
-- At v1.46.1, `parseBacklog` + `batchesOf` on that file give Batch D first. So the page's order did not come from
-  reading `main`. The only code path that puts another order on the page is `applyMove` after `/api/move` answers ok.
-- Not known: which button the owner pressed and what message he saw. Not known: why `/api/move` would answer ok
-  without the branch moving. Do not guess either one.
+#### BL-62 — The Run list says when the runner is working, and on what
+**In short:** While the build runner is going, the Run list box says so in big plain words: which batch it is on, how many are done, and when it last reported; each line of the list gets a mark for built, building now, stopped or waiting.
+**Batch:** B
+From the owner, 2026-12-16 (screenshot of the Run list box a few minutes after he started the runner: it still read "If you start the runner now it builds 11 batches" and "This page can't see whether the runner is running"): "shouldnt it say builder running".
+The site cannot watch the PC, so the runner tells it, the same way it already saves `RUNNER_CHECK.md` (BL-58):
+- The runner writes `RUNNER_STATUS.md` in this repo and pushes it straight to main at four moments only: when a run starts, when a batch's session starts, when a batch ends (built with its version / stopped with the session's last line / skipped and why), and when the run ends. Repo names, batch letters, IDs, versions, times and fixed words only: never a folder path or anything else from the PC. A failed push is one line in the window and the run goes on. A commit that only changes this file does not redeploy the site or run CI (same rule as `RUNNER_CHECK.md`).
+- The box, while the newest status is "running": the "If you start the runner now…" sentence and the Start button are replaced by "The runner is working: batch 3 of 11 · footykit Batch J · started 00:31. Last report 00:31." Each list line shows one mark: ✓ built (with the version), ▶ building now, ■ stopped (hover: the session's last line), – skipped (why), nothing = waiting. Remove and the arrows are off for the line being built and the ones already done.
+- Honest about what it knows: the text is always "last report <time>", never "live". If the last report is "running" and older than the config's `sessionTimeoutMinutes` plus 10 minutes, the box says "No word from the runner since 00:31. It may have been closed. If its window is gone, start it again." and the Start button comes back.
+- When the run has ended: "Last run ended 02:10: 9 built, 1 stopped (calendarkit Batch K), 1 not reached." stays until the next run starts or the owner presses "Hide".
+- The page asks for news on its own while the status is "running": one small request a minute at most (it is the request the page already makes for the lists; no new endpoint), and it stops asking when the tab is hidden. Say in the report how many requests an hour this adds (Vercel budget).
+- The stale orange "PC not ready" lines must go as soon as a newer `RUNNER_CHECK.md` says ready: on 2026-12-16 the box still showed "checked today 00:01 … not ready" at 00:12 although the file on GitHub was checked 00:08 with every repo ready. Find out whether that was only the one-minute cache or a real fault, fix it if it is one, and say which in the report.
+- BL-56 (Held: the last run's full report, `RUNS.md`) is a different, bigger thing and stays Held; do not build it here.
+**Tests (automatic):** runner with a stand-in claude and throwaway repos: the four writes happen with the right lines, no path ever appears in the file, a failed push does not stop the run. Site: the box for running / stale running / ended / no file; the per-line marks; buttons off for built and building lines; polling stops when the tab is hidden; a newer ready check removes the "not ready" lines.
+**Estimate:** build ~45–60 min · suite ~5 min
 
-1. Find the cause first. Read Vercel's logs for `/api/move` on 2026-12-15 if you can reach them. Check whether
-   `GITHUB_WRITE_TOKEN` can write to rotationkit (ask GitHub, with the token only on the server, never printed).
-   Try to reproduce locally against a fake GitHub. Say in the report what the cause was, or "cause not found".
-2. Whatever the cause: after every move that writes (every action in `api/move.ts`), read the branch's head again
-   from GitHub. If it is not the commit the move just made, answer an error and no `updates`. The error is one plain
-   sentence: `Not saved: GitHub still has the old order. Nothing changed. Try again.` (word it per action).
-3. The page changes order only from an answer that passed step 2. On an error the order on screen stays as it was
-   and the message is red, with no Undo.
-4. Opening or reloading the page always shows the order on `main` (it does today; keep a test for it).
+### Held (needs the owner's "go"; never built from "build the backlog")
 
-Tests: API test where the branch update answers 200 but the next head read still gives the old commit → error, no
-`updates`; API test where the token cannot write (403) → the same red sentence with the reason; e2e: an error answer
-to `batch-order` leaves the batches in their old order, shows the red line, and the copy buttons keep their old text.
-**Estimate:** build ~20–30 min · suite ~2 min
+#### BL-56 — BacklogKit shows what the build runner's last run did
+**In short:** After a run, BacklogKit shows it: which batches were built, which one stopped and what the session said, and what was never reached, so you don't have to read the black window.
 
-## boardkit
+From the owner's rule of 2026-12-15 ("the runner and backlogkit go hand in hand"); he has not asked for this yet, so it waits for his "go". Today the run's summary exists only in the runner's window and a log file on the PC; the site can't see a run at all.
+
+What it would be: when a run ends (and after each batch), the runner saves its summary to this repo on GitHub as `RUNS.md` (newest first, last 5 runs kept): start and end time, model and effort, and one line per batch: built (version, minutes), skipped (why), stopped (the session's last words), not reached. This is the one thing the runner pushes; a commit that only changes `RUNS.md` must not redeploy the site. The site shows the newest run in a "Last run" box above "Will be built next" ("Last run: today 11:07 to 12:40 · built 3 batches · stopped at selfchat Batch A"), each line opening the session's words; a stopped batch shows the same text on its batch box. While a run is going the box says "Running since 11:07 · now on gauntlet Batch N" from the last saved line, and says plainly that this is the last thing the runner reported, not a live view.
+
+Tests (automatic): the runner writes the file's lines for built, skipped, stopped and not reached (stand-in claude, throwaway repos); only 5 runs kept; the site shows the newest run, a stopped batch's words, and the "last reported" wording; no `RUNS.md` → no box.
+**Estimate:** build ~30–45 min · suite ~5 min
+
+## calendarkit
 
 ### Ready
 
-#### BD-9 — The name is written "BoardKit"
-**In short:** Everywhere the app shows its own name it reads "BoardKit", and it writes "LinkKit" the same way.
-**Batch:** A
-From the owner, 2026-12-10 and 2026-12-11: "should be written like BacklogKit low caps feels stupid", "that should be a
-standard for all apps", and "anything with kit should have the K of kit in caps".
-Today: the browser tab and the app's texts say "Boardkit" and "Linkkit".
-- Every text the owner reads (browser tab, header, buttons, messages, help, errors) says "BoardKit" and "LinkKit", and
-  any other of his apps named there gets its capital K too.
-- Nothing in addresses, file names, the repo name, package names or storage keys (`boardkit:…`) changes.
-**Tests:** unit or e2e: the tab title reads "BoardKit"; a search of the built page's visible text finds no "Boardkit" and
-no "Linkkit".
+#### CK-82 — The selection box can start outside the games
+**In short:** Dragging a box to select games works when the drag starts in the empty space beside, above or under the list, not only on the list itself.
+**Batch:** K
+From the owner, 2026-12-15 (screenshot of a Team List): "the marquee feature has to work outside of the list here cause the marquee usually starts away from the list".
+Today `useMarqueeSelection` (`src/components/selection.ts`) only hears a press on the box that holds the rows, so a drag that starts in the page's empty margin does nothing.
+- A drag may start anywhere in the page below the header: the margins left and right of the content, the gaps between rows, the space under the last row and under "Load more games". The box selects every game it touches, as now.
+- In every view that has the selection (team list, team calendar, league list, league week, Slate, Cup schedule).
+- A press on a button, link, field, note or scroll bar is never the start of a box. A plain click on empty space still clears the selection.
+- No slower: nothing is re-drawn while the box moves except the box and the lit rows.
+**Tests:** e2e: start a drag 40 px left of the list and end it inside: the games touched are selected; start under the last row and drag up: same; start on "Load more games": no box; the "n games selected" bar counts right.
 
-#### BD-10 — Colour or style only the words you selected in a card or a list title
-**In short:** Select a few words in a card or a list's title and make just those red, bold and so on.
-From the owner, 2026-12-10 and 2026-12-12, for gauntlet GT-52: "not just the full text but like a portion of the text
-that i select with the cursor". Today a card's text and a list's title are plain text, so they cannot hold coloured words.
-- While typing in a card or a list title, selecting part of the text shows a small bar above it: colour (the board's
-  colours), bold, italic, underline, strikethrough, highlight. It changes only the selected part.
-- Saved with the board; old boards open unchanged (a plain title reads as before); copy / paste of a card keeps it;
-  undo takes one change back. The board on the whiteboard (the gauntlet) draws the styled words the same way.
-- Searching, sorting and anything else that reads a title still read its plain words.
-**Tests:** e2e: colour two words of a card, reload → still coloured, the rest untouched; the same in a list title; copy /
-paste keeps it; undo; a board saved before this item opens unchanged.
+#### CK-83 — "Zoom on these days" from the Team List too
+**In short:** After selecting games in a team's List, the bar offers "Zoom on these days", as the Calendar already does.
+**Batch:** K
+From the owner, 2026-12-15 (screenshot: Team List, 7 games selected, the bar shows only copy and ×): "wheres the new view stretch feature". CK-79 (v1.133.0) put the zoom on the Team Calendar only; he looked for it in the List.
+- The Team List's "n games selected" bar gets the same "Zoom on these days" button, on the same rule (2 to 14 days from the first to the last selected game; outside that the button is greyed with the reason in its tooltip).
+- It opens the same zoom view (CK-79) for those days; "Back" returns to the List with the same month and scroll place, not to the Calendar.
+**Tests:** e2e: in a Team List select games 9 days apart, press the button: the zoom view shows those days; Back lands on the List; a 20-day selection greys the button.
 
 ## cartolakit
 
@@ -178,6 +192,28 @@ From the owner, 2026-12-09, after trying v0.21.0 on his PC: "looks ugly as fuck"
   - Bigger places on the pitch, less empty field.
 - Tests: no player name is cut at 1920×1080 and at 1366×768; at least ten players show per list at 1920×1080 without scrolling; every existing Playwright test still passes.
 
+## footykit
+
+### Ready
+
+#### FK-131 — Small things CalendarKit has and FootyKit does not
+**In short:** Five small touches copied from CalendarKit so the two sites keep looking like one.
+**Batch:** K
+Same request as FK-129. Each one: check first that footykit really lacks it; if it is already there, say so in the report and skip it.
+- The name "FootyKit" in the header is a link to the start page (CK-71).
+- Club calendar: today stands out more than any tagged match (CK-74).
+- Club month calendar: the empty boxes at the start and end show the neighbouring months' days, greyed (CK-77).
+- Slate eyes: the empty spot fades back and the four watch marks cannot be mixed up (CK-80; FK-127 only took CK-72).
+- A copied table or bracket carries its day to the gauntlet (CK-76, `calendarkit/src/data/gauntletDay.ts`).
+**Tests:** one e2e per bullet built (the link lands on the start page; today's cell has the strongest outline; a month starting on Thursday shows three greyed days before it; a copied table's clipboard data holds the day).
+
+#### FK-132 — The selection box can start outside the list
+**In short:** Dragging a box to select matches works when the drag starts in the empty space around the list, as asked for CalendarKit.
+**Batch:** K
+Same as calendarkit CK-82 (owner, 2026-12-15: "the marquee feature has to work outside of the list here cause the marquee usually starts away from the list"); footykit's `selection.ts` is a port of the same code and has the same limit.
+- A drag may start anywhere in the page below the header (margins, gaps, under the last row); never from a button, link, field, note or scroll bar; a plain click on empty space clears the selection. Every view that has the selection.
+**Tests:** e2e: start a drag left of a club list and end inside: the matches touched are selected; start on a button: no box.
+
 ## gauntlet
 
 ### Ready
@@ -185,7 +221,8 @@ From the owner, 2026-12-09, after trying v0.21.0 on his PC: "looks ugly as fuck"
 #### GT-52 — Board cards and list titles: colour only the words you selected
 **In short:** Select a few words in a board's card or list title on the whiteboard and make just those red, bold and so on.
 From the owner, 2026-12-12 (split from GT-40: "Text boxes now, cards later").
-Blocked: waits for boardkit BD-10
+**Unblocked (2026-12-15):** boardkit BD-10 shipped (v0.0.120)
+Blocked: boardkit BD-10 (shipped) gives cards and list titles BoardKit's own bar with the board's 8 colours (slate, red, orange, yellow, green, teal, blue, purple), and it can save only those 8; GT-40's bar has the whiteboard's colours, the dark ones, your own colours and a link. Use BoardKit's bar and its 8 colours as they are, or first a BoardKit item so cards take the whiteboard's colours?
 - Bring BoardKit's new card text in (the pinned package). Inside a board on the whiteboard, and in a card free on the
   page, selecting words shows the same bar as GT-40 (the whiteboard's colours, bold, italic, underline,
   strikethrough, highlight) and changes only those words.
@@ -194,66 +231,15 @@ Blocked: waits for boardkit BD-10
 **Tests:** e2e: colour two words of a board card, reload → still coloured; the same in a list title and a free card;
 copy / paste keeps it; export shows it; undo; a board made before this item still opens.
 
-#### GT-53 — Bets widget: stack the cards top to bottom, and show the day's plus / minus
-**In short:** The Bets widget can show its cards in one column instead of a row, and its title shows how much the day won or lost.
-**Batch:** L
-From the owner, 2026-12-13 (picture: "Bets · 11/12/2026", four cards in a row): "option of displaying it vertically and the daily +-".
-Blocked: waits for bettracker BT-99 (owner, 2026-12-14: "Bettracker first": the day's cards carry no won / lost amount yet)
-- A switch on the widget (shown on hover / when selected): Row | Column. Column = one card per line, same card size. Saved with the widget, kept by copy and by saved boards.
-- Next to the title: the day's result over every settled bet shown, green with "+" or red with "−", in the same money format as the cards. Each kind of money (real, bonus, hypothetical; GT-37) gets its own number, never added together. Pending bets are not counted; a small "2 pending" follows when there are any.
-**Tests:** e2e: switch to Column, reload → still Column; a day with one win and three losses shows the right total; pending bets left out.
-
-#### GT-57 — NBA + My Slate: the football matches fill the empty spot after the last NBA game
-**In short:** On the "NBA + My Slate" widget the picked football matches continue in the same grid, starting in the free spot next to the last NBA game, and the column choice counts for all of it.
-**Batch:** M
-From the owner, 2026-12-14 (picture: 11 NBA games in 2 columns, the spot right of "Pelicans @ Lakers" empty, then a separate "MY SLATE · 1" strip under it with Hull v Spurs): "the football slate should fill that open space on the right side of the last game of the nba slate ... and collumn flexible too they should work as one slate".
-This changes GT-25 (one block per sport) for the "NBA + My Slate" kind (GT-54) only. "NBA + Football" (all matches) keeps its two blocks: it can hold many matches.
-- One grid: the NBA games first, in their order, then the picked football matches straight after, so the first match sits in the free spot of the last NBA row when there is one. No "MY SLATE" heading line and no gap between the sports; a football card carries a small "Football" mark instead.
-- NBA cards keep their size (owner, 2026-12-08: NBA is the priority). A football card takes exactly one spot of the grid: same width and height as an NBA card, notes box included (GT-33), its content fitted inside.
-- The 1 / 2 / 3 columns switch (GT-34) lays out all the cards together, and its "last row: left / middle / right" choice applies to the last row of the whole grid.
-- Everything the cards do today still works: hover, notes, hide scores, links, the day's arrows.
-**Tests:** e2e: 11 NBA games + 1 match in 2 columns → the match is in row 6, column 2, same box size as its neighbour; 3 columns → all 12 in 4 full rows; 10 NBA games + 1 match → the match starts a new row; hover and notes work on the match; "NBA + Football" still shows two blocks.
-
-#### GT-58 — Stats card: drop the line that explains MIN, PTS, REB, AST
-**In short:** The stats card no longer explains its short column names; the "Numbers from ESPN on ..." line stays.
-**Batch:** M
-From the owner, 2026-12-14 (picture: "Deni Avdija · Last 5 games"): "the description explaining what the abrreviations mean is unecessary but keep the numbers from espn thing".
-- Remove the "MIN = minutes · PTS = points · REB = rebounds · AST = assists" line from `StatsWidget.tsx`. The column heads keep the full word on hover.
-- "Numbers from ESPN on <day>." stays (and its "ESPN did not answer ..." form). "Click a game to see its full box score on ESPN." stays: he did not ask to remove it.
-- The card gets shorter by that line; nothing else moves.
-**Tests:** e2e: the card shows no "= minutes" text, still shows the "Numbers from ESPN" line; hovering "REB" shows "rebounds".
-
-#### GT-59 — "Hide scores" also hides the green and red of the stretch pop-up
-**In short:** When a Slate widget hides its scores, the busy-stretch pop-up does not give results away with its new green and red squares.
-**Batch:** M
-Blocked: waits for calendarkit CK-78
-From Claude, 2026-12-14, a consequence of the owner's CK-78 (green for wins, red for losses in the 3in4 / 4in6 pop-up): without this, "Hide scores" would leak who won.
-- Bring in the calendarkit package with CK-78. While a Slate widget has "Hide scores" on (`src/slate/hideScores.tsx`), squares with `data-result` are drawn in the not-played colour; a game opened with "Show score" gets its colour back; "Show scores" brings them all back.
-**Tests:** e2e: scores hidden → no green or red square in the pop-up; "Show scores" → they return.
-
-#### GT-60 — A board for every NBA game
-**In short:** Each NBA game on a Slate gets a "Board" button that makes, or opens, a whiteboard just for that game, with as many pages as he wants.
-**Batch:** N
-From the owner, 2026-12-14 (promoted from I-9): "the option of creating a board for each game and every one of those board would have the option of having multiple pages cause thats where the real rambling and writing starts". NBA only for now: "nba first man ill eventually start translating stuff from calendarkit to footykit". Plan agreed in chat.
-How it is stored (found in the code): the whiteboard is one tldraw document under one `persistenceKey` (`Whiteboard.tsx`), and the 7-page rule (`library/keep.ts`) is about that document. A game board is a document of its own, with its own key made from the game's id. It is never pages inside the main whiteboard.
-- **The button:** on every NBA card of the Slate widgets (NBA, NBA + Football, NBA + My Slate), drawn by the gauntlet over the card the way "Show score" is, shown on hover. A game that already has a board shows a small mark all the time. Football cards get nothing yet.
-- **Opening:** the button opens the app at an address of its own for that game (the game's id in it). It is the same whiteboard, with every tool and widget, on that game's document. A thin strip on top says "‹ Back to whiteboard" and the game and day ("Knicks @ Rockets · 14 Dec"); the browser's back button and the tab's title follow.
-- **The first time:** the board is made on that click, never before. Page 1 starts with that game's own card on it, if the Slate kit can draw one game alone; if it cannot, page 1 starts empty and the report says so (no calendarkit change from this repo).
-- **Pages:** as many as he wants, added and flipped as on the whiteboard. The 7-page rule and the move to Saved boards do not touch a game board. Its day is the game's day.
-- **Speed (his standing rule; measured):** the main whiteboard loads nothing of any game board, and a game board does not load the main whiteboard's document. With 50 game boards in the browser, the main whiteboard's start is no slower than with none (perf test, before / after numbers in the report).
-- **Until GT-61 is built** a game board is not in the backup: the strip says so in plain words ("Not in your backup yet"). Do not hide this.
-**Tests:** e2e: click Board on a game → own address, strip with the right game and day, page 1 as above; draw, add two pages, reload → all there; back → the main whiteboard is unchanged and still has its own pages; the card now shows the mark; a second game's board is separate; the 7-page rule moves nothing out of a game board; the perf test above.
-
-#### GT-61 — Game boards are backed up, listed and can be deleted
-**In short:** Game boards go into the backup like everything else, and one list shows them all by day.
-**Batch:** O
-From the owner's rules: nothing he writes may be lost (2026-12-08: the save "should never freeze anything", revisiting boards matters a lot). GT-60 alone leaves game boards outside the backup; this closes it. Plan agreed in chat, 2026-12-14.
-- **Backup:** the folder backup and the backup file hold every game board (its pages and its pictures), and a restore brings them all back. First check what today's backup already carries (the archive store's notes say the backup file takes every IndexedDB database; the folder backup may not): report what was found, then close the gap. The "Not in your backup yet" line of GT-60 goes away only when a test proves a full round trip.
-- **Pictures:** the "make pictures smaller" job (`images/smaller.ts`, which works per document) covers game boards too.
-- **The list:** "Game boards" in the main menu and on the Saved boards page: every game board, newest day first, as "14 Dec · Knicks @ Rockets · 3 pages"; a click opens it. In Saved boards, a day that has game boards shows them under that day's board.
-- **Delete:** from the list, with an "are you sure?" that names the game and its page count. A deleted board's mark leaves the card.
-- A link to a game that has no board opens a small page with "Make a board for Knicks @ Rockets" and makes nothing until he clicks, so a stray link never leaves an empty board behind.
-**Tests:** e2e (throwaway data): make two game boards with drawings and a picture → back up → wipe the browser's data → restore → both open with every page and picture; the list shows both with the right day and page count; delete one → gone from the list, the card's mark and the next backup; a link to a game with no board makes nothing until the click. Unit: the list's order and words.
+#### GT-62 — The Underdog button works inside the Slate
+**In short:** Clicking "Underdog ↗" in a Slate on the whiteboard opens Underdog NBA's page, as it does in CalendarKit.
+**Batch:** P
+From the owner, 2026-12-15 (screenshot of the button in the Slate's header line): "the underdog button should be clickable inside the slate in the gauntlet".
+Cause (read 2026-12-15): the Slate shape lets presses through (`pointerEvents: "none"`) and `src/slate/calendarkit.css` turns them back on only for the cards and for `.ck-slate-countdown-link` (GT-16). calendarkit's link is `.ck-slate-underdog` (CK-73, `calendarkit/src/slate/UnderdogLink.tsx`) and is not in that list.
+- Same treatment as the Countdown button: the link takes the click and opens `https://x.com/UnderdogNBA` in a new tab; its tooltip shows; a press that turns into a drag still moves the Slate.
+- Works in the NBA Slate and on the NBA part of the combined Slate (GT-24), at every Slate size and column count (GT-34), in a saved board opened read-only (GT-32).
+- Rule from now on: check every link and button calendarkit and footykit draw in a Slate header line, and list in the report any other one that is dead on the whiteboard.
+**Tests:** e2e: click the Underdog link in an inserted Slate: a new page with the x.com address opens and the Slate did not move or get selected for dragging; same in the combined Slate.
 
 ### Held (needs the owner's "go"; never built from "build the backlog")
 
@@ -275,84 +261,148 @@ answering, don't build: put a `Blocked:` note with this question.
 
 ### Ready
 
-#### RK-25 — Games list: one line per game, every tag in its own place, nothing cut
-**In short:** In a team's list of games every row has the same height, each kind of tag always sits in the same column, and no tag is cut with "…".
-**Batch:** D
-From the owner, 2026-12-14: "The schedule tags are cut with '…' ('B2…', '7in11 · …', 'NBA …'). I hate '…'. Suggested: fixed slots or a second line." Confirmed live, plus rows of different heights (tags stack one to three high, desktop and phone); then "put everything in man".
-- Dates lose the year: "Oct 21", not "10/21/2026" (the list is one season; the season is named above it). That width goes to the tags.
-- Fixed columns after the score, each as wide as its widest tag in that list: back-to-back ("B2B 1" / "B2B 2"), busy stretch ("7in11 · 3rd"), TV / Cup ("NBA TV", "Amazon", "CUP", "CUP KO"), rest days. An empty slot stays empty, so tags line up down the list.
-- A game with two tags of the same kind (seen: "Amazon" + "CUP KO") shows both side by side in that column; the column is sized for it.
-- Desktop: one line per row, always. Phone: date, opponent and score on line one; all tags on line two, in the same order, for every row (rows with no tag keep line one only).
-- Dragging the list narrower hides whole columns from the right (rest days, then TV / Cup, then stretch, then back-to-back); a tag is whole or absent, never cut. This replaces "badges cut with '…'" in the list.
-- Fits with RK-18 (newest first) and RK-19 (pop-up colours): only the row layout changes here.
-**Tests:** e2e desktop: every finished-game row of ATL 2026-27 has the same height; no element in the list has cut text (scrollWidth > clientWidth with text-overflow ellipsis); the "B2B" tags share one left edge, the stretch tags another; at the narrowest width no tag is partly shown. e2e phone: rows are one or two lines, never three; no sideways scroll.
+#### RK-35 — "Today" button on the day picker
+**In short:** One click on "Today" next to the day arrows jumps to today's games (or the latest day with games).
+**Batch:** J
+From the owner, 2026-12-15 (screenshot of the Home "Latest games" line: Season chips, Day ◀ Mon · Dec 14, 2026 ▶): "today button feature here".
+- A "Today" button right after the ▶ arrow of `DateBar` (so every page that uses `DateBar` gets it; the screenshot is `DayView.tsx`).
+- It jumps to today's date when that date is in the picker's list of days; when it is not (no games today, or none played yet and the page only lists played days), it jumps to the newest day in the list. Its tooltip says which day it will open. When the page already shows that day the button is drawn as "on" and does nothing.
+- "Today" follows the site's own day rule for late games (read what the code does; do not add a second rule).
+- Same height as the arrows, no extra line; phone: stays on the same row, no sideways scroll.
+**Tests:** unit: the target day for (today in list / today not in list / empty list). e2e desktop + phone: go back three days with ◀, press Today, the title reads "Latest games" again and the address has no stale `date`.
 
-#### RK-26 — Tag explanations in the games list move behind the "?"
-**In short:** The three lines that explain B2B and 3in4 above a team's list of games become one small "?" that opens them.
-**Batch:** D
-From the owner, 2026-12-14: "put everything in man" (Claude's review, point 11: the legend costs three lines on every visit).
-- Above the games list: the opponent box and one "? What do the tags mean" link. Pressing it opens the same explanations (hover pop-up on desktop, tap on phone, like the other "?"), with a link to the help page's "Schedule tags" part.
-- By day's three legend lines get the same treatment.
-**Tests:** e2e desktop + phone: the games list's first row starts at most 60 px under the opponent box; the "?" opens text naming B2B 1, B2B 2 and the busy stretch; By day shows its first game card at most 200 px from the top at 390 px.
+#### RK-36 — Copy as image, for the whiteboard
+**In short:** A copy button on the rotation charts that puts a sharp picture on the clipboard, ready to paste on the gauntlet whiteboard, as in CalendarKit.
+**Batch:** J
+From the owner, 2026-12-15: "rotationkit should have the same copy thing that goes into the gauntlet im sure theres a lot that goes into that figure it out king".
+rotationkit has no copy code today (checked 2026-12-15: nothing uses the clipboard). Port calendarkit's, do not write a new one: read `calendarkit/src/components/copyAsImage.ts` (rendering, scale, fonts and logos inlined, transparent background, the "Copied" state on the button) and `calendarkit/src/data/gauntletDay.ts` (CK-76: the copy carries its game day so the gauntlet can file it under that day); footykit's port is `footykit/src/components/copyAsImage.ts` + `Copy.tsx`. Both repos are public on GitHub (AlexLCBranco).
+- Where the button is: a game's rotation chart (one button per team's chart and one for both teams together), the 4th quarter view, a player's chart on the player page, and a day's game cards. Same icon and place on every page (top right of what it copies), with a tooltip that says what will be copied.
+- The picture: exactly what is on screen for that block, with its title line (teams, date, score) so it can be read alone on a board; no buttons, no hover pop-ups, no page menu, no scroll bars; at least 2× sharpness because the owner resizes it on the board; never cut on the right or at the bottom even when the page itself scrolls.
+- The gauntlet already fits a pasted picture to its page (owner's rule, 2026-11-06): check a pasted copy lands at a readable size and report the pixel sizes in the report.
+- Works on the public site too (nothing personal in it). Phone: the button is there when the browser can copy pictures, hidden when it cannot.
+**Tests:** unit: the picture's size for a chart with 9 and with 15 players (no cut rows). e2e desktop: press copy on a game chart, the clipboard holds one PNG wider than 1,200 px, the button shows "Copied" and returns; the PNG has no button or tooltip pixels (compare against a stored reference of one fixed game). e2e phone: no layout shift from the button.
 
-#### RK-27 — Phone: the game's title line is tidy
-**In short:** On a phone the line with the two teams and the score no longer starts its second line with a stray dot, and both team logos are the same size.
-**Batch:** D
-From the owner, 2026-12-14: "put everything in man" (Claude's review, point 12).
-Seen live at 390 px on ATL @ POR, Dec 12 2026: the date wraps to its own line and starts with "· "; Portland's logo draws as a large wordmark, bigger than Atlanta's.
-- When the date and "Final" wrap under the score they start with the date, no leading "·".
-- Both logos in the title are drawn in the same square box as the list's logos, whatever the picture's shape.
-**Tests:** e2e phone: on that game the title's second line does not start with "·"; both title logos have the same width and height. Run the logo check over all 30 teams' latest games.
+#### RK-37 — Pages start at the left, and the games squares get their own place
+**In short:** On a wide screen every page starts at the left edge instead of sitting in the middle, and on a team's page the little games-played squares no longer sit on top of the 4th quarter.
+**Batch:** K
+**Sites:** both
+From the owner, 2026-12-15 (screenshot: Atlanta Hawks, Typical stints, 1,913 px wide window; the GAMES squares of RK-21 start at the chart's right end and cover the last 4th-quarter bars, e.g. Jalen Johnson's 8:20): "start the pages on the left side of the screen instead of centering stuff and with the extra space fix the 4th quarter collumn there cause it got fucked with the new games played and missed feature figure out a new design where the two things aint over eachother cause there is more space on the screen dont cover everything up".
+- Left: today `.page` is `max-width: 1200px; margin: 0 auto` (styles.css; wider variants `.wide`, `.main-screen`, `.player-page`, `.fq-layout`). Every page starts at the same left padding as the header's first item; nothing is centred any more. The header and footer line up with the same left edge. Phone: nothing changes.
+- The chart keeps its width (a quarter is not stretched just because the window is wide); what is freed is one piece of empty space on the right, which later items fill (RK-42).
+- Squares: in `TeamView.tsx` (Typical stints, Heat map) the GAMES column (`GameSquares`, `squaresPerLine`, `squaresWidth`) sits to the right of the chart with a clear gap, never over it: the chart's last pixel and the squares' first pixel are at least 12 px apart at every window width from 1,280 px up. On a window too narrow for chart + squares side by side, the squares wrap under the player's bars or the page scrolls sideways inside the chart box as it does today; they never cover a bar.
+- With room (about 1,500 px and up) each player's squares are ONE line, newest game first, so a row is one line high and rows get shorter; below that, as many lines as needed, as today.
+- Check the same overlap on the player page and Game by game; fix it wherever the squares or the MIN column touch the last quarter.
+**Tests:** e2e desktop at 1,280, 1,536 and 1,920 px on a team with 25+ games: no square's box overlaps any bar's box (compare bounding boxes for every row); the page's first content pixel is within 24 px of the left edge at 1,920; at 1,920 every player's squares are on one line. e2e phone: screenshot unchanged, no sideways page scroll.
 
-#### RK-28 — No cut text anywhere
-**In short:** Nothing on the site ends in "…" any more: long names, tags and the path at the top are shown whole.
-**Batch:** E
-From the owner, 2026-12-14: "No '…' cut text"; "I hate '…'"; then "put everything in man". The games list is RK-25; this is every other place found live.
-- Player names on the game chart and Averages (seen: "Nickeil Alexande…" at 1440 px): desktop sizes the name column to the longest name on that page; phone wraps to a second line (as it already does for "Alexander-Walker").
-- By day cards on phone (seen: "Shai Gilgeous-Ale…"): the name wraps to a second line; the five rows of the two teams stay level with each other.
-- Player page game rows (seen: a tag followed by "…" on Dec 8 vs BOS and Dec 4 vs PHI): every tag of the game is shown; desktop widens the column, phone puts tags on a second line.
-- Path at the top on phone (seen: "Dec 12 · ATL @ P…" and "Whole ga…"): it shows as many parts as fit whole, dropping the earliest first; the last part always shows whole; no part is cut.
-- A guard for the future: a test that fails when any text on a page is cut.
-**Tests:** e2e desktop + phone, on every route the route screenshots already visit: no element has cut text (text-overflow ellipsis with scrollWidth > clientWidth); the ATL game with Nickeil Alexander-Walker shows his full name at 1280 px; no page scrolls sideways at 390 px.
+#### RK-38 — Short stints show their time too
+**In short:** A stint too short to hold its minutes inside the bar (under about 2 minutes) now shows the time right next to the bar, so no bar is left without a number.
+**Batch:** K
+**Sites:** both
+From the owner, 2026-12-15 (screenshot: Stephon Castle, Game by game, Nov 23 @ SAC; the thin bar at the start of the 2nd quarter, 1:12 long, has no label while its neighbour reads "7:21 · 4p"): "gotta find a way to display the smaller times man cause the less than 2ish minutes aint showing here really".
+Today `barLabels` (domain/stints.ts) draws a label only when it fits inside the bar, and Typical stints already writes a short bar's time outside it, to its right ("1:04" in the Hawks screenshot). Do the same everywhere bars are drawn (`Stints.tsx`: game chart, Game by game, player page, 4th quarter views):
+- Order of tries for each bar: (1) minutes and points inside; (2) minutes inside; (3) minutes outside, right of the bar, in the row's text colour, when the gap to the next bar holds it; (4) outside, left of the bar, when that gap holds it; (5) neither gap holds it: the time sits just above the bar in small type, and the row gets the few extra pixels it needs. Labels never overlap each other or a bar.
+- Every stint of 20 seconds or more has a visible time on desktop without hovering. Under 20 seconds: hover / tap only, as today.
+- Points are added to an outside label only when they still fit; the hover text is unchanged.
+- Phone: same rules; if (5) makes a row too tall on 390 px, short stints keep tap-to-read there and the report says so.
+**Tests:** unit on the label placing: a 1:12 bar with a free gap on the right → outside right; gaps taken on both sides → above; 0:15 → no label; no two labels overlap in a row built from Castle's Nov 23 @ SAC stints (ids and times read from the data, never typed in). e2e desktop: that game row shows the text "1:12". e2e phone: no sideways scroll.
 
-#### RK-29 — Names and dates look the same everywhere
-**In short:** A player is written the same way on every chart and table of a page, and a date is written the same way across the site.
-**Batch:** E
-From the owner, 2026-12-14: "put everything in man" (Claude's review, point 9); "Alignment matters".
-Seen live: Averages writes "Jalen Johnson" with a photo in Typical stints but "Johnson" in Heat map, Game by game, "Minutes & fouls" and Closers (the tables with no photo). Dates come as "10/21/2026" (games list), "Dec 12" (player page, Game by game) and "13/12/2026" (By day's date box, which follows the browser's language).
-- Desktop: photo + full name in every chart and table that lists players. Phone: last name (two lines when long), photo where the row has room; the same choice for every table of a page.
-- Dates: "Dec 12" inside a season's pages; "Dec 12, 2026" where the year is needed (page titles, By day). Never numbers only.
-- By day's date box shows "Sat · Dec 12, 2026" in the site's own words, the same in every browser; pressing it still opens the calendar to pick a day.
-**Tests:** unit: the one date formatter gives "Dec 12" and "Dec 12, 2026". e2e desktop: on Averages every player cell in the three tabs and both tables has a photo and the full name; e2e with the browser set to pt-BR: By day's date reads "Dec 13, 2026", not "13/12/2026"; no page shows a date like "10/21/2026".
+#### RK-39 — Player page: his line for each game, and his averages for the games shown
+**In short:** In a player's Game by game list every game shows his points, rebounds and assists next to his minutes, and the line under the list gives his averages over exactly the games you picked.
+**Batch:** K
+**Sites:** both
+From the owner, 2026-12-15 (screenshot: Stephon Castle, 2026-27, Without Fox and Harper, 3 games; rows end in MIN 39:52 / 34:19 / 36:43 and the last line reads "Minutes per game · average 36:57 over 3 games played"): "can i get the players main stats for the game here and the average for the stretch".
+- Each game row: after MIN, the columns PTS, REB, AST from that game's box score (`PlayerGame.pts`, `.reb`, `.ast`; the fields exist today). A game he did not play shows a dash in each.
+- The line under the list becomes his averages over the games of the selection he played: minutes, points, rebounds, assists, one decimal for the three stats ("Averages over 3 games played: 36:57 min · 14.3 pts · 5.0 reb · 6.7 ast" is the shape; the numbers come from the data). It follows every filter on the page (Last 5 / Last 10 / Season, Home / Away, rest, With… / Without…).
+- No other stats: the data has no steals, blocks or shooting splits for every game; never show a stat that is not in the data.
+- Column heads have tooltips in plain words ("PTS: points he scored in this game"). Phone: the three columns stay if the row fits at 390 px; if not, they fold into one line under the row ("16 pts · 5 reb · 7 ast").
+**Tests:** unit: the averages for a fixed set of games with one game not played (it is left out of the count). e2e desktop: Castle's page with Without Fox and Harper shows three rows whose PTS equal the box score's and an averages line whose points equal their mean. e2e phone: no sideways scroll.
 
-#### RK-30 — Player page starts with the player
-**In short:** A player's page opens with his photo, his name in big letters and his team at the very top, and on a phone the numbers on his bars no longer run into each other.
-**Batch:** F
-From the owner, 2026-12-14: "put everything in man" (Claude's review, point 6).
-Seen live: his name is small text on the readout line, under the filters; at 390 px it comes after the roster fold, four filter groups and two sentences. On phone, stint labels are drawn outside their bars and on top of each other (Jalen Johnson, 2026-27: "16:23", "17:53", "14:39").
-- Top of the page, above the filters: photo, full name as the page's heading, team logo + name (a link to the team's Averages), and the team switch for a player with several teams. The readout line keeps only the readout.
-- Phone: a label is drawn only when it fits inside its own bar; otherwise it is left out and a tap on the bar shows it. No label touches another label or lies outside its bar.
-- The menu place stays as today (the page sits under Averages).
-**Tests:** e2e desktop + phone: the page's first heading is the player's full name and sits above the first filter; phone: on Jalen Johnson 2026-27 no two stint labels overlap and each label's box is inside its bar's box.
+#### RK-40 — A private site and a public site from the same code
+**In short:** Nothing changes on screen yet: the site learns to tell "my own copy" from "the copy for everyone", so links that are only for you can come back without ever showing to visitors.
+**Batch:** L
+**Sites:** both
+From the owner, 2026-12-15: "if this ever goes live we gonna have a separate version without the links just like with calendarkit"; "we gonna have personal versions and private versions of these websites". Same design calendarkit chose that day (calendarkit `GO_PUBLIC.md`, "Private and public versions": one codebase with a switch; read it first and use the same names so the two repos match).
+- One switch read in ONE file (`src/app/site.ts`): `IS_PRIVATE`, true only when the build has the setting `VITE_SITE=private`. No setting, a typo, anything else = public. Public is the default, so a mistake can only hide things, never show them.
+- Everything that is only for the owner asks that one switch. Nothing else in the code decides it (no hostname checks, no localStorage).
+- Today there is one site, rotationkit.vercel.app, and nobody outside has been sent to it: it becomes the private one (set `VITE_SITE=private` on its Vercel project, Production and Preview). If the Vercel CLI is not logged in, do everything else, leave this item in the backlog with `Blocked: owner must add VITE_SITE=private in the rotationkit Vercel project's Environment Variables, then redeploy?` and say so in the report. Where the public site will live is not decided here.
+- The footer of the private build says "Private copy" in small type, so the owner always knows which one he is on. The public build shows nothing.
+- The link to calendarkit on a game's score line (`GameLinks.tsx`; it opens the owner's own gauntlet site) becomes private-only.
+- New file `SITES.md` at the repo's root, read by BacklogKit (backlogkit BL-60); exact format:
+  `Private: <url or "not live yet">` / `Public: <url or "not live yet">` on the first two lines, then `## Only on the private site` with one `- ` line per thing in plain words, then `## Only on the public site` the same way (or `- nothing`). Keep it true in the same commit as any change that adds or removes a private-only or public-only thing; add that rule to this repo's CLAUDE.md.
+- From now on every spec in this backlog has a `**Sites:** both | private only | public only` line under `**Batch:**` (calendarkit's rule; no word from the owner = private only).
+**Tests:** unit: `IS_PRIVATE` for the setting absent / "private" / "public" / "Private " (only the exact word is private). e2e runs twice, once per build: the public build has no calendarkit link and no "Private copy" anywhere on the Home, a game, a team and a player page; the private build has both. A check script fails the build when the public bundle's files contain the text "hoopsjunkie".
 
-#### RK-31 — "When he sits" in plain words, one box per quarter
-**In short:** The long line of codes that says when a player usually rests becomes four small boxes, one per quarter, that anyone can read.
-**Batch:** F
-From the owner, 2026-12-14: "put everything in man" (Claude's review, point 5). The design below is Claude's.
-Seen live: Averages' "When he sits" column reads "Q1 out ~2:50 (21) · Q1 in ~1:10 (4) · Q2 in ~8:10 (20) · …" and scrolls sideways inside the table even at 1440 px; the player page prints the same sentence.
-- Four columns Q1 to Q4 under one heading "First change (usual clock)". A cell shows "sits 2:50" (he usually leaves the court for the first time with 2:50 left) and / or "in 8:10" (he usually comes in with 8:10 left), one per line; an empty cell is "—".
-- Hover or tap a cell: the full sentence with the count, from the same numbers as today: "In 21 of 24 games he first sat down with about 2:50 left in the 1st quarter."
-- Same rule as today for what is shown (`sitPattern`: seen in at least 3 games). No number changes, only how it is written.
-- The player page shows the same four boxes instead of the sentence.
-- The table no longer scrolls sideways at 1280 px.
-**Tests:** unit: cells for a starter, a bench player and a player with nothing to show. e2e: Averages ATL season, the "Minutes & fouls" table has no sideways scroll at 1280 px, no cell contains "~" or "(21)"; hover on a cell gives the full sentence; phone: no page-level sideways scroll.
+#### RK-41 — Box score buttons (Hoops Junkie), on the private site only
+**In short:** Next to a game, a small "Box score" button opens that game's box score on Hoops Junkie in a new tab; clicking a blue date still opens the game's rotation page here.
+**Batch:** L
+**Sites:** private only
+From the owner, 2026-12-15: "add links to the hoops junkie box scores for games again on rotationkit"; "wherever a box score direction link fits add it but as a new clickable button just like the gauntlet i think that directly clicking the blue dates should keep directing me to that games rotation page". Claude chat agreed: the date stays the way into the rotation page, the box score is its own button. The links were removed in RK-15 (v0.6.0) for the public; they come back behind RK-40's switch.
+- The address: `https://hoopsjunkie.io/games/<US-Eastern date>/<away>-vs-<home>`, lowercase tricodes (docs/DECISIONS.md, 2026-11-05; the same rule calendarkit uses: read calendarkit's link builder and copy its tricode exceptions, do not guess them). One function in `app/gameLinks.ts`, used everywhere.
+- The button: the same small button on every page (one component), label "Box score ↗", tooltip "Open this game's box score on Hoops Junkie (new tab)". Look at how the gauntlet's Slate draws its Hoops Junkie button and match it.
+- Where: every place that shows one played game: a game's score line (next to the calendarkit icon), each row of every games list (Home's latest games, a team's games, a player's Game by game list, the 4th-quarter pages, the closers page), and the schedule pop-up's played games. A game not played yet has no button.
+- The blue dates and the game cards keep opening the rotation page. The button never takes over a row's click.
+- Phone: in lists the button is the "↗" alone with the same tooltip on long-press, so rows stay one line.
+- Public build: no button, no address, no "hoopsjunkie" text in the files (RK-40's check). Add the line to `SITES.md` under "Only on the private site".
+**Tests:** unit: the address for a normal game, a game that ended after midnight UTC, and each tricode exception. e2e private build, desktop + phone: a game page and a player's games list each have the button with the right address and `target="_blank"`; clicking the date still lands on `?game=`. e2e public build: zero such buttons on the same pages.
 
-#### RK-32 — Desktop: the two narrow tables use the empty half of the screen
-**In short:** On a computer the "Full 4th quarters" list runs in two columns, and the Closers table gets the list of close games next to it.
-**Batch:** F
-From the owner, 2026-12-14: "Desktop should use its space: more detail on desktop, never less"; then "put everything in man" (Claude's review, point 7). The design below is Claude's.
-Seen live at 1440 px: the Full 4th quarters leaderboard and Averages' Closers table each fill about 40% of the width; the rest is empty.
-- Full 4th quarters, 1280 px and wider: the leaderboard flows into two columns side by side (ranks continue in the second), same columns in each.
-- Closers, 1280 px and wider: beside the table, the close games it counts (the ones behind "based on N close games"), newest first: date, opponent, score, W / L, each a link to that game's 4th quarter view.
-- Phone and narrow windows: as today.
-**Tests:** e2e desktop 1280: Full 4th quarters shows two columns and rank 1 is on the left's first row; the Closers list has exactly N rows for "based on N close games" and its first link opens a `/q4/` page. Phone: one column, no sideways scroll.
+#### RK-42 — Team page, wide screens: a "Last game" card and a player's last 5 games on the right
+**In short:** On a wide screen the empty right side of a team's page shows the team's last game, and when you point at a player it shows his last 5 games as small rotation rows.
+**Batch:** M
+**Sites:** both
+**Answered (2026-12-15):** Which of these do you want on the right side: (a) team page "Last game" card; (b) team page, a player's last 5 games; (c) player page game log table; (d) every page, the next game and who is listed out? → "ok to all ur suggestions man": all four. (a) and (b) are this item, (c) is RK-43, (d) is RK-44.
+Blocked: waits for rotationkit RK-37
+The owner, 2026-12-15: "i think that there should be more stuff on that right side im open to suggestions". The right side is the space RK-37 frees. One right column, shown only when the window has at least 360 px free beside the chart and its squares; below that width, and on a phone, the column is not drawn at all (nothing moves under the chart).
+- (a) "Last game" card, at the top of the column: date, opponent, home or away, final score with W or L, who did not play and why (the reasons the box score gives, as RK-21 shows them), and the five who were on the court at the end of the 4th quarter. The card opens that game's rotation page. It follows the page's season, not its other filters, and says so in small type.
+- (b) Under it, "Last 5 games" for one player: point at (or click) a player's row and the column shows his last 5 games he played as small rotation rows (date, opponent, the four quarters' bars, MIN), newest first. Click pins him; click again or Esc unpins. With nobody picked it shows the row's hint: "Point at a player to see his last 5 games". Each small row opens that game.
+- Reuse the existing bar component (`Stints.tsx`) and RK-38's label rules; no second chart code.
+- The column never covers the chart, the squares or a tooltip; the chart's own hover text still works.
+**Tests:** unit: the closing five and the not-played list for one fixed game read from the data; last 5 played games skip games he missed. e2e desktop at 1,920 px: the card shows the latest game's score; hovering a row fills "Last 5 games" with 5 rows, clicking pins, Esc unpins; no box overlaps the chart. e2e at 1,280 px and phone: no right column, screenshots unchanged.
+
+#### RK-43 — Player page, wide screens: his game log beside the charts
+**In short:** On a wide screen a player's page shows a table of his games on the right: date, opponent, minutes, points, rebounds, assists.
+**Batch:** M
+**Sites:** both
+Blocked: waits for rotationkit RK-37
+From RK-42's answer, suggestion (c), owner's "ok to all", 2026-12-15.
+- A table in the right column of the player page: one row per game of the page's selection (it follows every filter, like RK-39's averages), newest first: date (opens the game's rotation page), opponent with @ or vs, W or L, MIN, PTS, REB, AST. A game he missed is a grey row with the reason. The averages line of RK-39 is the table's last row.
+- Shown on the views that have no per-game rows (the charts). On Game by game, where RK-39 already puts these numbers on every row, the table is not drawn twice.
+- Only when at least 360 px are free beside the charts; never on a phone. More games than fit: the table scrolls inside its own box, its head stays.
+- Column heads use RK-39's tooltips.
+**Tests:** unit: rows and order for a fixed selection with one missed game. e2e desktop at 1,920 px: the table's rows equal the selection's games and its PTS equal the box score's; on Game by game the table is absent. e2e 1,280 px and phone: absent, no sideways scroll.
+
+#### RK-44 — Next game, and who missed the last one, on team and player pages
+**In short:** Team and player pages say when the team plays next and against whom, and who sat out its last game.
+**Batch:** M
+**Sites:** both
+Blocked: waits for rotationkit RK-37
+From RK-42's answer, suggestion (d), owner's "ok to all", 2026-12-15.
+- A small "Next game" box at the top of the right column (above RK-42's card on the team page, above RK-43's table on the player page): day, time in the visitor's own time zone, opponent, home or away, and the back-to-back mark the schedule pop-up already uses. Read it from the schedule data the site already has (`ScheduleChips.tsx`); no new source.
+- Under it: "Missed the last game:" and the names with the box score's reason. The site has NO injury report for games not played yet, so it never says a player "is out" for the next game: the line is about the last game only, and its tooltip says "From the last game's box score. This is not an injury report."
+- If the schedule data has no next game (season over, data missing): "No next game in the schedule yet."
+- Not on Home, game pages or league pages (the owner's "every page" suggestion is cut to the pages that are about one team; say so in the report). Hidden under 360 px of free space and on a phone, like the rest of the column.
+**Tests:** unit: next game for a team mid-season, on the last day of the schedule, and with a game today not played yet; the missed list from a fixed game. e2e desktop at 1,920 px: the box names a real upcoming opponent from the data and the missed line matches the last game's box score. e2e 1,280 px and phone: absent.
+
+## selfchat
+
+### Approved
+
+#### SC-44 — The copy button never covers the time and the ticks
+Approved 2026-12-15. Owner (screenshot of a one-line message, the copy icon sitting right above "21:00 ✓✓" and touching it): "the copy button is going over the viewed thing fix that". `.message-copy-trigger` (`styles.css`, absolute, top 2px, right 29px) lands on the time and tick of a short one-line bubble. The copy and menu buttons must never cover or touch the time, the tick or the text, in any bubble: one short line, one long line, many lines, a picture with a caption, a reply, a sticker; at every window width and on the phone. Keep the bubble as small as it is today when not hovered (no empty strip added to every message). **Tests:** e2e at 360, 800 and 1600 px wide for a 3-character message, a one-line message and a caption: the boxes of the copy button, the menu button, the time and the tick do not overlap.
+
+## statmuse-builder
+
+### Ready
+
+#### SM-23 — Several players in With and Without, several teams in Opponent
+**In short:** The With box, the Without box and the Opponent box each take more than one name ("without Luka Dončić and Kyrie Irving", "vs Celtics and Knicks").
+**Batch:** A
+From the owner, 2026-12-15: "i should be able to select multiple players on the without box and with box cause currently i can only select one maybe that would also work for the opponent(s) box".
+Checked on StatMuse by Claude chat, 2026-12-15, one question each, all three understood with both names in the answer: "anthony davis stats this season without luka doncic and kyrie irving" (23 games without both), "lebron james stats this season with luka doncic and austin reaves" (29 games with both), "lebron james stats vs celtics and knicks last season" (2 games, both teams). Three names in one box were NOT tested.
+- `withPlayer`, `without` and `opponent` (domain/query.ts) become lists. Each picked name is a chip in the box with its own ✕; typing adds the next one; Backspace in an empty input removes the last chip. The line "Clear" button of the box empties it.
+- The question joins the names with "and": two → "A and B"; three or more → "A, B and C". Order = the order picked.
+- Limit: 3 names per box. At 3 the input says "3 is the most StatMuse answers well" and takes no more. Before shipping, ask StatMuse one 3-name question per box and read the answer: if a box's 3-name question is not understood, that box's limit is 2; write what was asked and what came back in the report.
+- Without means none of them played; With means all of them played; Opponent with two teams means games against either. Say so in each box's "?" help with one example.
+- Everything that reads these boxes follows: the address (`url.ts`: repeatable or comma-separated, old one-name links keep working), Recent, favourites, "save as default" (these three boxes still always start empty), the "Other sites" links (`sites.ts`: a site that takes only one name or team gets the first and the link's tooltip says so), ⇄ Swap players (untouched), the too-many-filters warning in query.ts (count a box once, however many names it holds).
+- Team leaders mode: With and Without stay hidden as today; Opponent takes several teams there too.
+- Phone (390 px): chips wrap inside the box; the box grows, the page gets no sideways scroll.
+**Tests:** unit: the question text for 1, 2 and 3 names in each box and all three together; old single-name links parse; the 3-name limit; sites.ts with two names. e2e desktop + phone: pick two players in Without, the question reads "… without A and B", remove the first chip, it reads "… without B". One `@live` test.
