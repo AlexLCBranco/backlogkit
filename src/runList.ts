@@ -13,9 +13,14 @@ export type { RunEntry } from '../lib/run-list.mjs';
 /** This repo: the runner runs from it, so it never builds its batches. */
 export const SELF_REPO = 'backlogkit';
 export const SELF_REFUSAL = "Build backlogkit's own batches in a normal Claude Code chat: the runner can't rebuild itself while it runs.";
-export const RUN_EMPTY = 'Nothing picked. The runner builds only what is on this list.';
 export const RUN_START = 'Start the runner on your PC: build-runner.cmd in the backlogkit folder.';
 export const RUN_CANT_SEE = "This page can't see whether the runner is running.";
+// BL-57: what a double-click would build right now, from the same entry views the box shows (and the runner uses).
+export const RUN_NOW_EMPTY = 'If you start the runner now it builds nothing: the run list is empty.';
+export const RUN_NOW_NONE = "If you start the runner now it builds nothing: every batch on the list is built or can't be built now.";
+/** BL-57: the two things the site can't promise (BL-58 replaces the second with a real check). */
+export const RUN_CANT_PROMISE = "A batch that does not ship stops that repo's later batches. BacklogKit can't see your PC: the runner starts nothing if a repo's folder is missing from its config or has changes that are not committed.";
+export const NOT_ON_RUN_LIST = 'Not on the run list: the runner will not build it.';
 
 type Member = ReturnType<typeof readyMembers>[number];
 type ProjectBatch = Batch<Member>;
@@ -65,6 +70,22 @@ export function batchOfEntry(batches: ProjectBatch[], e: RunEntry): ProjectBatch
 
 /** "gauntlet · Batch N · GT-60, GT-61", or "boardkit · BD-9". */
 export const entryLabel = (repo: string, letter: string | null, ids: string[]) => [repo, letter && `Batch ${letter}`, ids.join(', ')].filter(Boolean).join(' · ');
+
+/** "bettracker Batch H", or "boardkit BD-9": how the sentence names a batch. */
+const shortName = (v: RunEntryView) => (v.entry.letter ? `${v.entry.repo} Batch ${v.entry.letter}` : `${v.entry.repo} ${v.ids[0] ?? v.entry.ids[0] ?? ''}`);
+
+/**
+ * BL-57: one sentence, what the runner would do if started now. The runner builds exactly the entries whose view is
+ * "ready", in order, and skips every other one (built, blocked, gone, backlogkit's own), so this counts those.
+ */
+export function runNowSentence(views: RunEntryView[]): string {
+  if (!views.length) return RUN_NOW_EMPTY;
+  const ready = views.filter((v) => v.state === 'ready');
+  if (!ready.length) return RUN_NOW_NONE;
+  const skipped = views.length - ready.length;
+  const n = ready.length;
+  return `If you start the runner now it builds ${n} ${n === 1 ? 'batch' : 'batches'}, starting with ${shortName(ready[0]!)}.${skipped ? ` ${skipped} will be skipped.` : ''}`;
+}
 
 /** What an entry is now, from the lists on main. */
 export function runEntryView(data: Data, entry: RunEntry, index: CodeIndex = codeIndex(data)): RunEntryView {

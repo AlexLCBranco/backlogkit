@@ -6,7 +6,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parseRunList, runEntryKey, runListLine, runListText } from '../lib/run-list.mjs';
-import { addAll, addEntry, cleanList, moveEntry, pageBatches, removeEntry, runEntryView, SELF_REFUSAL } from '../src/runList';
+import { addAll, addEntry, cleanList, moveEntry, pageBatches, removeEntry, runEntryView, runNowSentence, RUN_NOW_EMPTY, RUN_NOW_NONE, SELF_REFUSAL } from '../src/runList';
 import { DEFAULT_SORT } from '../src/sort';
 import { BATCH_FILES, batchData } from './batch-fixtures';
 import { changedFiles, decide, onlyRunList } from '../scripts/ignore-build.mjs';
@@ -105,5 +105,34 @@ describe('a commit that only changes RUN_LIST.md does not redeploy (Vercel ignor
     expect(decide({ VERCEL_GIT_PREVIOUS_SHA: 'f'.repeat(40) }, dir)).toBe(1); // unknown commit: build
     expect(onlyRunList([])).toBe(false);
     expect(changesNeedBump(['RUN_LIST.md'])).toBe(false);
+  });
+});
+
+// BL-57: the sentence on top of the Run list box: what a double-click would build now.
+describe('what the runner would build now (runNowSentence)', () => {
+  const files = { ...BATCH_FILES, alpha: { ...BATCH_FILES.alpha, 'BUILT.md': '# Built\n\n## 2026-12-14\n- AL-9 — Older (v1.4.0)\n' }, backlogkit: { 'FEATURE_BACKLOG.md': '## Ready\n\n### BL-1 — Own\n**In short:** Own.\n**Batch:** A\n' } };
+  const sentence = async (text: string) => {
+    const data = await batchData(files);
+    return runNowSentence(parseRunList(text).entries.map((e) => runEntryView(data, e)));
+  };
+
+  it('empty list: builds nothing, and says the list is empty', async () => {
+    expect(await sentence('')).toBe('If you start the runner now it builds nothing: the run list is empty.');
+    expect(RUN_NOW_EMPTY).toBe('If you start the runner now it builds nothing: the run list is empty.');
+  });
+
+  it('all build: the count and the first one, no "skipped"', async () => {
+    expect(await sentence('- alpha Batch B: AL-4\n- alpha Batch A: AL-1\n- alpha AL-5\n')).toBe('If you start the runner now it builds 3 batches, starting with alpha Batch B.');
+    expect(await sentence('- alpha AL-5\n')).toBe('If you start the runner now it builds 1 batch, starting with alpha AL-5.');
+  });
+
+  it('a mix: built, blocked, gone and backlogkit’s own are counted as skipped; it starts with the first one that builds', async () => {
+    const text = '- alpha Batch Q: AL-9\n- gamma Batch A: GA-1\n- backlogkit Batch A: BL-1\n- alpha Batch Z: AL-7\n- alpha Batch A: AL-1\n- beta Batch A: BE-1, BE-2\n- alpha Batch B: AL-4\n';
+    expect(await sentence(text)).toBe('If you start the runner now it builds 2 batches, starting with alpha Batch A. 5 will be skipped.');
+  });
+
+  it('nothing on the list builds: builds nothing, and says why in one line', async () => {
+    expect(await sentence('- alpha Batch Q: AL-9\n- gamma Batch A: GA-1\n- backlogkit Batch A: BL-1\n')).toBe(RUN_NOW_NONE);
+    expect(RUN_NOW_NONE).toBe("If you start the runner now it builds nothing: every batch on the list is built or can't be built now.");
   });
 });

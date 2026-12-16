@@ -2,9 +2,11 @@
 
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 New entries name their backlog ID (see CLAUDE.md, "Feature backlog, built list and ideas").
-Suite time: last ~3.2 min (2026-12-15) · longest ~3.2 min (2026-12-15)
+Suite time: last ~3.6 min (2026-12-15) · longest ~3.6 min (2026-12-15)
 
 ## 2026-12-15
+- BL-57 — The Run list box says in words what a double-click would build right now (v1.54.0) (took 10 min, suite 3.6 min)
+  On top of the Run list one sentence says what the runner would build if started now (or that it builds nothing, with the "Add every batch" button beside it), a muted line says what the site can't promise, and every batch not on the list says "Not on the run list: the runner will not build it."
 - BL-55 — Run list: pick the batches in BacklogKit, and the build runner builds exactly those, in that order (v1.53.0) (took 19 min, suite 3.2 min)
   "Will be built next" has a Run list box (add, ▲ ▼, Remove, "Add every batch that can be built", Clear, each with Undo) and an "Add to run list" button on every batch; build-runner.cmd now builds only those batches in that order, and --all follows the page's order.
 - BL-54 — Build runner: sessions use the model set in the config, and the window says which model each one used (v1.52.0) (took 7 min, suite 1.7 min)

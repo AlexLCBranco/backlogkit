@@ -42,10 +42,45 @@ test.describe('Run list (BL-55)', () => {
   test('empty: says so, and says how to start the runner and that the page can’t see it', async ({ page }) => {
     await site(page);
     await page.goto('/');
-    await expect(box(page).getByTestId('run-empty')).toHaveText('Nothing picked. The runner builds only what is on this list.');
+    await expect(box(page).getByTestId('run-now')).toHaveText('If you start the runner now it builds nothing: the run list is empty.');
     await expect(box(page).getByTestId('run-start')).toHaveText('Start the runner on your PC: build-runner.cmd in the backlogkit folder.');
     await expect(box(page).getByTestId('run-cant-see')).toHaveText("This page can't see whether the runner is running.");
-    await expect(box(page).getByTestId('run-clear')).toBeDisabled();
+    await expect(box(page).getByTestId('run-cant-promise')).toHaveText("A batch that does not ship stops that repo's later batches. BacklogKit can't see your PC: the runner starts nothing if a repo's folder is missing from its config or has changes that are not committed.");
+    // the fix sits beside the warning (owner unlocked); nothing to clear
+    await expect(box(page).locator('.run-now').getByTestId('run-add-all')).toBeEnabled();
+    await expect(box(page).getByTestId('run-clear')).toHaveCount(0);
+  });
+
+  test('BL-57: the sentence follows every add, remove and clear; a batch not on the list says the runner will not build it', async ({ page }) => {
+    await site(page);
+    await page.goto('/');
+    const now = box(page).getByTestId('run-now');
+    const off = (batch: string) => page.getByTestId('lane-next').locator(`[data-testid="next-project"][data-repo="alpha"] [data-testid="batch"][data-batch="${batch}"] [data-testid="run-off"]`);
+    await expect(off('B')).toHaveText('Not on the run list: the runner will not build it.');
+    await expect(off('A')).toBeVisible();
+    await addButton(page, 'alpha', 'B').click();
+    await expect(now).toHaveText('If you start the runner now it builds 1 batch, starting with alpha Batch B.');
+    await expect(off('B')).toHaveCount(0);
+    await expect(addButton(page, 'alpha', 'B')).toHaveText('On the run list ✓');
+    await expect(off('A')).toBeVisible();
+    await addButton(page, 'alpha', 'A').click();
+    await expect(now).toHaveText('If you start the runner now it builds 2 batches, starting with alpha Batch B.');
+    await box(page).getByTestId('run-entry').nth(1).getByTestId('run-up').click();
+    await expect(now).toHaveText('If you start the runner now it builds 2 batches, starting with alpha Batch A.');
+    await box(page).getByTestId('run-entry').nth(0).getByTestId('run-remove').click();
+    await expect(now).toHaveText('If you start the runner now it builds 1 batch, starting with alpha Batch B.');
+    await expect(off('A')).toBeVisible();
+    await box(page).getByTestId('run-clear').click();
+    await expect(now).toHaveText('If you start the runner now it builds nothing: the run list is empty.');
+    await expect(off('B')).toBeVisible();
+  });
+
+  test('BL-57: a stuck entry counts as skipped; only stuck or built entries: builds nothing', async ({ page }) => {
+    await site(page, '# Run list\n\n- gamma Batch A: GA-1\n- alpha Batch A: AL-1, AL-2\n');
+    await page.goto('/');
+    await expect(box(page).getByTestId('run-now')).toHaveText('If you start the runner now it builds 1 batch, starting with alpha Batch A. 1 will be skipped.');
+    await box(page).getByTestId('run-entry').nth(1).getByTestId('run-remove').click();
+    await expect(box(page).getByTestId('run-now')).toHaveText("If you start the runner now it builds nothing: every batch on the list is built or can't be built now.");
   });
 
   test('pick two batches: they show in order with a sentence and Undo; after a reload they are still there; the file has their lines', async ({ page }) => {
@@ -99,7 +134,8 @@ test.describe('Run list (BL-55)', () => {
 
     await box(page).getByTestId('run-clear').click();
     await expect(page.getByTestId('notice')).toContainText('The run list is empty now.');
-    await expect(box(page).getByTestId('run-empty')).toBeVisible();
+    await expect(box(page).getByTestId('run-entry')).toHaveCount(0);
+    await expect(box(page).getByTestId('run-now')).toHaveText('If you start the runner now it builds nothing: the run list is empty.');
     expect(sent.at(-1)!.lines).toEqual([]);
     await page.getByTestId('undo').click();
     await expect.poll(() => entries(page)).toEqual(['alpha · Batch A · AL-1, AL-2', 'alpha · AL-5', 'alpha · Batch B · AL-4']);
@@ -132,6 +168,27 @@ test.describe('Run list (BL-55)', () => {
     await page.goto('/');
     await expect.poll(() => entries(page)).toEqual(['alpha · Batch A · AL-1, AL-2']);
     await expect(page.getByTestId('run-add')).toHaveCount(0);
+    // BL-57: everyone sees which batches the runner will not build, and the sentence
+    await expect(box(page).getByTestId('run-now')).toHaveText('If you start the runner now it builds 1 batch, starting with alpha Batch A.');
+    await expect(page.getByTestId('run-off')).toHaveCount(2); // alpha B and AL-5, not A (on the list), never a stuck one
+    await expect(box(page).getByTestId('run-add-all')).toHaveCount(0);
     await expect(box(page).getByTestId('run-remove')).toHaveCount(0);
   });
+
+  for (const size of [{ width: 1909, height: 898 }, { width: 1366, height: 768 }]) {
+    test(`BL-57: at ${size.width}×${size.height} the top batch box is still on the first screen, list empty or full`, async ({ page }) => {
+      for (const start of ['', '# Run list\n\n- gamma Batch A: GA-1\n- alpha Batch A: AL-1, AL-2\n- alpha Batch B: AL-4\n- alpha AL-5\n']) {
+        await page.unrouteAll();
+        await site(page, start);
+        await page.setViewportSize(size);
+        await page.goto('/');
+        await expect(box(page).getByTestId('run-now')).toBeVisible();
+        expect(await page.evaluate(() => window.scrollY)).toBe(0);
+        const top = page.getByTestId('lane-next').getByTestId('next-project').first().getByTestId('batch').first();
+        const b = (await top.boundingBox())!;
+        expect(b.y).toBeGreaterThanOrEqual(0);
+        expect(b.y + b.height).toBeLessThanOrEqual(size.height);
+      }
+    });
+  }
 });

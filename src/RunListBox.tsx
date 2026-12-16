@@ -10,8 +10,9 @@ import type { SortKey } from './sort';
 import { codeIndex } from './waits';
 import type { RunEntry } from '../lib/run-list.mjs';
 import {
+  NOT_ON_RUN_LIST,
+  RUN_CANT_PROMISE,
   RUN_CANT_SEE,
-  RUN_EMPTY,
   RUN_START,
   SELF_REFUSAL,
   addAll,
@@ -27,6 +28,7 @@ import {
   removeEntry,
   runEntryView,
   runListLines,
+  runNowSentence,
   type RunEntryView,
 } from './runList';
 
@@ -91,13 +93,40 @@ export function RunListBox() {
   const can = o.unlocked;
   const more = addAll(data, list, sort);
   const added = more.length - list.length;
+  const addAllButton = (
+    <button
+      type="button"
+      className="move"
+      data-testid="run-add-all"
+      disabled={busy || added === 0}
+      title={added ? 'Put every batch below that can be built on the list, top to bottom as the page shows them' : 'Every batch that can be built is on the list already'}
+      onClick={() => void save(more, `Added ${added} ${added === 1 ? 'batch' : 'batches'} to the run list.`)}
+    >
+      Add every batch that can be built
+    </button>
+  );
   return (
     <section className="run-list" data-testid="run-list" data-no-marquee>
-      <h3>
-        Run list <span className="muted count">({list.length})</span>
-        <Info text={RUN_HELP_TEXT} />
-      </h3>
-      {views.length ? (
+      <div className="run-head">
+        <h3>
+          Run list <span className="muted count">({list.length})</span>
+          <Info text={RUN_HELP_TEXT} />
+        </h3>
+        {can && list.length > 0 && (
+          <span className="run-actions">
+            {addAllButton}
+            <button type="button" className="move" data-testid="run-clear" disabled={busy} title="Take everything off the run list. Nothing leaves the plan." onClick={() => void save([], 'The run list is empty now.')}>
+              Clear
+            </button>
+          </span>
+        )}
+      </div>
+      {/* BL-57: what a double-click would build now, from the same views as the entries below. */}
+      <p className={`run-now${views.some((v) => v.state === 'ready') ? '' : ' run-now-none'}`}>
+        <span data-testid="run-now">{runNowSentence(views)}</span>
+        {can && !list.length && addAllButton}
+      </p>
+      {views.length > 0 && (
         <ol className="run-entries">
           {views.map((v, n) => (
             <li key={v.key} className={`run-entry run-is-${v.state}`} data-testid="run-entry" data-key={v.key}>
@@ -119,28 +148,11 @@ export function RunListBox() {
             </li>
           ))}
         </ol>
-      ) : (
-        <p className="muted empty" data-testid="run-empty">{RUN_EMPTY}</p>
       )}
-      {can && (
-        <p className="run-actions">
-          <button
-            type="button"
-            className="move"
-            data-testid="run-add-all"
-            disabled={busy || added === 0}
-            title={added ? 'Put every batch below that can be built on the list, top to bottom as the page shows them' : 'Every batch that can be built is on the list already'}
-            onClick={() => void save(more, `Added ${added} ${added === 1 ? 'batch' : 'batches'} to the run list.`)}
-          >
-            Add every batch that can be built
-          </button>
-          <button type="button" className="move" data-testid="run-clear" disabled={busy || !list.length} title="Take everything off the run list. Nothing leaves the plan." onClick={() => void save([], 'The run list is empty now.')}>
-            Clear
-          </button>
-        </p>
-      )}
-      <p className="run-next" data-testid="run-start">{RUN_START}</p>
-      <p className="muted run-cant-see" data-testid="run-cant-see">{RUN_CANT_SEE}</p>
+      <p className="run-next">
+        <span data-testid="run-start">{RUN_START}</span> <span className="muted run-cant-see" data-testid="run-cant-see">{RUN_CANT_SEE}</span>
+      </p>
+      <p className="muted run-cant-promise" data-testid="run-cant-promise">{RUN_CANT_PROMISE}</p>
     </section>
   );
 }
@@ -149,7 +161,7 @@ export function RunListBox() {
 export function RunListAdd({ repo, letter, firstId }: { repo: string; letter: string | null; firstId: string | null }) {
   const ctx = useRunList();
   const o = useOwner();
-  if (!ctx || !o.unlocked) return null;
+  if (!ctx) return null;
   const { data, list, save, busy } = ctx;
   const p = data.projects.find((x) => x.repo === repo);
   const b = p ? batchOfEntry(projectBatches(p, codeIndex(data)), { repo, letter, ids: [firstId ?? ''] }) : null;
@@ -158,18 +170,28 @@ export function RunListAdd({ repo, letter, firstId }: { repo: string; letter: st
   const on = !!b && hasEntry(list, entryOf(repo, b));
   const label = b ? entryLabel(repo, b.letter, entryOf(repo, b).ids) : repo;
   const why = on ? 'It is on the run list.' : problem;
+  // BL-57: a batch the runner could build but will not, because it is not on the list. Everyone sees it.
+  const off = entry && !on ? (
+    <span className="run-off" data-testid="run-off">
+      {NOT_ON_RUN_LIST}
+    </span>
+  ) : null;
+  if (!o.unlocked) return off;
   return (
-    <button
-      type="button"
-      className={`move run-add${on ? ' is-on' : ''}`}
-      data-testid="run-add"
-      disabled={busy || !entry || on}
-      title={why ?? 'Put this batch at the bottom of the run list'}
-      aria-label={why ? `Add to run list: ${why}` : `Add ${label} to the run list`}
-      onClick={() => entry && void save(addEntry(list, entry), `${label} is on the run list now, ${nth(list.length + 1)}.`)}
-    >
-      {on ? 'On the run list ✓' : 'Add to run list'}
-    </button>
+    <>
+      <button
+        type="button"
+        className={`move run-add${on ? ' is-on' : ''}`}
+        data-testid="run-add"
+        disabled={busy || !entry || on}
+        title={why ?? 'Put this batch at the bottom of the run list'}
+        aria-label={why ? `Add to run list: ${why}` : `Add ${label} to the run list`}
+        onClick={() => entry && void save(addEntry(list, entry), `${label} is on the run list now, ${nth(list.length + 1)}.`)}
+      >
+        {on ? 'On the run list ✓' : 'Add to run list'}
+      </button>
+      {off}
+    </>
   );
 }
 

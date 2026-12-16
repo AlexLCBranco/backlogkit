@@ -9,24 +9,6 @@ results in one line). Everything automatable is tested automatically; no manual 
 
 ## Ready
 
-### BL-57 — The Run list box says in words what a double-click would build right now
-**In short:** On top of the Run list one sentence says what the build runner would do if you started it now ("Nothing: the run list is empty", or "4 batches, starting with bettracker Batch H; 1 will be skipped"), and every batch that is not on the list says the runner will not build it.
-**Batch:** A
-
-From Claude chat, 2026-12-15. The owner asked "based on my current backlogkit items to be built next what will the runner build": the answer was nothing, because the run list was empty (no `RUN_LIST.md` on main), and the page did not say so. He took "Will be built next" for the runner's plan. Since BL-55 the runner builds only the run list.
-
-- One sentence at the top of the Run list box, worked out with the same code the box already uses for each entry (`runEntryView`), so it can never disagree with the entries below it or with the runner:
-  - empty list: "If you start the runner now it builds nothing: the run list is empty." With the owner unlocked, the "Add every batch that can be built" button sits right beside it (CLAUDE.md: a warning always comes with the button that fixes it).
-  - otherwise: "If you start the runner now it builds N batches, starting with <first entry that will build>." plus, only when there are any, "K will be skipped" (already built, blocked, not in the plan any more, or backlogkit's own), each reason still shown on its entry as today.
-  - every entry would be skipped: "If you start the runner now it builds nothing: every batch on the list is built or can't be built now."
-- Under it, small and muted, the two things the site can't promise, in plain words: "A batch that does not ship stops that repo's later batches." and "BacklogKit can't see your PC: the runner starts nothing if a repo's folder is missing from its config or has changes that are not committed." (BL-58 replaces the second one with a real check.)
-- In "Will be built next", a batch box that can be built and is not on the run list shows a short line next to its "Add to run list" button: "Not on the run list: the runner will not build it." Shown to everyone, not only the owner. A batch on the list keeps "On the run list ✓".
-- BL-45 / BL-50 still hold: the batch boxes of "Will be built next" must be on screen at first load without scrolling. The sentence is one line and the muted line is one line; if the box gets taller than today's, make something else smaller, don't push the batches down.
-- The sentence updates right after every add, remove, reorder and Clear, from the same answer the list updates from (no extra request).
-
-Tests (automatic): unit tests of the sentence for an empty list, a list where all build, a mix (built, blocked, gone, backlogkit's own), and a list where nothing builds; e2e (mocked API): empty list shows the "builds nothing" sentence and the add-all button for the owner, adding a batch changes the sentence and removes that batch's "Not on the run list" line, a blocked entry is counted as skipped, and the batch boxes are still inside the first screen at the test's desktop size.
-**Estimate:** build ~20–30 min · suite ~4 min
-
 ### BL-58 — BacklogKit shows whether the PC is ready for the runner
 **In short:** The Run list box shows the runner's last check of your PC ("PC ready, checked today 21:40", or "Not ready: selfchat has no folder in the runner's config"), so you know before you double-click whether it will start at all.
 **Batch:** B

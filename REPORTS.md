@@ -2,6 +2,19 @@
 
 Claude Code's end-of-run reports, newest first (rules: CLAUDE.md, "Feature backlog, built list and ideas").
 
+## 2026-12-15 — Batch A: BL-57
+
+**Built** (v1.54.0): BL-57. The Run list box starts with one sentence, worked out from the same entry views the box and
+the runner use: "If you start the runner now it builds nothing: the run list is empty." (with "Add every batch that can
+be built" beside it for the owner), "…builds N batches, starting with alpha Batch A. K will be skipped.", or "…builds
+nothing: every batch on the list is built or can't be built now." A muted line says a failed batch stops that repo's
+later ones and that the site can't see the PC. Every buildable batch not on the list shows "Not on the run list: the
+runner will not build it." to everyone. Add all / Clear moved up beside the heading, so the box is no taller than
+before; the top batch box stays on the first screen at 1909×898 and 1366×768 (tested).
+**Tests:** 456 unit, 87 e2e passed (3 live-only skipped), suite ~3.6 min.
+**Blocked:** none. **Ideas added:** none. **Test by hand:** nothing.
+**Batches still waiting:** Batch B (BL-58). BL-56 is Held.
+
 ## 2026-12-15 — Batch A: BL-55
 
 **Built** (v1.53.0): BL-55. "Will be built next" has a Run list box on top and an "Add to run list" button on every
