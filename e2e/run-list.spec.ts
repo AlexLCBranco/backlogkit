@@ -190,7 +190,10 @@ test.describe('Run list (BL-55)', () => {
         const top = page.getByTestId('lane-next').getByTestId('next-project').first().getByTestId('batch').first();
         const b = (await top.boundingBox())!;
         expect(b.y).toBeGreaterThanOrEqual(0);
-        expect(b.y + b.height).toBeLessThanOrEqual(size.height);
+        // CI's Linux fonts put the box ~15 px lower than Windows does (2026-12-16: 781 there, 766 here), so on Windows
+        // the box must leave that much room: a box that only just fits here fails locally, not first in CI.
+        const room = process.platform === 'win32' ? 16 : 0;
+        expect(b.y + b.height).toBeLessThanOrEqual(size.height - room);
       }
     });
   }
@@ -291,7 +294,7 @@ test.describe('Start the runner button (BL-59)', () => {
       await expect(startButton(page)).toBeVisible();
       const top = page.getByTestId('lane-next').getByTestId('next-project').first().getByTestId('batch').first();
       const b = (await top.boundingBox())!;
-      expect(b.y + b.height).toBeLessThanOrEqual(size.height);
+      expect(b.y + b.height).toBeLessThanOrEqual(size.height - (process.platform === 'win32' ? 16 : 0)); // Linux fonts: see BL-57's test
     });
   }
 });

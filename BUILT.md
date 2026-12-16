@@ -5,6 +5,8 @@ New entries name their backlog ID (see CLAUDE.md, "Feature backlog, built list a
 Suite time: last ~3.8 min (2026-12-16) · longest ~4.3 min (2026-12-15)
 
 ## 2026-12-16
+- Run list box: a little less space between its lines (v1.57.2)
+  The top batch box fits on a 1366×768 screen again with a full Run list; CI had found it 13 px too low since BL-58.
 - Project card: the site links have a line of their own (v1.57.1)
   "One site" or "Private ↗ · Public ↗" sits on its own line under the card's info line, so that line no longer wraps into three.
 - BL-60 — Private site and public site, side by side, for every project (v1.57.0) (took 9 min, suite 3.8 min)

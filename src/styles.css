@@ -497,12 +497,12 @@ a.answer-link:hover .answer-text, button.answer-link:hover .answer-text { text-d
 .turn-top .linkish { margin-left: 4px; }
 
 /* BL-55: the Run list box on top of "Will be built next", and "Add to run list" on each batch. */
-.run-list { margin: 6px 0 12px; padding: 8px 12px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+.run-list { margin: 4px 0 8px; padding: 6px 12px 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
 .run-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; margin: 0 0 4px; }
 .run-list h3 { margin: 0; font-size: 14px; }
-.run-entries { margin: 0 0 6px; padding-left: 22px; }
+.run-entries { margin: 0 0 3px; padding-left: 22px; }
 .run-entry::marker { color: var(--muted); }
-.run-entry { padding: 2px 0; font-size: 13.5px; }
+.run-entry { padding: 1px 0; font-size: 13.5px; }
 .run-entry > * { margin-right: 8px; }
 .run-buttons { display: inline-flex; gap: 4px; vertical-align: middle; }
 .run-buttons button.move, .run-actions button.move { margin-left: 0; }
@@ -520,7 +520,7 @@ a.answer-link:hover .answer-text, button.answer-link:hover .answer-text { text-d
 .run-list .run-start-how { font-size: 12px; }
 .run-list .run-now-none { color: var(--warn); }
 .run-off { color: var(--muted); font-size: 12px; }
-.run-list .run-next { margin: 6px 0 0; font-size: 13px; }
+.run-list .run-next { margin: 3px 0 0; font-size: 13px; }
 .run-list .run-cant-see { font-size: 12px; }
 .run-list .run-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; margin: 2px 0 0; font-size: 12px; }
 .run-list .run-cant-promise { font-size: 12px; }
