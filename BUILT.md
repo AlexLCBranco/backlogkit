@@ -2,7 +2,7 @@
 
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 New entries name their backlog ID (see CLAUDE.md, "Feature backlog, built list and ideas").
-Suite time: last ~3.8 min (2026-12-16) · longest ~4.3 min (2026-12-15)
+Suite time: last ~4.5 min (2026-12-16) · longest ~4.5 min (2026-12-16)
 
 ## 2026-12-16
 - Run list box: a little less space between its lines (v1.57.2)

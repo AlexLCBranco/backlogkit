@@ -10,7 +10,11 @@ the server, no new request from the page). The card shows "Private ↗ · Public
 link; a broken file → "(SITES.md could not be read: line N)". Items get a "Private only" / "Public only" chip, or
 "Sites?" when a two-site repo's spec has no (or a wrong) `**Sites:**` line. Built items only get a chip when their line
 says it (built lines have no spec, so no "Sites?" there). Each Going public box links to the project's card.
-**Tests:** 488 unit, 96 e2e passed (3 live-only skipped), suite ~3.8 min.
+**Fixed after the push:** CI went red. (1) BL-60's "One site:" label made the card's info line wrap into three
+lines on Linux fonts: the site links now have a line of their own (v1.57.1). (2) Red since BL-58 (02:22): with a full
+Run list the top batch box ended 13 px below a 1366×768 screen on Linux. Tighter spacing in the box (v1.57.2); the test
+now keeps 16 px of room on Windows, so this shows up locally first.
+**Tests:** 488 unit, 96 e2e passed (3 live-only skipped), suite ~4.5 min (last run, after the fixes).
 **Blocked:** none. **Ideas added:** none. **Test by hand:** nothing.
 **Batches still waiting:** Batch B (BL-61, BL-62). BL-56 is Held.
 
