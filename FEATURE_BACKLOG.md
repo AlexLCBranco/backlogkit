@@ -30,6 +30,26 @@ From Claude chat, 2026-12-15 (the owner: "both"). The runner starts nothing when
 Tests (automatic): the runner writes the right lines for ready, no folder in the config, folder missing, not on main, uncommitted changes (throwaway repos, stand-in claude), never writes a path, `--check` starts no session, a failed push does not stop a run; a commit that only changes `RUNNER_CHECK.md` is ignored by the build; the site shows ready, not ready with the reason, "not checked yet" for a repo the check did not cover, the no-file text, and the old-check wording.
 **Estimate:** build ~35–50 min · suite ~5 min
 
+### BL-59 — A "Start the runner" button in the Run list box
+**In short:** The Run list box gets a "Start the runner" button: one click (and "Open" in the browser's question) starts the run on your PC, so you no longer go find build-runner.cmd in the folder.
+**Batch:** B
+
+From Claude chat, 2026-12-15 (the owner, looking at the Run list box: "shouldnt that button be built in backlogkit somehow"; on how: "whatever u suggest man as long as it doesnt break or make my shit lag"). A web page cannot start a program on a PC by itself, so the PC needs a one-time setup. Chosen: a Windows link type (no program running in the background). Not chosen: a watcher program that starts with Windows and asks the site for a "start" flag (IDEAS.md).
+
+- One-time setup on the PC: `scripts\build-runner.cmd --install-button`. It registers the link type `backlogkit-runner:` for this Windows user only (HKCU\Software\Classes, no admin rights) to run this repo's `scripts\build-runner.cmd`. `--remove-button` takes it out again. Both end with one plain sentence saying what they did. Say both in the .cmd's comment and in README.
+- Safety: the registered command is fixed. Nothing from the link is passed on (no `%1`), so no web page can hand the runner an option or a path. Any page could open the link, so the browser's own "Open?" question stays the guard; never tell the owner to tick "always allow".
+- Never two runs at once: a start while a run is going starts nothing and says "A run is already going." in its window (a lock file that a crashed run does not leave stuck: it names the process, and a lock whose process is gone is ignored). This holds for a double-click on the .cmd too.
+- Nothing may slow the PC or the site down: nothing is installed that runs in the background or at Windows start, the site asks nothing extra of the server (Vercel budget), and the button is a plain link.
+- The site: the runner's check (BL-58, `RUNNER_CHECK.md`) also says whether the button is set up on that PC. The site cannot know it any other way.
+  - set up: the Run list box shows the button "Start the runner" next to BL-57's sentence. It opens `backlogkit-runner:start`. After the click, one line: "Asked your PC to start the runner. Your browser asks first: choose Open. A window opens on the PC. This page can't see whether it started."
+  - not set up, or no check yet: no button; one line with what to do: "Want a Start button here? Run `scripts\build-runner.cmd --install-button` once on your PC." The line about double-clicking build-runner.cmd stays.
+  - Run list empty: the button is greyed out and says why ("The run list is empty.").
+  - Under the button, small: "Works only on the PC where the runner is set up."
+- BL-45 / BL-50 hold here too: the batch boxes stay on the first screen.
+
+Tests (automatic): setup writes and `--remove-button` removes the link type (under a test-only name, never the real one), the registered command has no `%1` and points at this repo's .cmd; a second start while a run is going starts no session, and a lock left by a dead process is ignored (stand-in claude, throwaway repos); the check file says set up / not set up; the site shows the button only when the check says set up, the link is exactly `backlogkit-runner:start`, the text after a click, the "not set up" line, the greyed-out button on an empty list; no extra request to the server. By hand, once (the browser's question cannot be automated): click the button and choose Open.
+**Estimate:** build ~30–45 min · suite ~5 min
+
 ## Held (needs the owner's "go"; never built from "build the backlog")
 
 ### BL-56 — BacklogKit shows what the build runner's last run did
