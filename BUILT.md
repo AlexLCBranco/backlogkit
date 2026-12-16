@@ -2,7 +2,11 @@
 
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 New entries name their backlog ID (see CLAUDE.md, "Feature backlog, built list and ideas").
-Suite time: last ~4.3 min (2026-12-15) · longest ~4.3 min (2026-12-15)
+Suite time: last ~3.8 min (2026-12-16) · longest ~4.3 min (2026-12-15)
+
+## 2026-12-16
+- BL-60 — Private site and public site, side by side, for every project (v1.57.0) (took 9 min, suite 3.8 min)
+  A project with a SITES.md shows "Private ↗" and "Public ↗" on its card ("not live yet" in grey), a fold with what only the private one has (and the public one, when it has something), and items get a "Private only", "Public only" or "Sites?" chip; a project without one says "One site" with its link, and each Going public box links to its card.
 
 ## 2026-12-15
 - BL-59 — A "Start the runner" button in the Run list box (v1.56.0) (took 6 min, suite 3.6 min)

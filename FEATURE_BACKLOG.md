@@ -9,18 +9,6 @@ results in one line). Everything automatable is tested automatically; no manual 
 
 ## Ready
 
-### BL-60 — Private site and public site, side by side, for every project
-**In short:** Each project's card says whether it has one site or two (your private one and the one for everyone), with both links and a plain list of what only your private one has.
-**Batch:** A
-From the owner, 2026-12-15: "just make it clear the distincitions between the personal and public versions if both exist on backlogkit". Words used everywhere: "Private" (the owner's own copy) and "Public" (the copy for everyone), as calendarkit's `GO_PUBLIC.md` does.
-- Source: each repo's `SITES.md` on `main` (rotationkit writes the first one in RK-40; format: line 1 `Private: <url or "not live yet">`, line 2 `Public: <url or "not live yet">`, then `## Only on the private site` and `## Only on the public site`, each a list of `- ` lines). A repo with no `SITES.md` shows "One site" and its `projects.json` link, as today. Read it with the same fetch that reads the other list files (no extra request per page view beyond what the lists already cost; Vercel budget).
-- Project card: two labelled links, "Private ↗" and "Public ↗" ("not live yet" shows as grey text, not a link), and a fold "What only the private one has (N)" listing the lines; the same for public-only when it is not "nothing".
-- Planned and built items: a spec's `**Sites:** both | private only | public only` line shows as a small chip on the item's card ("Private only", "Public only"; "both" shows no chip). An item with no such line in a repo that HAS a `SITES.md` gets a "Sites?" chip, because there the rule is that every spec says it.
-- Going public page: each project's box links to this private / public list.
-- A `SITES.md` that does not follow the format shows "(SITES.md could not be read: line N)" on the card, never a guess.
-**Tests (automatic):** parser: a full file, "not live yet", "- nothing", a broken line; the card for a repo with and without the file; the three chips; the Going public link.
-**Estimate:** build ~30–45 min · suite ~5 min
-
 ### BL-61 — Run list: what is left out, and what it will unlock
 **In short:** Under the Run list you see every batch that is ready but not in the list, and every stuck item that will come unstuck because the list builds the thing it waits for.
 **Batch:** B

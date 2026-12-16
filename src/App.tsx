@@ -29,6 +29,7 @@ import { ANSWER_MAX, answerLines, moreText, nothingText, type AnswerLine } from 
 import { askLines, askWhy, checkRow, codeIndex, readyText, stuckCardId, stuckGroup, stuckGroups, stuckSummary, unstickText } from './waits';
 import { MoveButton, NoticeBar, OwnerContext, OwnerControl, useOwner, useOwnerState } from './owner';
 import { saveSort, sortProjects, type SortKey } from './sort';
+import { SiteLinks, SitesFolds, SitesTag, sitesCardId } from './Sites';
 import { estimateTotal, formatDuration, ideaMarkdown } from '../lib/lists.mjs';
 import {
   LANES,
@@ -154,7 +155,7 @@ export function cardTooltip(p: Project): string {
 export function Card({ p, onOpen, sort, unblock = 0 }: { p: Project; onOpen?: () => void; sort: SortKey; unblock?: number }) {
   const lanes = projectLaneCounts(p);
   return (
-    <article className={`card${onOpen ? ' clickable' : ''}`} data-testid={`card-${p.repo}`} onClick={onOpen} title={cardTooltip(p)}>
+    <article id={sitesCardId(p.repo)} className={`card${onOpen ? ' clickable' : ''}`} data-testid={`card-${p.repo}`} onClick={onOpen} title={cardTooltip(p)}>
       <header>
         <h3>{onOpen ? <NavLink to={{ page: 'board', p: [p.repo], q: '', sort }}>{p.repo}</NavLink> : p.repo}</h3>
         <span className={`status status-${p.status ?? 'none'}`}>{dash(p.status)}</span>
@@ -167,12 +168,13 @@ export function Card({ p, onOpen, sort, unblock = 0 }: { p: Project; onOpen?: ()
           <span className="nw">{dash(p.latestVersion && `v${p.latestVersion}`)}</span> · <span className="nw">{dash(p.devices?.join(', '))}</span> ·{' '}
           <span className="nw">pushed {dash(day(p.github?.pushedAt ?? null))}</span> · <span className="nw">built {dash(p.latestBuiltDate)}</span>
         </span>{' '}
-        · <span data-testid="live-link"><ExtLink href={p.url}>{p.url?.replace(/^https?:\/\//, '')}</ExtLink></span> ·{' '}
+        · <SiteLinks p={p} link={<ExtLink href={p.url}>{p.url?.replace(/^https?:\/\//, '')}</ExtLink>} /> ·{' '}
         <span data-testid="repo-link"><ExtLink href={p.github?.url ?? null}>repo</ExtLink></span>
         {p.github && (p.github.private || p.github.archived) && (
           <span className="muted"> ({[p.github.private && 'private', p.github.archived && 'archived'].filter(Boolean).join(', ')})</span>
         )}
       </p>
+      <SitesFolds p={p} />
       <p className="counts" data-testid="counts">
         {p.error ? (
           DASH
@@ -187,6 +189,18 @@ export function Card({ p, onOpen, sort, unblock = 0 }: { p: Project; onOpen?: ()
       <CardAdded p={p} />
     </article>
   );
+}
+
+/** BL-60: once the Projects page is drawn, bring a project's card (its private / public sites) into view and mark it. */
+function scrollToCard(repo: string, tries = 30) {
+  const el = document.getElementById(sitesCardId(repo));
+  if (!el) {
+    if (tries > 0) requestAnimationFrame(() => scrollToCard(repo, tries - 1));
+    return;
+  }
+  el.scrollIntoView?.({ block: 'center' });
+  el.classList.add('card-flash');
+  setTimeout(() => el.classList.remove('card-flash'), 1600);
 }
 
 export function ProjectsPage({ data, nav, go }: { data: Data; nav: Nav; go: (n: Nav) => void }) {
@@ -371,6 +385,7 @@ function ItemDetails({ item, first, drag = false }: { item: BoardItem; first: bo
               no summary yet
             </span>
           )}
+          <SitesTag chip={item.sites} />
           {item.section === 'ready' && item.id && !item.table ? (
             <BatchMenu repo={item.repo} id={item.id} current={item.batch ?? null} choices={batchChoices(data?.projects.find((p) => p.repo === item.repo))}>
               {stuckTag}
@@ -1007,7 +1022,7 @@ export function View({ data: all, nav, go, now }: { data: Data; nav: Nav; go: (n
     ) : place === 'order' ? (
       <OrderPage data={data} selected={selected} sort={nav.sort} />
     ) : place === 'public' ? (
-      <GoPublicPage data={data} />
+      <GoPublicPage data={data} onSites={(repo) => (go({ page: 'projects', p: [], q: '', sort: nav.sort }), scrollToCard(repo))} />
     ) : place === 'graveyard' ? (
       <GraveyardPage data={all} />
     ) : (

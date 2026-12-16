@@ -2,6 +2,18 @@
 
 Claude Code's end-of-run reports, newest first (rules: CLAUDE.md, "Feature backlog, built list and ideas").
 
+## 2026-12-16 — Batch A: BL-60
+
+**Built** (v1.57.0): BL-60. Each repo's `SITES.md` is read with the other list files (one more GitHub read per repo on
+the server, no new request from the page). The card shows "Private ↗ · Public ↗" ("not live yet" as grey text), a fold
+"What only the private one has (N)" and, when not "nothing", the public one; no file → "One site:" and the projects.json
+link; a broken file → "(SITES.md could not be read: line N)". Items get a "Private only" / "Public only" chip, or
+"Sites?" when a two-site repo's spec has no (or a wrong) `**Sites:**` line. Built items only get a chip when their line
+says it (built lines have no spec, so no "Sites?" there). Each Going public box links to the project's card.
+**Tests:** 488 unit, 96 e2e passed (3 live-only skipped), suite ~3.8 min.
+**Blocked:** none. **Ideas added:** none. **Test by hand:** nothing.
+**Batches still waiting:** Batch B (BL-61, BL-62). BL-56 is Held.
+
 ## 2026-12-15 — Batch B: BL-58, BL-59
 
 **Built** (v1.55.0): BL-58. Every run, `--dry-run` and the new `scripts\build-runner.cmd --check` save the runner's check of

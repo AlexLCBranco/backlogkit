@@ -1,11 +1,13 @@
 // What /api/projects answers (lib/github.mjs: loadAll).
 import type { AddedToday } from '../lib/added.mjs';
 import type { GoPublic } from '../lib/go-public.mjs';
+import type { SitesFile } from '../lib/sites.mjs';
 import type { RunList } from '../lib/run-list.mjs';
 import type { RunnerCheck } from '../lib/runner-check.mjs';
 import type { BuiltDay, Counts, Idea, Report, Section, SuiteRecord } from '../lib/lists.mjs';
 
 export type { GoPublic, GoPublicStep } from '../lib/go-public.mjs';
+export type { Sites, SitesError, SitesFile, SitesLine } from '../lib/sites.mjs';
 export type { AddedToday, AddedItem, AddedIdea } from '../lib/added.mjs';
 export type { Report, Why, BlockedNote, BuiltDay, BuiltItem, Counts, Duration, Estimate, Idea, PlannedItem, Section, SuiteRecord } from '../lib/lists.mjs';
 
@@ -36,6 +38,8 @@ export interface Project {
   reports: Report[];
   /** BL-47: GO_PUBLIC.md, read; null = the repo has none (it is then not on the Going public page). */
   goPublic?: GoPublic | null;
+  /** BL-60: SITES.md, read; null or missing = the repo has none (one site: its projects.json link). */
+  sites?: SitesFile | null;
   /** BL-41: what was added to its lists since the last daily snapshot; null = can't tell. */
   addedToday?: AddedToday | null;
   /** BL-37: the repo's item ID letters ("BL"), or null. */

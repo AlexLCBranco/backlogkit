@@ -11,6 +11,7 @@
 import type { BlockedNote, BuiltItem, Data, Estimate, Idea, PlannedItem, Project, Section, Why } from './types';
 import { sortProjects, type SortKey } from './sort';
 import { itemMarkdown } from '../lib/lists.mjs';
+import { parseSitesLine } from '../lib/sites.mjs';
 import { codeIndex, unblockFirst, waitsFor, type CodeIndex, type Waits } from './waits';
 
 export type Lane = 'stuck' | 'next' | 'waiting' | 'ideas' | 'done';
@@ -70,8 +71,24 @@ export interface BoardItem {
   estimate: Estimate | null;
   took: Estimate | null;
   markdown: string;
+  /**
+   * BL-60: which site the item is for, from its "**Sites:**" line: 'private' or 'public' get a chip; 'missing' (no line, in a
+   * repo with a SITES.md) and 'bad' (a line with other words) get a "Sites?" chip; null ("both", or one site) gets none.
+   */
+  sites?: SitesChip;
   /** BL-48: written as a table row in its repo (selfchat): read only, so it has no batch button. */
   table?: boolean;
+}
+
+export type SitesChip = 'private' | 'public' | 'missing' | 'bad' | null;
+
+/** BL-60: the chip for an item's "**Sites:**" line; twoSites = its repo has a SITES.md (every spec there must say it). */
+export function sitesChip(body: string, twoSites: boolean, planned = true): SitesChip {
+  const v = parseSitesLine(body);
+  if (v === 'private' || v === 'public') return v;
+  if (v === 'bad') return 'bad';
+  if (v === null && twoSites && planned) return 'missing';
+  return null;
 }
 
 /** An idea; repo null = UNASSIGNED_IDEAS.md. */
@@ -96,7 +113,7 @@ export function laneOf(section: 'ready' | 'held', blocked: boolean): 'stuck' | '
   return section === 'ready' ? 'next' : 'waiting';
 }
 
-const planned = (repo: string, section: 'ready' | 'held', i: PlannedItem, n: number, index: CodeIndex): BoardItem => ({
+const planned = (repo: string, section: 'ready' | 'held', i: PlannedItem, n: number, index: CodeIndex, twoSites = false): BoardItem => ({
   key: `${repo}:plan:${n}`,
   lane: laneOf(section, i.blocked),
   section,
@@ -115,6 +132,7 @@ const planned = (repo: string, section: 'ready' | 'held', i: PlannedItem, n: num
   estimate: i.estimate,
   took: null,
   markdown: itemMarkdown(i),
+  sites: i.table ? null : sitesChip(i.body, twoSites),
   table: !!i.table,
 });
 const built = (repo: string, date: string, i: BuiltItem, n: number): BoardItem => ({
@@ -136,6 +154,7 @@ const built = (repo: string, date: string, i: BuiltItem, n: number): BoardItem =
   estimate: null,
   took: i.took,
   markdown: i.markdown,
+  sites: sitesChip(i.markdown, false, false), // built lines have no spec: a chip only when one says it
 });
 
 /** A project's planned sections that count (Ready and Held; "other" sections are left out). */
@@ -151,7 +170,7 @@ export function boardItems(data: Data, sort: SortKey, cutoff: string | null): Bo
   const plan: BoardItem[] = [];
   for (const p of projects) {
     let n = 0;
-    for (const s of plannedSections(p)) for (const i of s.items) plan.push(planned(p.repo, s.kind, i, n++, index));
+    for (const s of plannedSections(p)) for (const i of s.items) plan.push(planned(p.repo, s.kind, i, n++, index, !!p.sites));
   }
   const out = unblockFirst(plan); // BL-21, BL-24: stuck items ready to go again come first in Stuck
   // Done: newest day first; within a day, projects in card order, each file's order kept.

@@ -5,6 +5,7 @@
 import { Fragment, type ReactNode } from 'react';
 import { EMPTY_GO_PUBLIC, NO_STEPS, buildOpenSteps, doneSteps, goingPublic, missingSection, myOpenSteps, openSteps, stepsLeft, waitingOnYou } from './goPublic';
 import type { Data, GoPublic, GoPublicStep, Project } from './types';
+import { isReadable } from './Sites';
 
 const DASH = '—';
 
@@ -51,7 +52,7 @@ function Notes({ text }: { text: string }) {
   return <div className="gp-notes-body">{out}</div>;
 }
 
-function Box({ p, g }: { p: Project; g: GoPublic }) {
+function Box({ p, g, onSites }: { p: Project; g: GoPublic; onSites?: (repo: string) => void }) {
   const open = openSteps(g);
   const mine = myOpenSteps(g);
   const build = buildOpenSteps(g);
@@ -63,6 +64,13 @@ function Box({ p, g }: { p: Project; g: GoPublic }) {
         <span className="gp-public muted"> → public name: <span data-testid="gp-public-name">{g.publicName ?? DASH}</span></span>
       </h2>
       <p className="gp-status" data-testid="gp-status">Status: {g.status ? inline(g.status) : DASH}</p>
+      {onSites && (
+        <p className="gp-sites">
+          <a href="#/projects" data-testid="gp-sites" onClick={(e) => (e.preventDefault(), onSites(p.repo))}>
+            {sitesLinkText(p)}
+          </a>
+        </p>
+      )}
       {g.hasSteps ? (
         <>
           <p className={`gp-left${open.length ? '' : ' gp-ready'}`} data-testid="gp-left">{stepsLeft(g)}</p>
@@ -98,15 +106,22 @@ function Box({ p, g }: { p: Project; g: GoPublic }) {
   );
 }
 
+/** BL-60: the Going public box's link to the project's card, where its private and public sites are listed. */
+export function sitesLinkText(p: Project): string {
+  if (!p.sites) return 'One site so far. See it on its card →';
+  if (!isReadable(p.sites)) return 'Its SITES.md could not be read. See its card →';
+  return 'Private and public site: what each one has →';
+}
+
 /** `data` must already be the living projects (App's View passes it so): a dead project is never here. */
-export function GoPublicPage({ data }: { data: Data }) {
+export function GoPublicPage({ data, onSites }: { data: Data; onSites?: (repo: string) => void }) {
   const list = goingPublic(data);
   const waiting = waitingOnYou(list);
   return (
     <section className="go-public" data-testid="go-public">
       <p className="muted gp-intro">The steps left before each site can be shown to strangers. “You” means a step only you can do. Steps are ticked in Claude chat.</p>
       {waiting && <p className="gp-waiting" data-testid="gp-waiting">{waiting}</p>}
-      {list.length ? list.map((p) => <Box key={p.repo} p={p} g={p.goPublic} />) : <p className="muted" data-testid="gp-empty">{EMPTY_GO_PUBLIC}</p>}
+      {list.length ? list.map((p) => <Box key={p.repo} p={p} g={p.goPublic} onSites={onSites} />) : <p className="muted" data-testid="gp-empty">{EMPTY_GO_PUBLIC}</p>}
     </section>
   );
 }

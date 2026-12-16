@@ -530,3 +530,16 @@ a.answer-link:hover .answer-text, button.answer-link:hover .answer-text { text-d
 .run-list .run-pc-live { font-size: 11px; }
 .run-list .run-pc-line button.copy { vertical-align: middle; }
 button.run-add.is-on { color: var(--ok); }
+
+/* BL-60: a project's private and public sites */
+.site-link { color: var(--accent); white-space: nowrap; }
+.site-off { color: var(--muted); white-space: nowrap; }
+.sites-error { color: var(--warn); }
+.sites-folds { margin: 0 0 8px; font-size: 13px; }
+.sites-fold > summary { cursor: pointer; color: #c9ced8; }
+.sites-fold ul { margin: 4px 0 4px 18px; padding: 0; }
+.tag.sites-tag { margin-left: 6px; font-size: 11.5px; padding: 0 6px; color: #e0b8ff; border-color: #503a66; }
+.tag.sites-tag-missing, .tag.sites-tag-bad { color: var(--warn); border-color: #5a4a22; }
+.gp-sites { margin: 4px 0 0; font-size: 13px; }
+.gp-sites a { color: var(--accent); }
+.card.card-flash { border-color: var(--accent); transition: border-color 0.3s; }

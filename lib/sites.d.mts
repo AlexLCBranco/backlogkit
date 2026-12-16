@@ -1,0 +1,7 @@
+export const SITES: string
+export interface Sites { private: string | null; public: string | null; privateOnly: string[]; publicOnly: string[]; error: null }
+export interface SitesError { error: { line: number; why: string } }
+export type SitesFile = Sites | SitesError
+export function parseSites(text: string | null | undefined): SitesFile | null
+export type SitesLine = 'both' | 'private' | 'public' | 'bad'
+export function parseSitesLine(body: string | null | undefined): SitesLine | null
