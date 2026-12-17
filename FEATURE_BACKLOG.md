@@ -9,6 +9,28 @@ results in one line). Everything automatable is tested automatically; no manual 
 
 ## Ready
 
+### BL-65 — Build runner: after a power cut, starting it again goes on where it stopped
+**In short:** If the PC goes off in the middle of a run, the next start of the runner says "the last run was cut off", picks up the half-built batch in a new session with the work that was already there, and then builds the rest of the Run list.
+**Batch:** P
+**What:** from the owner 2026-12-17 ("power went off and thats glitching the runner we need a better system ... where the runner can just continue what he was doing"). The run was at gauntlet Batch R (5th of 14) when the power went. What the code does today after a hard stop (read in scripts/build-runner.ts, v of 2026-12-17):
+- The per-repo lock (`.git/backlogkit-runner.lock`, made by `lock()`) is an empty file that is only removed when the run ends normally. After a power cut it stays in EVERY repo of the run list, so the next start says "another runner is building this repo right now" and nothing starts, forever, until the files are deleted by hand.
+- RUNNER_STATUS.md keeps saying "Run: running" and "building" for a run that is gone.
+- The folder of the batch that was being built is left with changes not committed (and maybe not on main), so it is refused.
+Change:
+1. Locks that know who made them. The per-repo lock holds the run's process id and the time the PC was started (like `runLock`, plus the boot time, because process ids start over after a restart). A lock whose process is gone, or that was made before the PC's last start, is removed and one line says so ("Removed a lock left by a run that was cut off: <repo>"). `runLock` gets the same boot-time check. An empty lock file of the old kind counts as left over.
+2. Knowing a run was cut off. When a run of the run list starts and RUNNER_STATUS.md on main says "running" while no run is alive on this PC, that run was cut off. Before anything else the status is saved as "cut off" (new run state, with the time it was last updated), its "building" line becomes "cut off" and its "waiting" lines "not reached". The Run list box and the Runner page show it in plain words: "The last run was cut off at <time> (the PC went off or the runner was closed) while building <repo> Batch X. Start the runner to go on."
+3. Going on. The new run reads the Run list as always (entries already in BUILT.md are skipped as "already built", as today). For the one batch that was cut off, and only for it:
+   - its folder is NOT refused for having changes not committed or for not being on main, and main is not pulled into it before the session;
+   - the session is a NEW session (never a resumed one: a transcript cut by a power loss can be broken) and is told, before the site's copy text for that batch: "The session that was building this batch was cut off (the PC went off). Its work may be half done in this folder. First look: git status, git log, the branch you are on. Items of this batch already in BUILT.md on main are done. Commits that are not pushed: check them and keep them. Changes that are not committed belong to one half-finished item: read them, run that item's tests, keep what is right, fix or redo what is not. Delete nothing you have not read. Then finish the batch and close it out as CLAUDE.md says."
+   - the window, the summary and the status line say "continued after a cut-off".
+   The runner itself still never commits, stashes or deletes anything in a repo.
+4. If the status says the cut-off batch was X but the Run list no longer has X, nothing special happens: that folder is treated like any other (BL-64's rule) and the summary says why.
+5. A run the owner closes by hand (closing the window) leaves the same traces as a power cut and is handled the same way.
+**Not in this item:** starting the runner by itself when Windows starts. The owner still starts it (double-click or the Start button).
+**Tests:** unit (fake folders in tests/build-runner.test.ts): a left-over empty lock, a lock with a dead process id, and a lock older than the boot time are each removed and the run starts; a lock of a live process still blocks; a status file saying "running" with no live run is saved as "cut off" first, with the building line "cut off"; the cut-off batch's dirty folder is built, with the cut-off text in front of the copy text, and no pull; another dirty folder in the same run is still skipped (BL-64); a cut-off batch that is no longer on the Run list gets no special treatment; entries built before the cut are "already built". Page tests: the Run list box and the Runner page show the cut-off sentence, and "continued after a cut-off" on the line.
+**Estimate:** build ~45–70 min · suite ~5 min
+
+
 ## Held (needs the owner's "go"; never built from "build the backlog")
 
 ### BL-56 — BacklogKit shows what the build runner's last run did
