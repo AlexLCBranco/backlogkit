@@ -2,6 +2,30 @@
 
 Claude Code's end-of-run reports, newest first (rules: CLAUDE.md, "Feature backlog, built list and ideas").
 
+## 2026-12-17 — Batch P: BL-65
+
+**Built** (v1.62.0): BL-65. After a power cut (or the runner's window closed by hand), starting the runner again
+goes on where it stopped:
+- Locks now hold the process id and when the PC was started. A lock that is empty (the old kind), whose process
+  is gone, or that was made before the PC's last start is removed, with "Removed a lock left by a run that was
+  cut off: <repo>". A lock of a live process still blocks.
+- A run of the Run list that finds RUNNER_STATUS.md on main still saying "running" first saves it as "cut off"
+  (its building line "cut off", its waiting lines "not reached"). The Run list box and the Runner page say "The
+  last run was cut off at <time> (the PC went off or the runner was closed) while building <repo> Batch X. Start
+  the runner to go on." with the Start button.
+- The cut-off batch is built again in a NEW session, in its folder as it is (no pull, not refused for changes not
+  committed or its branch), told first what to check (git status, git log, keep unpushed commits, read before
+  deleting). Its line in the window, the summary and the status says "continued after a cut-off". The rest of the
+  Run list follows as usual; other dirty folders are still skipped (BL-64). Not on the Run list any more → nothing
+  special, and the summary says why. The runner still never commits, stashes or deletes.
+
+**Tests:** all automated: runner unit tests with throwaway repos (left-over locks, live lock, status saved as cut
+off first, cut-off batch built with no pull, other dirty repo skipped, batch no longer listed), page tests for both
+pages. Full local suite: 531 unit + 118 Playwright passed.
+**Blocked:** none. **Ideas added:** none.
+**Test by hand:** nothing required. The real power-cut case can only be seen the next time it happens.
+**Batches still waiting:** none in Ready.
+
 ## 2026-12-17 — Batch O: BL-64
 
 **Built** (v1.61.0): BL-64. A run list with one repo whose folder is not ready (changes not committed, not on

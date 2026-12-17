@@ -2,9 +2,11 @@
 
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 New entries name their backlog ID (see CLAUDE.md, "Feature backlog, built list and ideas").
-Suite time: last ~4.6 min (2026-12-17) · longest ~4.7 min (2026-12-16)
+Suite time: last ~4.9 min (2026-12-17) · longest ~4.9 min (2026-12-17)
 
 ## 2026-12-17
+- BL-65 — Build runner: after a power cut, starting it again goes on where it stopped (v1.62.0) (took 20 min, suite 4.9 min)
+  After a power cut or a closed window, the next start removes the left-over locks (one line each), saves the old run as “cut off” (the Run list box and the Runner page say “The last run was cut off at <time> … while building <repo> Batch X. Start the runner to go on.”), builds that batch again in a new session in its folder as it is, told first that it was cut off, shows “continued after a cut-off” on its line, and then builds the rest of the Run list.
 - BL-64 — Build runner: one folder with uncommitted changes no longer stops the whole run (v1.61.0) (took 16 min, suite 4.6 min)
   A repo whose folder is not ready (changes not committed, not on main, no folder in the config) is skipped with “skipped: <repo>: <reason>”, every other batch is still built, the changed files (15 at most, then “and N more”) show in the window, the summary and the Run list box, and the summary ends with what to do for each skipped repo.
 - BL-63 — A Runner page with progress bars and percentages (v1.60.0) (took 18 min, suite 3.9 min)

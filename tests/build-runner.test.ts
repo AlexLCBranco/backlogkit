@@ -9,6 +9,8 @@ import { parseRunList } from '../lib/run-list.mjs';
 import { SELF_REFUSAL } from '../src/runList';
 import { RUN_LIST_EMPTY, checkModelPart, dryRunList, fileList, lastLine, pcCheck, runList, runListSummary } from '../scripts/build-runner';
 import { BUTTON_SCHEME, buttonCommand, buttonRegistered, buttonSetUp, installButton, removeButton, runLock, runnerCmd } from '../scripts/build-runner';
+import { CUT_OFF_TEXT, bootTime, findCutOff, leftOver, lockText, readLock, type CutOff } from '../scripts/build-runner';
+import { cutOffStatus, runnerStatusText, type RunnerStatus } from '../lib/runner-status.mjs';
 import { parseRunnerCheck, runnerCheckText } from '../lib/runner-check.mjs';
 import { parseRunnerStatus, scrub } from '../lib/runner-status.mjs';
 import { checkModel, claudeArgs, claudeExec, claudeRunner, dryRun, modelName, modelSummary, modelText, prepare, sameModel, lastWords, readConfig, runAll, saysLimit, sessionWords, summaryText, topBatch, type RunnerConfig } from '../scripts/build-runner';
@@ -124,7 +126,7 @@ describe('build runner (BL-52)', () => {
 
   it('never runs two sessions in the same repo: a second runner, or the folder twice, is refused', async () => {
     const a = makeRepo('alpha', backlogOf(item('AL-1', 'A')));
-    writeFileSync(join(a, '.git', 'backlogkit-runner.lock'), '');
+    writeFileSync(join(a, '.git', 'backlogkit-runner.lock'), lockText(process.ppid)); // BL-65: a running process's lock
     const held = await run([a], 'ship');
     expect(held.sums[0]!.stopped).toBe('Not started: another runner is building this repo right now.');
     rmSync(join(a, '.git', 'backlogkit-runner.lock'));
@@ -746,7 +748,8 @@ describe('build runner: the Start button and one run at a time (BL-59)', () => {
     writeFileSync(file, dead);
     const again = runLock(file);
     expect('release' in again).toBe(true);
-    expect(readFileSync(file, 'utf8')).toBe(String(process.pid));
+    expect(readLock(readFileSync(file, 'utf8'))).toMatchObject({ pid: process.pid }); // BL-65: with the boot time
+    expect(readLock(readFileSync(file, 'utf8'))!.boot).not.toBeNull();
     if ('release' in again) again.release();
     expect(existsSync(file)).toBe(false);
   });
@@ -786,4 +789,213 @@ describe('runner tests never touch the real repo', () => {
       expect(l).toContain('BACKLOGKIT_RUN_LOCK');
     }
   });
+});
+
+// ---- BL-65: after a power cut (or the window closed by hand) ----
+
+describe('build runner: after a cut-off (BL-65)', () => {
+  const lockOf = (folder: string) => join(folder, '.git', 'backlogkit-runner.lock');
+  const promptsNow = () => (existsSync(stubLog) ? readFileSync(stubLog, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l) as { cwd: string; args: string[]; head: string | null }) : []);
+  const runCut = async (repos: string[], listText: string, cutOff: CutOff | null = null) => {
+    process.env.STUB_MODE = 'ship';
+    const lines: string[] = [];
+    const texts: string[] = [];
+    const config: RunnerConfig = { repos: repos.map((folder) => ({ folder })), claude: [process.execPath, STUB] };
+    const res = await runList({ config, runClaude: claudeRunner(config, () => {}), log: (l) => lines.push(l), list: parseRunList(listText), status: (t) => texts.push(t), cutOff });
+    return { res, lines, texts, prompts: promptsNow() };
+  };
+  const deadPid = () => Number(execFileSync(process.execPath, ['-e', 'console.log(process.pid)'], { encoding: 'utf8' }).trim());
+  /** Half-done work: a tracked file changed and not committed. */
+  const halfDone = (folder: string) => {
+    writeFileSync(join(folder, 'NOTES.md'), 'start\n');
+    git(folder, 'add', '-A');
+    git(folder, 'commit', '-qm', 'notes');
+    git(folder, 'push', '-q', 'origin', 'main');
+    writeFileSync(join(folder, 'NOTES.md'), 'start\nhalf done\n');
+  };
+  /** Someone else moves main on (so a pull would change the folder). */
+  const moveMain = (name: string) => {
+    const other = join(root, `${name}-other`);
+    git(root, 'clone', '-q', join(root, `${name}-origin.git`), other);
+    writeFileSync(join(other, 'OTHER.md'), 'x\n');
+    git(other, 'add', '-A');
+    git(other, 'commit', '-qm', 'other');
+    git(other, 'push', '-q', 'origin', 'main');
+    return git(other, 'rev-parse', 'HEAD');
+  };
+
+  it('a lock left by a cut-off run (an empty one of the old kind, a dead process, made before the PC started) is removed with one line, and the run starts', async () => {
+    const kinds: [string, string][] = [
+      ['empty', ''],
+      ['dead', lockText(deadPid())],
+      ['before', lockText(process.ppid, bootTime() - 3 * 3_600_000)], // a live process id, but from before the PC's last start
+    ];
+    for (const [k, text] of kinds) {
+      const a = makeRepo(`al${k}`, backlogOf(item('AL-1', 'A')));
+      writeFileSync(lockOf(a), text);
+      const { res, lines } = await runCut([a], `- al${k} Batch A: AL-1\n`);
+      expect(lines).toContain(`Removed a lock left by a run that was cut off: al${k}`);
+      expect(res.entries.map((e) => e.outcome)).toEqual(['built']);
+      expect(existsSync(lockOf(a))).toBe(false); // let go at the end
+    }
+  }, 120_000);
+
+  it('a lock of a live process still blocks: nothing is removed, nothing starts', async () => {
+    const a = makeRepo('alpha', backlogOf(item('AL-1', 'A')));
+    writeFileSync(lockOf(a), lockText(process.ppid));
+    const { res, lines, prompts } = await runCut([a], '- alpha Batch A: AL-1\n');
+    expect(res.started).toBe(false);
+    expect(lines).toContain('Nothing started: alpha: another runner is building this repo right now.');
+    expect(lines.some((l) => l.startsWith('Removed a lock'))).toBe(false);
+    expect(prompts).toHaveLength(0);
+    expect(readFileSync(lockOf(a), 'utf8')).toBe(lockText(process.ppid).replace(/boot .*/, readFileSync(lockOf(a), 'utf8').match(/boot .*/)![0]));
+  }, 60_000);
+
+  it('which locks are left over', () => {
+    const boot = Date.parse('2026-12-17T08:00:00Z');
+    const live = () => true;
+    const dead = () => false;
+    expect(leftOver('', { boot, alive: live })).toBe(true);
+    expect(leftOver('rubbish', { boot, alive: live })).toBe(true);
+    expect(leftOver(lockText(4242, boot), { boot, alive: live })).toBe(false);
+    expect(leftOver(lockText(4242, boot + 30_000), { boot, alive: live })).toBe(false); // the same start, read a little apart
+    expect(leftOver(lockText(4242, boot), { boot, alive: dead })).toBe(true);
+    expect(leftOver(lockText(4242, boot - 3_600_000), { boot, alive: live })).toBe(true); // made before the PC's last start
+    expect(leftOver('4242', { boot, alive: live })).toBe(false); // the old run lock: the id only
+    expect(leftOver('4242', { boot, alive: dead })).toBe(true);
+    expect(leftOver(lockText(process.pid, boot), { boot })).toBe(false); // this run's own repo lock holds
+    expect(leftOver(lockText(process.pid, boot), { boot, selfGone: true })).toBe(true); // the run lock: this process is a new run
+  });
+
+  it('the run lock: one made before the PC started is left over, even if its process id is running again', () => {
+    const file = join(root, 'run.lock');
+    writeFileSync(file, lockText(process.ppid, bootTime() - 3 * 3_600_000));
+    const got = runLock(file);
+    expect('release' in got).toBe(true);
+    if ('release' in got) got.release();
+    writeFileSync(file, lockText(process.ppid));
+    expect(runLock(file)).toEqual({ busy: process.ppid });
+  });
+
+  it('a status saying "running" is a cut-off run: saved as "cut off" (building → cut off, waiting → not reached); anything else is not', () => {
+    const e = (letter: string, ...ids: string[]) => ({ repo: 'alpha', letter, ids });
+    const running: RunnerStatus = {
+      state: 'running', startedAt: '2026-12-17T07:00:00.000Z', updatedAt: '2026-12-17T08:10:00.000Z', endedAt: null, timeoutMinutes: 180,
+      lines: [
+        { entry: e('A', 'AL-1'), state: 'built', detail: '1.0.1', guess: 30, took: 25 },
+        { entry: e('B', 'AL-2'), state: 'building', detail: '2026-12-17T07:40:00.000Z', guess: 40, took: null },
+        { entry: e('C', 'AL-3'), state: 'waiting', detail: null, guess: 20, took: null },
+      ],
+    };
+    const found = findCutOff(runnerStatusText(running), new Date('2026-12-17T09:00:00.000Z'))!;
+    expect(found.cut).toEqual({ at: '2026-12-17T08:10:00.000Z', entry: e('B', 'AL-2') });
+    expect(found.status.state).toBe('cut off');
+    expect(found.status.updatedAt).toBe('2026-12-17T09:00:00.000Z'); // saved now: newer than the old report
+    expect(found.status.lines.map((l) => l.state)).toEqual(['built', 'cut off', 'not reached']);
+    const text = runnerStatusText(found.status);
+    expect(text).toContain('Run: cut off\nCut off: 2026-12-17T08:10:00.000Z\n');
+    expect(text).toContain('- alpha Batch B: AL-2 (guess 40 min) → cut off: 2026-12-17T07:40:00.000Z\n');
+    expect(parseRunnerStatus(text)).toEqual(found.status);
+    expect(findCutOff(runnerStatusText({ ...running, state: 'ended', endedAt: '2026-12-17T08:20:00.000Z' }))).toBeNull();
+    expect(findCutOff(text)).toBeNull(); // already saved as cut off: not twice
+    expect(findCutOff(null)).toBeNull();
+    // cut off between two batches: no batch to go on with
+    expect(findCutOff(runnerStatusText({ ...running, lines: [running.lines[0]!, running.lines[2]!] }))!.cut.entry).toBeNull();
+    expect(cutOffStatus(null)).toBeNull();
+  });
+
+  it('goes on: the cut-off batch is built in its dirty folder, told first it was cut off, with no pull; another dirty folder is still skipped; earlier entries are "already built"', async () => {
+    const a = makeRepo('alpha', backlogOf(item('AL-1', 'A'), item('AL-2', 'B')), '# Built\n\n## 2026-12-14\n- AL-9 — Old thing (v0.9.0)\n');
+    const b = makeRepo('beta', backlogOf(item('BE-1', 'A')));
+    halfDone(a);
+    const before = git(a, 'rev-parse', 'HEAD');
+    const moved = moveMain('alpha');
+    writeFileSync(join(b, 'scratch.txt'), 'x');
+    const cut: CutOff = { at: '2026-12-17T08:10:00.000Z', entry: { repo: 'alpha', letter: 'A', ids: ['AL-1'] } };
+    const { res, lines, texts, prompts } = await runCut([a, b], '- alpha Batch Z: AL-9\n- alpha Batch A: AL-1\n- beta Batch A: BE-1\n- alpha Batch B: AL-2\n', cut);
+    expect(res.entries.map((e) => [e.label, e.outcome, !!e.continued])).toEqual([
+      ['alpha · Batch Z · AL-9', 'skipped', false],
+      ['alpha · Batch A · AL-1', 'built', true],
+      ['beta · Batch A · BE-1', 'skipped', false],
+      ['alpha · Batch B · AL-2', 'built', false],
+    ]);
+    expect(res.entries[0]!.why).toBe('already built (v0.9.0).');
+    expect(res.entries[2]!.why).toBe('beta: the folder has changes that are not committed'); // BL-64 as before
+    // the cut-off batch: a new session, told first, in the folder as it was (main was not pulled into it)
+    expect(prompts).toHaveLength(2);
+    const told = prompts[0]!.args.at(-1)!;
+    expect(told.startsWith(`${CUT_OFF_TEXT}\n\nBuild the backlog. BacklogKit says the top batch is Batch A: AL-1.`)).toBe(true);
+    expect(prompts[0]!.args).not.toContain('--resume');
+    expect(prompts[0]!.args).not.toContain('--continue');
+    expect(prompts[0]!.head).toBe(before);
+    expect(prompts[0]!.head).not.toBe(moved);
+    expect(prompts[1]!.args.at(-1)!.startsWith('Build the backlog.')).toBe(true); // the rest as usual
+    expect(readFileSync(join(a, 'NOTES.md'), 'utf8').replace(/\r\n/g, '\n')).toBe('start\nhalf done\n'); // the session kept it; the runner never touched it
+    // the window, the summary and the status say so
+    expect(lines).toContain(`The last run was cut off while building alpha · Batch A · AL-1. It is built again in a new session, in its folder as it is (continued after a cut-off).`);
+    expect(lines.some((l) => /^alpha: entry 2, continued after a cut-off: starting a new session/.test(l))).toBe(true);
+    expect(lines.some((l) => /^2\. alpha · Batch A · AL-1: built, continued after a cut-off: AL-1 v/.test(l))).toBe(true);
+    const sum = runListSummary(res).split('\n');
+    expect(sum[1]).toMatch(/^The last run was cut off while building alpha · Batch A · AL-1\./);
+    expect(sum[3]).toMatch(/^ {2}2\. alpha · Batch A · AL-1: built, continued after a cut-off \(AL-1 v1\.0\.\d+\)$/);
+    const end = parseRunnerStatus(texts.at(-1)!)!;
+    expect(end.lines.map((l) => `${l.state}${l.continued ? ' (continued)' : ''}`)).toEqual(['skipped', 'built (continued)', 'skipped', 'built']);
+    expect(texts.some((t) => /- alpha Batch A: AL-1 \(guess none\) \[continued after a cut-off\] → building: /.test(t))).toBe(true);
+  }, 180_000);
+
+  it('the cut-off batch is no longer on the Run list: nothing special, its dirty folder is skipped as any other, and the summary says why', async () => {
+    const a = makeRepo('alpha', backlogOf(item('AL-1', 'A')));
+    const b = makeRepo('beta', backlogOf(item('BE-1', 'A')));
+    halfDone(a);
+    const cut: CutOff = { at: '2026-12-17T08:10:00.000Z', entry: { repo: 'alpha', letter: 'Q', ids: ['AL-7'] } };
+    const { res, prompts } = await runCut([a, b], '- alpha Batch A: AL-1\n- beta Batch A: BE-1\n', cut);
+    expect(res.entries.map((e) => [e.outcome, !!e.continued])).toEqual([['skipped', false], ['built', false]]);
+    expect(res.entries[0]!.why).toBe('alpha: the folder has changes that are not committed');
+    expect(prompts.map((p) => p.args.at(-1)!.startsWith(CUT_OFF_TEXT))).toEqual([false]);
+    expect(runListSummary(res).split('\n')[1]).toBe('The last run was cut off while building alpha Batch Q. It is no longer on the Run list, so nothing special was done: its folder is treated like any other.');
+  }, 120_000);
+
+  it('the command: RUNNER_STATUS.md says "running" → saved as "cut off" before anything else, then the cut-off batch is built in its dirty folder and the rest goes on', () => {
+    const kit = makeRepo('kit', backlogOf());
+    const a = makeRepo('alpha', backlogOf(item('AL-1', 'A'), item('AL-2', 'B')));
+    halfDone(a);
+    const seed: RunnerStatus = {
+      state: 'running', startedAt: '2026-12-17T07:00:00.000Z', updatedAt: '2026-12-17T08:10:00.000Z', endedAt: null, timeoutMinutes: 180,
+      lines: [
+        { entry: { repo: 'alpha', letter: 'A', ids: ['AL-1'] }, state: 'building', detail: '2026-12-17T07:40:00.000Z' },
+        { entry: { repo: 'alpha', letter: 'B', ids: ['AL-2'] }, state: 'waiting', detail: null },
+      ],
+    };
+    const other = join(root, 'kit-other');
+    git(root, 'clone', '-q', join(root, 'kit-origin.git'), other);
+    writeFileSync(join(other, 'RUN_LIST.md'), '# Run list\n\n- alpha Batch A: AL-1\n- alpha Batch B: AL-2\n');
+    writeFileSync(join(other, 'RUNNER_STATUS.md'), runnerStatusText(seed));
+    git(other, 'add', '-A');
+    git(other, 'commit', '-qm', 'a run that was cut off');
+    git(other, 'push', '-q', 'origin', 'main');
+    // a cut-off run also leaves its repo lock behind (an empty one of the old kind)
+    writeFileSync(lockOf(a), '');
+    const file = join(root, 'config.json');
+    writeFileSync(file, JSON.stringify({ repos: [{ folder: a }], claude: [process.execPath, STUB] }));
+    const out = execFileSync(process.execPath, [resolve('node_modules/tsx/dist/cli.mjs'), resolve('scripts/build-runner.ts'), file, `--run-list=${kit}`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, STUB_MODE: 'ship', BACKLOGKIT_RUN_LOCK: join(root, 'run.lock') } });
+    expect(out).toMatch(/The last run was cut off at .* \(the PC went off or the runner was closed\) while building alpha Batch A\. This run goes on from there\./);
+    expect(out).toContain('Removed a lock left by a run that was cut off: alpha');
+    expect(out).toContain('PC check: alpha: ready'); // its half-done work is not a problem for this run
+    expect(out).toMatch(/1\. alpha · Batch A · AL-1: built, continued after a cut-off \(AL-1 v1\.0\.\d+\)/);
+    expect(out).toMatch(/2\. alpha · Batch B · AL-2: built \(AL-2 v1\.0\.\d+\)/);
+    // the status on main, oldest first: the seed, then "cut off" before the new run's first report
+    const bare = join(root, 'kit-origin.git');
+    const saves = git(root, '--git-dir', bare, 'log', '--reverse', '--format=%H', 'main', '--', 'RUNNER_STATUS.md').split('\n').map((h) => parseRunnerStatus(git(root, '--git-dir', bare, 'show', `${h}:RUNNER_STATUS.md`))!);
+    expect(saves[0]!.state).toBe('running');
+    expect(saves[1]!.state).toBe('cut off');
+    expect(saves[1]!.cutOffAt).toBe('2026-12-17T08:10:00.000Z');
+    expect(saves[1]!.lines.map((l) => l.state)).toEqual(['cut off', 'not reached']);
+    expect(saves[2]!.state).toBe('running');
+    const end = saves.at(-1)!;
+    expect(end.state).toBe('ended');
+    expect(end.lines.map((l) => `${l.state}${l.continued ? ' (continued)' : ''}`)).toEqual(['built (continued)', 'built']);
+    const told = promptsNow().filter((p) => p.args.at(-1) !== 'Reply with the word OK.').map((p) => p.args.at(-1)!);
+    expect(told[0]!.startsWith(CUT_OFF_TEXT)).toBe(true);
+    expect(told[1]!.startsWith(CUT_OFF_TEXT)).toBe(false);
+  }, 180_000);
 });

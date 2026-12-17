@@ -4,7 +4,7 @@
 // guess. News comes from the App's once-a-minute ask while the runner works (no request of its own). Maths: runProgress.ts.
 import { useEffect, useState } from 'react';
 import type { Data } from './types';
-import { endedSentence, runningSentence, staleSentence, when } from './runStatus';
+import { cutOffSentence, endedSentence, runningSentence, staleSentence, when } from './runStatus';
 import { runProgress, type ProgressRow } from './runProgress';
 import { StartButton } from './RunListBox';
 import { CopyButton } from './CopyButton';
@@ -67,13 +67,19 @@ export function RunnerPage({ data, now: fixed }: { data: Data; now?: Date }) {
       </section>
     );
   const p = runProgress(status, now);
-  const said = p.phase === 'running' ? runningSentence(status, now) : p.phase === 'stale' ? `${staleSentence(status, now)} Last report ${when(status.updatedAt, now)}.` : `${endedSentence(status, now)} Last report ${when(status.updatedAt, now)}.`;
+  const said = p.phase === 'running' ? runningSentence(status, now) : p.phase === 'cut off' ? cutOffSentence(status, now) : p.phase === 'stale' ? `${staleSentence(status, now)} Last report ${when(status.updatedAt, now)}.` : `${endedSentence(status, now)} Last report ${when(status.updatedAt, now)}.`;
   const overAny = p.rows.some((r) => r.over);
   return (
     <section className="runner-page" data-testid="runner-page" data-phase={p.phase}>
-      <p className={`runner-said runner-said-${p.phase}`} data-testid="runner-said" role="status">{said}</p>
+      <p className={`runner-said runner-said-${p.phase.replace(' ', '-')}`} data-testid="runner-said" role="status">{said}</p>
+      {/* BL-65: a cut-off run comes with the button that goes on. */}
+      {p.phase === 'cut off' && data.runnerCheck?.button && (
+        <p className="runner-start">
+          <StartButton empty={!data.runList?.entries.length} />
+        </p>
+      )}
       <div className="runner-whole">
-        <Bar fill={p.fill} kind={p.phase === 'ended' && p.stoppedText ? 'stopped' : 'whole'} testId="runner-bar" label="The whole run" />
+        <Bar fill={p.fill} kind={(p.phase === 'ended' || p.phase === 'cut off') && p.stoppedText ? 'stopped' : 'whole'} testId="runner-bar" label="The whole run" />
         <p className="runner-bar-text" data-testid="runner-bar-text">{p.barText}</p>
         {p.leftText && <p className="runner-left" data-testid="runner-left">{p.leftText}</p>}
         {p.stoppedText && <p className="runner-stopped" data-testid="runner-stopped">{p.stoppedText}</p>}

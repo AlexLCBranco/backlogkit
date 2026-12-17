@@ -11,7 +11,7 @@ import type { Data } from './types';
 import type { SortKey } from './sort';
 import { codeIndex } from './waits';
 import type { RunEntry } from '../lib/run-list.mjs';
-import { RUN_EDITS_LATER, RUN_HIDDEN_KEY, endedSentence, lineMark, runPhase, runningSentence, staleSentence, type LineMark } from './runStatus';
+import { RUN_EDITS_LATER, RUN_HIDDEN_KEY, cutOffSentence, endedSentence, lineMark, runPhase, runningSentence, staleSentence, type LineMark } from './runStatus';
 import {
   NOT_ON_RUN_LIST,
   RUN_CANT_PROMISE,
@@ -221,6 +221,9 @@ export function RunListBox() {
             {/* BL-62: what the runner last reported replaces "can't see"; never called live. */}
             {phase === 'stale' && status ? (
               <span className="run-stale" data-testid="run-status" role="status">{staleSentence(status)}</span>
+            ) : phase === 'cut off' && status ? (
+              // BL-65: the last run was cut off; the Start button above goes on from there.
+              <span className="run-stale run-cut-off" data-testid="run-status" role="status">{cutOffSentence(status)}</span>
             ) : shown && phase === 'ended' ? (
               <span className="run-ended" data-testid="run-status">
                 {endedSentence(shown)}{' '}
@@ -264,7 +267,7 @@ function SeeBars() {
 function RunMark({ m, stale }: { m: LineMark | null; stale: boolean }) {
   if (!m) return null;
   const text = stale && m.building ? 'building at the last report' : m.text;
-  const kind = m.building ? 'building' : m.mark === '✓' ? 'built' : m.mark === '■' ? 'stopped' : 'skipped';
+  const kind = m.building ? 'building' : m.mark === '✓' ? 'built' : m.mark === '■' ? 'stopped' : m.mark === '✗' ? 'cut-off' : 'skipped';
   return (
     <span className={`run-mark run-mark-${kind}`} data-testid="run-mark" data-mark={kind} title={m.title}>
       {m.mark} {text}

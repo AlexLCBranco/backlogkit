@@ -2,7 +2,7 @@
 // the /api/projects answer. Against the built site, GitHub mocked, the page's clock fixed (Playwright's clock).
 import { expect, test, type Page } from '@playwright/test';
 import { BATCH_FILES, batchData } from '../tests/batch-fixtures';
-import { runnerStatusText, type RunnerStatus, type StatusLine } from '../lib/runner-status.mjs';
+import { cutOffStatus, runnerStatusText, type RunnerStatus, type StatusLine } from '../lib/runner-status.mjs';
 import { runnerCheckText } from '../lib/runner-check.mjs';
 
 const live = !!process.env.LIVE_URL;
@@ -111,6 +111,26 @@ test.describe('The Runner page (BL-63)', () => {
     await expect(page.getByTestId('runner-page')).toHaveAttribute('data-phase', 'stale');
     await expect(page.getByTestId('runner-said')).toHaveText('No word from the runner since 02:00. It may have been closed. If its window is gone, start it again. Last report 02:00.');
     await expect(page.getByTestId('runner-left')).toHaveCount(0);
+  });
+
+  test('BL-65: a cut-off run: says when and where, with the Start button; the bar stops there; the row says how to go on', async ({ page }) => {
+    await site(page, () => ({ 'RUNNER_STATUS.md': runnerStatusText(cutOffStatus(running(), iso('02:20'))!), 'RUNNER_CHECK.md': check }));
+    await page.goto('/#/run');
+    await expect(page.getByTestId('runner-page')).toHaveAttribute('data-phase', 'cut off');
+    await expect(page.getByTestId('runner-said')).toHaveText('The last run was cut off at 02:00 (the PC went off or the runner was closed) while building alpha Batch B. Start the runner to go on.');
+    await expect(page.getByTestId('runner-page').getByTestId('run-start-button')).toBeVisible();
+    await expect(page.getByTestId('runner-stopped')).toHaveText('The run was cut off at alpha Batch B.');
+    await expect(page.getByTestId('runner-left')).toHaveCount(0);
+    await expect(words(page).nth(2)).toHaveText('cut off (building since 02:00). Start the runner to go on: it builds this again first.');
+    await expect(words(page).nth(3)).toHaveText('not reached');
+  });
+
+  test('BL-65: a batch built again after a cut-off says so on its row', async ({ page }) => {
+    const s = running();
+    s.lines[2]!.continued = true;
+    await site(page, () => ({ 'RUNNER_STATUS.md': runnerStatusText(s) }));
+    await page.goto('/#/run');
+    await expect(words(page).nth(2)).toContainText('continued after a cut-off');
   });
 
   test('ended with a stopped batch: the bar stops where it stopped and names it; the stop says why in full', async ({ page }) => {

@@ -1,7 +1,7 @@
 // BL-62: what the Run list box says about the build runner's run, from RUNNER_STATUS.md (the runner writes it at four
 // moments: a run starts, a batch starts, a batch ends, the run ends). The page can't watch the PC: it always says
 // "last report <time>", never "live", and a "running" report that is too old turns into "no word since". Pure functions.
-import type { RunnerStatus, StatusLine } from '../lib/runner-status.mjs';
+import { CONTINUED, type RunnerStatus, type StatusLine } from '../lib/runner-status.mjs';
 import { runEntryKey, type RunEntry } from '../lib/run-list.mjs';
 import type { Data } from './types';
 
@@ -14,7 +14,7 @@ export const POLL_MS = 60_000;
 export const RUN_HIDDEN_KEY = 'backlogkit.run-hidden';
 export const RUN_EDITS_LATER = 'The runner read this list when it started: changes here count from its next run.';
 
-export type RunPhase = 'running' | 'stale' | 'ended';
+export type RunPhase = 'running' | 'stale' | 'ended' | 'cut off';
 
 const hm = (d: Date) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 const sameDay = (a: Date, b: Date) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
@@ -32,6 +32,7 @@ export function when(isoTime: string, now = new Date()): string {
 /** running: a recent "running" report; stale: "running" but older than the session time limit + 10 min; ended. */
 export function runPhase(s: RunnerStatus, now = new Date()): RunPhase {
   if (s.state === 'ended') return 'ended';
+  if (s.state === 'cut off') return 'cut off'; // BL-65
   const age = now.getTime() - new Date(s.updatedAt).getTime();
   return age > (s.timeoutMinutes + STALE_EXTRA_MINUTES) * 60_000 ? 'stale' : 'running';
 }
@@ -49,7 +50,16 @@ export function runningSentence(s: RunnerStatus, now = new Date()): string {
     return `The runner is working: ${done} of ${total} done, the next one is starting. ${last}`;
   }
   const l = s.lines[at]!;
-  return `The runner is working: batch ${at + 1} of ${total} · ${lineName(l.entry)}${l.detail ? ` · started ${when(l.detail, now)}` : ''}. ${last}`;
+  return `The runner is working: batch ${at + 1} of ${total} · ${lineName(l.entry)}${l.continued ? ` (${CONTINUED})` : ''}${l.detail ? ` · started ${when(l.detail, now)}` : ''}. ${last}`;
+}
+
+/**
+ * BL-65: "The last run was cut off at 09:12 (the PC went off or the runner was closed) while building gauntlet Batch R.
+ * Start the runner to go on."
+ */
+export function cutOffSentence(s: RunnerStatus, now = new Date()): string {
+  const l = s.lines.find((x) => x.state === 'cut off');
+  return `The last run was cut off at ${when(s.cutOffAt ?? s.updatedAt, now)} (the PC went off or the runner was closed)${l ? ` while building ${lineName(l.entry)}` : ''}. Start the runner to go on.`;
 }
 
 export const staleSentence = (s: RunnerStatus, now = new Date()) => `No word from the runner since ${when(s.updatedAt, now)}. It may have been closed. If its window is gone, start it again.`;
@@ -68,7 +78,7 @@ export function endedSentence(s: RunnerStatus, now = new Date()): string {
 }
 
 export interface LineMark {
-  mark: '✓' | '▶' | '■' | '–';
+  mark: '✓' | '▶' | '■' | '–' | '✗';
   /** The words beside the mark. */
   text: string;
   /** Hover: the session's last line, or why it was skipped. */
@@ -82,9 +92,12 @@ export interface LineMark {
 export function lineMark(s: RunnerStatus, e: RunEntry, now = new Date()): LineMark | null {
   const l = s.lines.find((x) => runEntryKey(x.entry) === runEntryKey(e));
   if (!l) return null;
-  if (l.state === 'built') return { mark: '✓', text: `built${l.detail ? ` (v${l.detail})` : ''}`, title: 'Built in the last run', done: true, building: false };
-  if (l.state === 'building') return { mark: '▶', text: `building now${l.detail ? ` (since ${when(l.detail, now)})` : ''}`, title: 'The runner is building this one', done: false, building: true };
-  if (l.state === 'stopped') return { mark: '■', text: 'stopped', title: l.detail ? `The session's last line: ${l.detail}` : 'Stopped', done: true, building: false };
+  // BL-65: a line built again after a cut-off says so.
+  const cont = l.continued ? `, ${CONTINUED}` : '';
+  if (l.state === 'built') return { mark: '✓', text: `built${l.detail ? ` (v${l.detail})` : ''}${cont}`, title: 'Built in the last run', done: true, building: false };
+  if (l.state === 'building') return { mark: '▶', text: `building now${l.detail ? ` (since ${when(l.detail, now)})` : ''}${cont}`, title: 'The runner is building this one', done: false, building: true };
+  if (l.state === 'stopped') return { mark: '■', text: `stopped${cont}`, title: l.detail ? `The session's last line: ${l.detail}` : 'Stopped', done: true, building: false };
+  if (l.state === 'cut off') return { mark: '✗', text: 'cut off', title: 'The run was cut off while this was being built (the PC went off or the runner was closed). Start the runner to go on: it builds this again first.', done: false, building: false };
   if (l.state === 'skipped') return { mark: '–', text: 'skipped', title: l.detail ? `Skipped: ${l.detail}` : 'Skipped', done: true, building: false };
   return null;
 }

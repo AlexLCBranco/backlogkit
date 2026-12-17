@@ -11,7 +11,12 @@ import { appendFileSync, readFileSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 
 const prompt = process.argv[process.argv.length - 1]
-if (process.env.STUB_LOG) appendFileSync(process.env.STUB_LOG, `${JSON.stringify({ cwd: process.cwd(), args: process.argv.slice(2) })}\n`)
+// BL-65: the folder's commit when the session starts (to see the runner did not pull first); null outside a repo
+let head = null
+try {
+  head = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
+} catch {}
+if (process.env.STUB_LOG) appendFileSync(process.env.STUB_LOG, `${JSON.stringify({ cwd: process.cwd(), args: process.argv.slice(2), head })}\n`)
 const args = process.argv.slice(2)
 const flag = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined)
 if (args.includes('--help')) {
@@ -42,8 +47,8 @@ if (mode === 'nothing') {
   console.log(JSON.stringify({ type: 'result', is_error: false, result: 'Backlog is empty. I built nothing.', ...usage }))
   process.exit(0)
 }
-let backlog = readFileSync('FEATURE_BACKLOG.md', 'utf8')
-let built = readFileSync('BUILT.md', 'utf8')
+let backlog = readFileSync('FEATURE_BACKLOG.md', 'utf8').replace(/\r\n/g, '\n') // BL-65: a rebase may check files out with CRLF
+let built = readFileSync('BUILT.md', 'utf8').replace(/\r\n/g, '\n')
 const version = `1.0.${(built.match(/^- /gm) ?? []).length + 1}`
 const lines = []
 for (const id of ids) {
@@ -59,5 +64,7 @@ built = built.replace(/^(# .*\n)/, `$1\n## 2026-12-15\n${lines.join('\n')}\n`)
 writeFileSync('FEATURE_BACKLOG.md', backlog)
 writeFileSync('BUILT.md', built)
 execFileSync('git', ['commit', '-qam', `ship ${ids.join(' ')}`])
+// BL-65: main may have moved since the folder was last pulled (a cut-off batch's folder is not pulled first)
+execFileSync('git', ['pull', '-q', '--rebase', 'origin', 'main'])
 execFileSync('git', ['push', '-q', 'origin', 'main'])
 console.log(JSON.stringify({ type: 'result', is_error: false, result: `Built ${ids.join(', ')} (v${version}).`, ...usage }))

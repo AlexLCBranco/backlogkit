@@ -1,6 +1,6 @@
 // BL-63: the Runner page's maths (src/runProgress.ts) and RUNNER_STATUS.md's minutes (lib/runner-status.mjs).
 import { describe, expect, it } from 'vitest';
-import { parseRunnerStatus, runnerStatusText, type RunnerStatus, type StatusLine } from '../lib/runner-status.mjs';
+import { cutOffStatus, parseRunnerStatus, runnerStatusText, type RunnerStatus, type StatusLine } from '../lib/runner-status.mjs';
 import { runProgress } from '../src/runProgress';
 import { batchGuess } from '../src/runStatus';
 import type { Data } from '../src/types';
@@ -136,5 +136,24 @@ describe('the Runner page maths', () => {
     const p = runProgress(five(), new Date(at('05:30'))); // updated 02:00, limit 180 + 10
     expect(p.phase).toBe('stale');
     expect(p.leftText).toBeNull();
+  });
+});
+
+describe('BL-65: a cut-off run on the Runner page', () => {
+  it('the bar stops where it was cut off and names it; the cut-off row says how to go on; no end-time guess', () => {
+    const s = cutOffStatus(five(), at('09:00'))!;
+    const p = runProgress(s, new Date(at('09:01')));
+    expect(p.phase).toBe('cut off');
+    expect(p.leftText).toBeNull();
+    expect(p.stoppedText).toBe('The run was cut off at gauntlet Batch Q.');
+    expect(p.rows[2]).toMatchObject({ kind: 'cut off', mark: '✗', fill: 0, words: 'cut off (building since 02:00). Start the runner to go on: it builds this again first.' });
+    expect(p.rows[3]!.words).toBe('not reached');
+    expect(p.barText).toBe('2 of 5 batches done · about 37%');
+  });
+
+  it('a row built again after the cut-off says so', () => {
+    const s = five();
+    s.lines[2]!.continued = true;
+    expect(runProgress(s, new Date(at('02:10'))).rows[2]!.words).toBe('building · 10 min so far (since 02:00) · guess 60 min · continued after a cut-off');
   });
 });

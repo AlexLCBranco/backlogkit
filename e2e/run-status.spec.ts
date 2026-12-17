@@ -2,7 +2,7 @@
 // the /api/projects answer), and the page asking for news once a minute. Against the built site, GitHub mocked.
 import { expect, test, type Page } from '@playwright/test';
 import { BATCH_FILES, batchData } from '../tests/batch-fixtures';
-import { runnerStatusText, type RunnerStatus } from '../lib/runner-status.mjs';
+import { cutOffStatus, runnerStatusText, type RunnerStatus } from '../lib/runner-status.mjs';
 import { runnerCheckText } from '../lib/runner-check.mjs';
 
 const live = !!process.env.LIVE_URL;
@@ -65,6 +65,26 @@ test.describe('The runner’s run in the Run list box (BL-62)', () => {
     await expect(box(page).getByTestId('run-now')).toBeVisible();
     await expect(row(page, 1).getByTestId('run-mark')).toHaveText('▶ building at the last report');
     await expect(row(page, 1).getByTestId('run-remove')).toBeEnabled();
+  });
+
+  test('BL-65: a cut-off run: one sentence with when, which batch and how to go on, with the Start button; its line is marked and can be moved', async ({ page }) => {
+    const s = cutOffStatus(running(3))!;
+    await site(page, () => ({ 'RUNNER_STATUS.md': runnerStatusText(s), 'RUNNER_CHECK.md': check(true, ago(31)) }));
+    await page.goto('/');
+    await expect(box(page).getByTestId('run-status')).toHaveText(`The last run was cut off at ${hm(ago(3))} (the PC went off or the runner was closed) while building alpha Batch B. Start the runner to go on.`);
+    await expect(box(page).getByTestId('run-start-button')).toBeVisible();
+    await expect(row(page, 1).getByTestId('run-mark')).toHaveText('✗ cut off');
+    await expect(row(page, 1).getByTestId('run-remove')).toBeEnabled();
+    await expect(row(page, 2).getByTestId('run-mark')).toHaveCount(0); // not reached: no mark
+  });
+
+  test('BL-65: the next run building it again: "continued after a cut-off" on its line and in the sentence', async ({ page }) => {
+    const r = running();
+    const s: RunnerStatus = { ...r, lines: r.lines.map((l) => (l.state === 'building' ? { ...l, continued: true } : l)) };
+    await site(page, () => ({ 'RUNNER_STATUS.md': runnerStatusText(s), 'RUNNER_CHECK.md': check(true, ago(31)) }));
+    await page.goto('/');
+    await expect(box(page).getByTestId('run-status')).toHaveText(`The runner is working: batch 2 of 3 · alpha Batch B (continued after a cut-off) · started ${hm(s.updatedAt)}. Last report ${hm(s.updatedAt)}.`);
+    await expect(row(page, 1).getByTestId('run-mark')).toHaveText(`▶ building now (since ${hm(s.updatedAt)}), continued after a cut-off`);
   });
 
   test('ended: one sentence with what happened; a stopped line says why on hover; Hide keeps it hidden until the next run', async ({ page }) => {

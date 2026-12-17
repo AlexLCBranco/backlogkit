@@ -35,8 +35,16 @@
 // BL-59: --install-button registers the link type backlogkit-runner: for this Windows user (HKCU, no admin) to run this
 // repo's build-runner.cmd, with nothing from the link passed on; the site's "Start the runner" button opens it.
 // --remove-button takes it out. Only one run at a time: a lock file naming the run's process (a dead one is ignored).
+//
+// BL-65: after a power cut (or the window closed by hand). Every lock (the run's and each repo's) holds the process id
+// and when the PC was started; a lock whose process is gone, that was made before the PC's last start, or that is an
+// empty file of the old kind, is removed with one line saying so. A run of the run list that finds RUNNER_STATUS.md on
+// main saying "running" (while it holds the run lock, so no run is alive here) first saves it as "cut off". The batch
+// that was being built is then built again in a NEW session, in its folder as it is (no pull, not refused for changes
+// not committed or for its branch), told first that it was cut off. The runner never commits, stashes or deletes.
 import { execFileSync, spawn } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, openSync, closeSync, readdirSync, readFileSync, rmSync, statSync, writeSync } from 'node:fs';
+import { uptime } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseBacklog, parseBuiltDays, parseIdeas } from '../lib/lists.mjs';
@@ -47,7 +55,9 @@ import { SELF_REFUSAL, SELF_REPO, entryLabel, pageBatches, runEntryView } from '
 import { batchGuess } from '../src/runStatus';
 import { RUN_LIST, parseRunList, type RunList, type RunEntry } from '../lib/run-list.mjs';
 import { MAX_FILES, NOT_READY, RUNNER_CHECK, runnerCheckText, type CheckInput, type RepoState } from '../lib/runner-check.mjs';
-import { RUNNER_STATUS, runnerStatusText, type LineState, type RunnerStatus } from '../lib/runner-status.mjs';
+import { CONTINUED, RUNNER_STATUS, cutOffLine, cutOffStatus, parseRunnerStatus, runnerStatusText, type LineState, type RunnerStatus } from '../lib/runner-status.mjs';
+import { runEntryKey } from '../lib/run-list.mjs';
+import { lineName } from '../src/runStatus';
 import type { Data, Project } from '../src/types';
 
 // ---- config ----
@@ -279,15 +289,64 @@ function pullMain(folder: string): string | null {
   }
 }
 
-/** One runner per repo: a lock file in the repo's .git folder. null = another runner holds it. */
-function lock(folder: string): (() => void) | null {
+// ---- BL-65: locks that know who made them ----
+
+/** When this PC was last started (ms since 1970), from its uptime. */
+export const bootTime = () => Date.now() - uptime() * 1000;
+/** Two boot times this close are the same start (uptime is read to the second, the clock may move a little). */
+const BOOT_SLACK_MS = 2 * 60_000;
+
+/** A lock's text: the process that made it and when the PC was started. */
+export const lockText = (pid = process.pid, boot = bootTime()) => `pid ${pid}\nboot ${new Date(boot).toISOString()}\n`;
+
+/** A lock's text → its process id and boot time (null: not written); null = empty or unreadable. The old run lock held the id only. */
+export function readLock(text: string): { pid: number; boot: number | null } | null {
+  const t = text.trim();
+  if (/^\d+$/.test(t)) return Number(t) > 0 ? { pid: Number(t), boot: null } : null;
+  const pid = /^pid (\d+)$/m.exec(t)?.[1];
+  if (!pid || !Number(pid)) return null;
+  const boot = Date.parse(/^boot (\S+)$/m.exec(t)?.[1] ?? '');
+  return { pid: Number(pid), boot: Number.isNaN(boot) ? null : boot };
+}
+
+/**
+ * Was this lock left by a run that is gone? Yes when it is empty (the old kind) or unreadable, when it was made before
+ * the PC's last start (process ids start over after a restart), or when its process is not running. `selfGone`: a
+ * lock naming this very process counts as left over (the run lock; a repo lock of this process still holds).
+ */
+export function leftOver(text: string, o: { boot?: number; alive?: (pid: number) => boolean; selfGone?: boolean } = {}): boolean {
+  const l = readLock(text);
+  if (!l) return true;
+  if (l.boot !== null && l.boot < (o.boot ?? bootTime()) - BOOT_SLACK_MS) return true;
+  if (l.pid === process.pid) return !!o.selfGone;
+  return !(o.alive ?? alive)(l.pid);
+}
+
+/**
+ * One runner per repo: a lock file in the repo's .git folder. null = another runner holds it. BL-65: a lock left by a
+ * run that was cut off is removed, with one line saying so.
+ */
+function lock(folder: string, repo: string, log: (line: string) => void): (() => void) | null {
   const file = join(resolve(folder, git(folder, ['rev-parse', '--git-dir'])), 'backlogkit-runner.lock');
-  try {
-    closeSync(openSync(file, 'wx'));
-  } catch {
-    return null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const fd = openSync(file, 'wx');
+      writeSync(fd, lockText());
+      closeSync(fd);
+      return () => rmSync(file, { force: true });
+    } catch {
+      let text: string;
+      try {
+        text = readFileSync(file, 'utf8');
+      } catch {
+        continue; // it went away meanwhile: try again
+      }
+      if (!leftOver(text)) return null;
+      rmSync(file, { force: true });
+      log(`Removed a lock left by a run that was cut off: ${repo}`);
+    }
   }
-  return () => rmSync(file, { force: true });
+  return null;
 }
 
 const idText = (ids: (string | null)[]) => ids.map((i) => i ?? 'an item with no ID').join(', ');
@@ -299,6 +358,8 @@ export interface RunOptions {
   log: (line: string) => void;
   /** BL-55: this repo's folder (the runner runs from it, so it never builds there). Default: this script's repo. */
   self?: string;
+  /** BL-65: the last run was cut off while building this batch: it is built again, in its folder as it is. */
+  cutOff?: CutOff | null;
   /**
    * BL-62: saves RUNNER_STATUS.md's text (main: saveFile to this repo's main on GitHub). Called when the run starts, when
    * a batch's session starts, when a batch ends and when the run ends. Must not throw: a failed save is one log line.
@@ -382,7 +443,7 @@ export async function runAll(o: RunOptions): Promise<RepoSummary[]> {
     if (!existsSync(folder)) return stop(`The folder ${folder} does not exist.`);
     let unlock: (() => void) | null;
     try {
-      unlock = lock(folder);
+      unlock = lock(folder, repo, log);
     } catch (e) {
       return stop(`The folder is not a git repo: ${errText(e)}`);
     }
@@ -440,9 +501,31 @@ export const RUN_LIST_UNREAD = 'Could not read the run list from GitHub (git fet
 
 export type EntryOutcome = 'built' | 'skipped' | 'stopped' | 'not reached';
 /** folder: BL-64, set when the entry was skipped because its repo's folder is not ready. */
-export interface EntryResult { label: string; outcome: EntryOutcome; why: string; built?: BuiltBatch; folder?: FolderSkip }
-/** folders: BL-64, the listed repos skipped for their folder, in list order. */
-export interface RunListResult { entries: EntryResult[]; sessions: SessionModel[]; started: boolean; folders?: FolderSkip[] }
+export interface EntryResult { label: string; outcome: EntryOutcome; why: string; built?: BuiltBatch; folder?: FolderSkip; continued?: boolean }
+/** folders: BL-64, the listed repos skipped for their folder, in list order. cutOff: BL-65, what the run did about a cut-off run. */
+export interface RunListResult { entries: EntryResult[]; sessions: SessionModel[]; started: boolean; folders?: FolderSkip[]; cutOff?: string }
+
+/** BL-65: the last run was cut off at `at` (its last report) while building `entry` (null: between two batches). */
+export interface CutOff { at: string; entry: RunEntry | null }
+
+/** BL-65: what the new session is told before the site's copy text, for the batch that was cut off. */
+export const CUT_OFF_TEXT =
+  'The session that was building this batch was cut off (the PC went off). Its work may be half done in this folder. First look: git status, git log, the branch you are on. Items of this batch already in BUILT.md on main are done. Commits that are not pushed: check them and keep them. Changes that are not committed belong to one half-finished item: read them, run that item\'s tests, keep what is right, fix or redo what is not. Delete nothing you have not read. Then finish the batch and close it out as CLAUDE.md says.';
+
+/**
+ * BL-65: RUNNER_STATUS.md's text on main, read when a run of the run list starts (holding the run lock, so no run is
+ * alive on this PC): a "running" report means that run was cut off. → the status to save first ("cut off") and the
+ * batch it was building; null = the last run was not cut off.
+ */
+export function findCutOff(text: string | null, now = new Date()): { status: RunnerStatus; cut: CutOff } | null {
+  const status = cutOffStatus(parseRunnerStatus(text), now.toISOString());
+  if (!status) return null;
+  return { status, cut: { at: status.cutOffAt!, entry: cutOffLine(status)?.entry ?? null } };
+}
+
+/** BL-65: the window's line about a cut-off run. */
+export const cutOffSaid = (c: CutOff) =>
+  `The last run was cut off at ${new Date(c.at).toLocaleString()} (the PC went off or the runner was closed)${c.entry ? ` while building ${lineName(c.entry)}` : ''}. This run goes on from there.`;
 
 const versionsText = (b: BuiltBatch) => b.items.map((i) => `${i.id}${i.version ? ` v${i.version}` : ''}`).join(', ');
 
@@ -460,11 +543,14 @@ function readiness(name: string, given: Repo[], self: string): { state: RepoStat
 export interface FolderSkip { repo: string; state: NotReadyState; text: string; files?: string[] }
 type NotReadyState = Exclude<RepoState, 'ready' | 'own'>;
 
-/** Which listed repos can't be built here (one each, in list order); [] = every one is fine. */
-function listProblems(entries: RunEntry[], given: Repo[], self: string): FolderSkip[] {
+/** BL-65: the cut-off batch's folder is used as it is: changes not committed, or another branch, are its half-done work. */
+const resumable = (state: RepoState, repo: string, resume?: string | null) => !!resume && resume.toLowerCase() === repo.toLowerCase() && (state === 'dirty' || state === 'branch');
+
+/** Which listed repos can't be built here (one each, in list order); [] = every one is fine. resume: BL-65, the cut-off batch's repo. */
+function listProblems(entries: RunEntry[], given: Repo[], self: string, resume?: string | null): FolderSkip[] {
   return [...new Map(entries.map((e) => [e.repo.toLowerCase(), e.repo])).values()].flatMap((repo) => {
     const r = readiness(repo, given, self);
-    return r.text && r.state !== 'ready' && r.state !== 'own' ? [{ repo, state: r.state, text: r.text, ...(r.files ? { files: r.files } : {}) }] : [];
+    return r.text && r.state !== 'ready' && r.state !== 'own' && !resumable(r.state, repo, resume) ? [{ repo, state: r.state, text: r.text, ...(r.files ? { files: r.files } : {}) }] : [];
   });
 }
 
@@ -491,7 +577,7 @@ export function whatToDo(r: Pick<RunListResult, 'folders'>): string | null {
  * BL-58: the check RUNNER_CHECK.md saves: every repo in the config and every repo on the run list (list = null: not
  * read), ready or the fixed reason. Repo names and reason keys only: no folder path ever gets in.
  */
-export function pcCheck(config: RunnerConfig, list: RunEntry[] | null, model: CheckInput['model'], self = ROOT, now = new Date(), button = buttonSetUp()): CheckInput {
+export function pcCheck(config: RunnerConfig, list: RunEntry[] | null, model: CheckInput['model'], self = ROOT, now = new Date(), button = buttonSetUp(), resume: string | null = null): CheckInput {
   const given = configRepos(config);
   const listed = list === null ? null : [...new Map(list.filter((e) => e.repo.toLowerCase() !== SELF_REPO).map((e) => [e.repo.toLowerCase(), e.repo])).values()];
   const names = [...new Map([...given.map((r) => r.repo), ...(listed ?? [])].map((n) => [n.toLowerCase(), n])).values()];
@@ -502,6 +588,7 @@ export function pcCheck(config: RunnerConfig, list: RunEntry[] | null, model: Ch
     button,
     repos: names.map((repo) => {
       const r = readiness(repo, given, self);
+      if (resumable(r.state, repo, resume)) return { repo, state: 'ready' as RepoState }; // BL-65: the cut-off batch's work
       return { repo, state: r.state, ...(r.files ? { files: r.files } : {}) }; // BL-64: a dirty folder's files
     }),
   };
@@ -571,22 +658,23 @@ const alive = (pid: number) => {
 /**
  * One run at a time on this PC (a double-click and the Start button alike): a lock file naming the run's process. A
  * lock whose process is gone (a crashed run) is ignored. → the release, or the process id of the run that is going.
+ * BL-65: the lock also holds when the PC was started; one made before the PC's last start is left over too.
  */
 export function runLock(file: string): { release: () => void } | { busy: number } {
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       const fd = openSync(file, 'wx');
-      writeSync(fd, String(process.pid));
+      writeSync(fd, lockText());
       closeSync(fd);
-      return { release: () => { if (readFileSync(file, 'utf8').trim() === String(process.pid)) rmSync(file, { force: true }); } };
+      return { release: () => { try { if (readLock(readFileSync(file, 'utf8'))?.pid === process.pid) rmSync(file, { force: true }); } catch { /* gone already */ } } };
     } catch {
-      let pid = 0;
+      let text: string;
       try {
-        pid = Number(readFileSync(file, 'utf8').trim());
+        text = readFileSync(file, 'utf8');
       } catch {
         continue; // it went away meanwhile: try again
       }
-      if (pid && pid !== process.pid && alive(pid)) return { busy: pid };
+      if (!leftOver(text, { selfGone: true })) return { busy: readLock(text)!.pid };
       rmSync(file, { force: true }); // left by a run that is gone
     }
   }
@@ -686,8 +774,22 @@ export async function runList(o: RunOptions & { list: RunList }): Promise<RunLis
   log(`Run list (${list.entries.length}): ${list.entries.map(label).join(' → ')}`);
   const folderOf = (e: RunEntry) => given.find((x) => x.repo.toLowerCase() === e.repo.toLowerCase())!;
   const selfEntry = (e: RunEntry) => e.repo.toLowerCase() === SELF_REPO || (!!folderOf(e) && isSelf(folderOf(e), self));
+  // BL-65: the batch the last run was building when it was cut off, if it is still on the list: built again first thing
+  // in its turn, in its folder as it is. Not on the list any more: nothing special (BL-64's rule), and the summary says why.
+  const cutKey = o.cutOff?.entry ? runEntryKey(o.cutOff.entry) : null;
+  const cutAt = cutKey ? list.entries.findIndex((e) => runEntryKey(e) === cutKey) : -1;
+  const cutEntry = cutAt >= 0 ? list.entries[cutAt]! : null;
+  const cutNote = o.cutOff?.entry
+    ? cutEntry
+      ? `The last run was cut off while building ${label(cutEntry)}. It is built again in a new session, in its folder as it is (${CONTINUED}).`
+      : `The last run was cut off while building ${lineName(o.cutOff.entry)}. It is no longer on the Run list, so nothing special was done: its folder is treated like any other.`
+    : undefined;
+  if (cutNote) log(cutNote);
+  const withCut = <T extends object>(r: T): T & { cutOff?: string } => (cutNote ? { ...r, cutOff: cutNote } : r);
+  /** BL-65: this repo's folder still holds the cut-off batch's half-done work (changes not committed, or another branch). */
+  const holdsCut = (r: Repo) => !!cutEntry && folderOf(cutEntry)?.folder === r.folder && resumable(folderState(r.folder)?.state ?? 'ready', r.repo, r.repo);
   // BL-64: a repo whose folder is not ready skips only its own entries; every other entry runs in its order.
-  const folders = listProblems(list.entries, given, self);
+  const folders = listProblems(list.entries, given, self, cutEntry && folderOf(cutEntry) ? cutEntry.repo : null);
   const skipOf = (e: RunEntry) => folders.find((f) => f.repo.toLowerCase() === e.repo.toLowerCase());
   const skipWhy = (f: FolderSkip) => `${f.repo}: ${NOT_READY[f.state]}`;
   const sayFolder = (head: string, f: FolderSkip) => {
@@ -700,17 +802,17 @@ export async function runList(o: RunOptions & { list: RunList }): Promise<RunLis
       const f = skipOf(e);
       return f ? { label: label(e), outcome: 'skipped', why: skipWhy(f), folder: f } : { label: label(e), outcome: 'skipped', why: SELF_REFUSAL };
     });
-    return { entries, sessions, started: false, folders };
+    return withCut({ entries, sessions, started: false, folders });
   }
   for (const f of folders) sayFolder('Skipped, the other repos go on: ', f);
   const locks: (() => void)[] = [];
   let statusEnd: (() => void) | null = null; // BL-62: set once the run has really started
   try {
     for (const r of [...new Map(list.entries.filter((e) => e.repo.toLowerCase() !== SELF_REPO && !skipOf(e)).map((e) => [folderOf(e).folder.toLowerCase(), folderOf(e)])).values()]) {
-      const unlock = lock(r.folder);
+      const unlock = lock(r.folder, r.repo, log);
       if (!unlock) {
         log(`Nothing started: ${r.repo}: another runner is building this repo right now.`);
-        return { entries: list.entries.map((e) => ({ label: label(e), outcome: 'not reached', why: `nothing started: another runner is building ${r.repo}` })), sessions, started: false, folders };
+        return withCut({ entries: list.entries.map((e): EntryResult => ({ label: label(e), outcome: 'not reached', why: `nothing started: another runner is building ${r.repo}` })), sessions, started: false, folders });
       }
       locks.push(unlock);
     }
@@ -735,9 +837,10 @@ export async function runList(o: RunOptions & { list: RunList }): Promise<RunLis
     for (const [n, e] of list.entries.entries()) {
       const name = label(e);
       const began = Date.now(); // BL-63: the minutes this line really took
+      let cont = false; // BL-65: this line's session continues a cut-off one
       const done = (outcome: EntryOutcome, why: string, built?: BuiltBatch, folder?: FolderSkip) => {
-        results.push({ label: name, outcome, why, ...(built ? { built } : {}), ...(folder ? { folder } : {}) });
-        log(`${n + 1}. ${name}: ${outcome}${why ? `: ${why}` : ''}`);
+        results.push({ label: name, outcome, why, ...(built ? { built } : {}), ...(folder ? { folder } : {}), ...(cont ? { continued: true } : {}) });
+        log(`${n + 1}. ${name}: ${outcome}${cont ? `, ${CONTINUED}` : ''}${why ? `: ${why}` : ''}`);
         // BL-62: a batch ended. "not reached" lines are saved with the next report (the run's end at the latest).
         mark(n, outcome, outcome === 'built' ? (built ? newestVersion(built) : null) : outcome === 'stopped' ? lastLine(why) : why || null, outcome === 'not reached' ? null : Math.round((Date.now() - began) / 60_000));
         if (outcome !== 'not reached') report();
@@ -760,7 +863,11 @@ export async function runList(o: RunOptions & { list: RunList }): Promise<RunLis
         done('not reached', `${r.repo} stopped at ${stopped.get(r.repo)}.`);
         continue;
       }
-      const pull = pullMain(r.folder);
+      // BL-65: the cut-off batch's folder is used as it is (no pull: its half-done work stays); an earlier entry of that
+      // repo waits while the folder still holds that work.
+      const isCut = n === cutAt;
+      const held = !isCut && n < cutAt && holdsCut(r);
+      const pull = isCut || held ? null : pullMain(r.folder);
       if (pull) {
         stopped.set(r.repo, name);
         done('stopped', pull);
@@ -781,16 +888,23 @@ export async function runList(o: RunOptions & { list: RunList }): Promise<RunLis
         done('skipped', v.why ?? 'it can not be built now.');
         continue;
       }
+      if (held) {
+        done('skipped', `${r.repo}'s folder holds the half-done work of ${label(cutEntry!)}, which was cut off and comes later on the list. Start the runner again once it is built.`);
+        continue;
+      }
+      cont = isCut;
       mark(n, 'building', now());
+      if (cont) status.lines[n]!.continued = true;
       report();
-      const res = await buildBatch(o, r, { letter: e.letter, ids: v.ids, text: v.copy! }, `entry ${n + 1}`, sessions, state);
+      const text = cont ? `${CUT_OFF_TEXT}\n\n${v.copy!}` : v.copy!;
+      const res = await buildBatch(o, r, { letter: e.letter, ids: v.ids, text }, cont ? `entry ${n + 1}, ${CONTINUED}` : `entry ${n + 1}`, sessions, state);
       if (res.ok) done('built', versionsText(res.batch), res.batch);
       else {
         stopped.set(r.repo, name);
         done('stopped', res.why);
       }
     }
-    return { entries: results, sessions, started: true, folders };
+    return withCut({ entries: results, sessions, started: true, folders });
   } finally {
     statusEnd?.();
     for (const unlock of locks) unlock();
@@ -807,9 +921,10 @@ export function runListSummary(r: RunListResult): string {
   const line = (e: EntryResult, n: number) =>
     e.folder
       ? [`  ${n + 1}. ${e.label}: skipped: ${e.why}`, ...fileList(e.folder.files).map((l) => `       ${l}`)]
-      : [`  ${n + 1}. ${e.label}: ${e.outcome}${e.why ? ` (${e.why.replace(/\.$/, '')})` : ''}`];
+      : [`  ${n + 1}. ${e.label}: ${e.outcome}${e.continued ? `, ${CONTINUED}` : ''}${e.why ? ` (${e.why.replace(/\.$/, '')})` : ''}`];
   const fix = whatToDo(r);
-  return [r.started || !r.folders?.length ? 'Run list' : 'Run list: Nothing started.', ...r.entries.flatMap(line), ...(fix ? [fix] : [])].join('\n');
+  // BL-65: what the run did about a cut-off run, under the heading.
+  return [r.started || !r.folders?.length ? 'Run list' : 'Run list: Nothing started.', ...(r.cutOff ? [r.cutOff] : []), ...r.entries.flatMap(line), ...(fix ? [fix] : [])].join('\n');
 }
 
 /** --dry-run of the run list: each entry and what would happen to it, as main is now. Starts nothing. */
@@ -1051,10 +1166,26 @@ async function main() {
   const empty = !all && !!list && !list.entries.length;
   if (empty && list!.bad.length) log(`These lines of ${RUN_LIST} can't be read, so they are left out: ${list!.bad.join(' | ')}`);
 
+  // BL-62: BacklogKit's Run list box shows the run from RUNNER_STATUS.md, saved at four moments (start, a batch starts, a batch ends, the end).
+  const status = (text: string) => void saveFile(listFrom, RUNNER_STATUS, text, log, { what: 'the run status', message: 'Runner status (build runner on the PC)', shows: 'BacklogKit shows it in the Run list box.' });
+  // BL-65: before anything else, a run of the run list that finds the last run still "running" on main (this run holds
+  // the run lock, so no run is alive here): that run was cut off. Its status is saved as "cut off" first.
+  let cutOff: CutOff | null = null;
+  if (!all && !checkOnly && !args.includes('--dry-run') && list?.entries.length) {
+    const found = findCutOff(gitShow(listFrom, RUNNER_STATUS));
+    if (found) {
+      cutOff = found.cut;
+      log(cutOffSaid(found.cut));
+      status(runnerStatusText(found.status));
+    }
+  }
+  const cutEntry = cutOff?.entry ?? null;
+  const resume = cutEntry && list?.entries.some((e) => runEntryKey(e) === runEntryKey(cutEntry)) ? cutEntry.repo : null;
+
   // BL-54: the model check (a run that would build nothing skips it). BL-58: then the PC check is saved, every time.
   const exec = (empty && !checkOnly) || install || remove ? null : claudeExec(config);
   const modelOk = exec ? await prepare(config, exec, log) : null;
-  const check = pcCheck(config, list?.entries ?? null, checkModelPart(config, modelOk));
+  const check = pcCheck(config, list?.entries ?? null, checkModelPart(config, modelOk), undefined, undefined, undefined, resume);
   for (const l of checkLines(check)) log(l);
   saveCheck(listFrom, runnerCheckText(check), log);
   if (checkOnly) return log('Check done. No session was started.');
@@ -1063,9 +1194,7 @@ async function main() {
   if (args.includes('--dry-run')) return all ? dryRun(config, log) : dryRunList(config, list!, log);
 
   if (!all && list) {
-    // BL-62: BacklogKit's Run list box shows the run from RUNNER_STATUS.md, saved at four moments (start, a batch starts, a batch ends, the end).
-    const status = (text: string) => void saveFile(listFrom, RUNNER_STATUS, text, log, { what: 'the run status', message: 'Runner status (build runner on the PC)', shows: 'BacklogKit shows it in the Run list box.' });
-    const res = await runList({ config, runClaude: claudeRunner(config, log, exec), log, list, status });
+    const res = await runList({ config, runClaude: claudeRunner(config, log, exec), log, list, status, cutOff });
     // BL-64: the run list last, so its last line is what to do for each skipped repo.
     log(`Finished.\n\nSummary\n${modelSummary([res])}\n${runListSummary(res)}`);
     return;

@@ -1,7 +1,7 @@
 // BL-63: the Runner page's numbers, from RUNNER_STATUS.md. The runner reports only when a batch starts and when it
 // ends, so between two reports the bars move by the clock against the guessed minutes, never by what the session is
 // really doing. Every number that is a guess says "about" or "a guess". Pure functions (the page passes the clock).
-import type { RunnerStatus, StatusLine } from '../lib/runner-status.mjs';
+import { CONTINUED, type RunnerStatus, type StatusLine } from '../lib/runner-status.mjs';
 import { lineName, runPhase, when, type RunPhase } from './runStatus';
 
 /** A batch being built fills at most this much of its share until the runner reports it done. */
@@ -37,7 +37,7 @@ export interface Progress {
   barText: string;
   /** "About 25 min left · should end around 04:40 (a guess)", "No guess: … has no time estimate", or null. */
   leftText: string | null;
-  /** An ended run that did not finish: where it stopped. */
+  /** An ended run that did not finish: where it stopped. BL-65: a cut-off run: where it was cut off. */
   stoppedText: string | null;
   rows: ProgressRow[];
 }
@@ -47,12 +47,18 @@ const minutesSince = (iso: string | null, now: Date) => {
   return Number.isNaN(t) ? null : Math.max(0, Math.floor((now.getTime() - t) / 60_000));
 };
 const fillsForSure = (k: RowKind) => k === 'built' || k === 'skipped';
-const MARKS: Partial<Record<RowKind, string>> = { built: '✓', building: '▶', stopped: '■', skipped: '–' };
+const MARKS: Partial<Record<RowKind, string>> = { built: '✓', building: '▶', stopped: '■', skipped: '–', 'cut off': '✗' };
 
 /** "calendarkit Batch S · CK-101", or "boardkit BD-9". */
 export const rowName = (l: StatusLine) => (l.entry.letter ? `${lineName(l.entry)} · ${l.entry.ids.join(', ')}` : lineName(l.entry));
 
 function rowWords(l: StatusLine, now: Date, minutes: boolean): { words: string; fill: number; over: boolean } {
+  const w = rowWordsOf(l, now, minutes);
+  // BL-65: a line built again after a cut-off says so.
+  return l.continued ? { ...w, words: `${w.words} · ${CONTINUED}` } : w;
+}
+
+function rowWordsOf(l: StatusLine, now: Date, minutes: boolean): { words: string; fill: number; over: boolean } {
   const g = l.guess ?? null;
   const guessWas = minutes ? (g === null ? ' (no guess)' : ` (guess was ${g})`) : '';
   const took = typeof l.took === 'number' ? ` · took ${l.took} min${guessWas}` : '';
@@ -63,6 +69,8 @@ function rowWords(l: StatusLine, now: Date, minutes: boolean): { words: string; 
       return { words: `skipped${l.detail ? `: ${l.detail}` : ''}`, fill: 1, over: false };
     case 'stopped':
       return { words: `stopped${took}${l.detail ? `. The session's last line: ${l.detail}` : ''}`, fill: 0, over: false };
+    case 'cut off':
+      return { words: `cut off${l.detail ? ` (building since ${when(l.detail, now)})` : ''}. Start the runner to go on: it builds this again first.`, fill: 0, over: false };
     case 'not reached':
       return { words: `not reached${l.detail ? `: ${l.detail}` : ''}`, fill: 0, over: false };
     case 'waiting':
@@ -118,6 +126,8 @@ export function runProgress(s: RunnerStatus, now = new Date()): Progress {
   }
 
   let stoppedText: string | null = null;
+  const cut = s.lines.find((l) => l.state === 'cut off');
+  if (phase === 'cut off') stoppedText = cut ? `The run was cut off at ${lineName(cut.entry)}.` : 'The run was cut off between two batches.';
   if (phase === 'ended' && !finished) {
     const at = s.lines.find((l) => l.state === 'stopped') ?? s.lines.find((l) => l.state === 'not reached');
     if (at) stoppedText = at.state === 'stopped' ? `The run stopped at ${lineName(at.entry)}.` : `The run ended before ${lineName(at.entry)}.`;

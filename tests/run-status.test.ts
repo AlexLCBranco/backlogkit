@@ -2,7 +2,8 @@
 // polling (src/poll.ts), and the build skip for a status-only commit.
 import { describe, expect, it, vi } from 'vitest';
 import { parseRunnerStatus, runnerStatusText, type RunnerStatus } from '../lib/runner-status.mjs';
-import { endedSentence, lineMark, runPhase, runningSentence, staleSentence, when } from '../src/runStatus';
+import { cutOffSentence, endedSentence, lineMark, runPhase, runningSentence, staleSentence, when } from '../src/runStatus';
+import { cutOffStatus } from '../lib/runner-status.mjs';
 import { startPolling, takeNews } from '../src/poll';
 import { onlyRunList } from '../scripts/ignore-build.mjs';
 import { changesNeedBump } from '../scripts/check-version';
@@ -98,6 +99,26 @@ describe('what the Run list box says (src/runStatus.ts)', () => {
     expect(lineMark(s, e('selfchat', 'A', 'SC-1'), now)).toMatchObject({ mark: '–', text: 'skipped', title: 'Skipped: already built (v1.0.0).' });
     expect(lineMark(s, e('boardkit', null, 'BD-9'), now)).toBeNull();
     expect(lineMark(s, e('other', 'A', 'O-1'), now)).toBeNull();
+  });
+
+  it('BL-65: a cut-off run: one sentence with when and which batch, and how to go on; its line is marked cut off and can be moved', () => {
+    const cut = cutOffStatus(status(), at('09:00'))!;
+    expect(runPhase(cut, new Date(at('09:01')))).toBe('cut off');
+    expect(cutOffSentence(cut, new Date(at('09:01')))).toBe('The last run was cut off at 00:31 (the PC went off or the runner was closed) while building footykit Batch J. Start the runner to go on.');
+    const between = cutOffStatus(status({ lines: status().lines.filter((l) => l.state !== 'building') }), at('09:00'))!;
+    expect(cutOffSentence(between, new Date(at('09:01')))).toBe('The last run was cut off at 00:31 (the PC went off or the runner was closed). Start the runner to go on.');
+    expect(lineMark(cut, e('footykit', 'J', 'FK-76'), now)).toMatchObject({ mark: '✗', text: 'cut off', done: false, building: false });
+    expect(lineMark(cut, e('boardkit', null, 'BD-9'), now)).toBeNull(); // not reached: no mark
+  });
+
+  it('BL-65: a line the next run builds again says "continued after a cut-off"', () => {
+    const lines = status().lines.map((l) => (l.state === 'building' ? { ...l, continued: true } : l));
+    const s = status({ lines });
+    expect(lineMark(s, e('footykit', 'J', 'FK-76'), now)).toMatchObject({ text: 'building now (since 00:31), continued after a cut-off' });
+    expect(runningSentence(s, now)).toBe('The runner is working: batch 3 of 4 · footykit Batch J (continued after a cut-off) · started 00:31. Last report 00:31.');
+    const built = status({ lines: lines.map((l) => (l.continued ? { ...l, state: 'built' as const, detail: '0.87.0' } : l)) });
+    expect(lineMark(built, e('footykit', 'J', 'FK-76'), now)).toMatchObject({ mark: '✓', text: 'built (v0.87.0), continued after a cut-off' });
+    expect(parseRunnerStatus(runnerStatusText(built))).toEqual(built);
   });
 });
 

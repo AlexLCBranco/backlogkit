@@ -1,7 +1,10 @@
 import type { RunEntry } from './run-list.mjs'
 
 export const RUNNER_STATUS: 'RUNNER_STATUS.md'
-export type LineState = 'waiting' | 'building' | 'built' | 'stopped' | 'skipped' | 'not reached'
+export type LineState = 'waiting' | 'building' | 'built' | 'stopped' | 'skipped' | 'not reached' | 'cut off'
+export const RUN_STATES: RunnerStatus['state'][]
+/** BL-65: 'continued after a cut-off' */
+export const CONTINUED: string
 export const LINE_STATES: LineState[]
 export interface StatusLine {
   entry: RunEntry
@@ -12,9 +15,13 @@ export interface StatusLine {
   guess?: number | null
   /** BL-63: a finished line's real minutes (built, stopped, skipped); null = not finished; missing = an old file. */
   took?: number | null
+  /** BL-65: built again by the run after a cut-off. */
+  continued?: boolean
 }
 export interface RunnerStatus {
-  state: 'running' | 'ended'
+  state: 'running' | 'ended' | 'cut off'
+  /** BL-65: a cut-off run: the time of its last report (when it was cut off). Only when state is 'cut off'. */
+  cutOffAt?: string
   startedAt: string
   updatedAt: string
   endedAt: string | null
@@ -24,3 +31,5 @@ export interface RunnerStatus {
 export function scrub(text: string | null | undefined): string
 export function runnerStatusText(s: RunnerStatus): string
 export function parseRunnerStatus(text: string | null | undefined): RunnerStatus | null
+export function cutOffStatus(s: RunnerStatus | null | undefined, now?: string): RunnerStatus | null
+export function cutOffLine(s: RunnerStatus | null | undefined): StatusLine | null
