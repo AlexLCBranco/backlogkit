@@ -9,18 +9,6 @@ results in one line). Everything automatable is tested automatically; no manual 
 
 ## Ready
 
-### BL-64 — Build runner: one folder with uncommitted changes no longer stops the whole run
-**In short:** If one repo's folder on the PC has changes that are not committed, the runner skips only that repo's batches, builds all the others, and says which files are in the way.
-**Batch:** O
-**What:** from the owner 2026-12-17 ("runner failed", with the runner's window). Run list of 5: footykit L, calendarkit W, statmuse-builder A, statmuse-builder B, gauntlet R. Only statmuse-builder's folder had changes not committed, yet the run ended with "Nothing started" and all five lines "not reached", footykit, calendarkit and gauntlet included, although the PC check had just printed them "ready". Change:
-- A folder that is not ready (changes not committed, not on main, anything else the PC check finds) stops only that repo's entries of the run list. Every other entry runs in its order. The summary line of a skipped entry says "skipped: <repo>: <reason>", never "not reached" for a repo that was fine.
-- For "changes not committed", print the files (the `git status --porcelain` lines, at most 15, then "and N more"), in the window, in the summary, and in RUNNER_CHECK.md so the Run list box on the site shows them too. The owner must be able to see what is in the way without opening anything.
-- The check still never commits, stashes or deletes anything by itself.
-- The summary's last line says in plain words what to do for each skipped repo.
-- If every entry is skipped, the wording stays "Nothing started".
-**Tests:** unit (the existing fake-folders setup in tests/build-runner.test.ts): a run list of three repos with the middle one dirty builds the first and third and reports the middle one as skipped with its file names; two batches of the dirty repo are both skipped; more than 15 changed files prints 15 and the count; all dirty gives "Nothing started"; RUNNER_CHECK.md carries the file names.
-
-
 ## Held (needs the owner's "go"; never built from "build the backlog")
 
 ### BL-56 — BacklogKit shows what the build runner's last run did

@@ -31,7 +31,11 @@ export function checkedWhen(checkedAt: string, now = new Date()): { text: string
   return { text: `${dayStart(at) < dayStart(now) ? 'yesterday' : 'today'} ${hm(at)}`, old: false };
 }
 
-export interface PcLine { text: string; warn: boolean }
+/** files: BL-64, a not-committed folder's changed files (with "and N more"), shown under the line after filesHead. */
+export interface PcLine { text: string; warn: boolean; files?: string[]; filesHead?: string }
+
+/** BL-64: the words above a not-committed folder's files. */
+export const filesHead = (repo: string) => `The runner skips ${repo}'s batches (the other repos still run) until these changed files are committed or removed:`;
 
 /**
  * The box's PC lines for the repos on the run list now: one "ready" line, or one warning line per repo with a problem
@@ -46,7 +50,10 @@ export function pcLines(check: RunnerCheck | null | undefined, listRepos: string
   for (const repo of repos) {
     const r = check.repos.find((x) => x.repo.toLowerCase() === repo.toLowerCase());
     if (!r) problems.push({ text: `${repo}: not checked yet. Run the check. · last ${at}`, warn: true });
-    else if (r.state !== 'ready' && r.state !== 'own') problems.push({ text: `PC not ready: ${repo}: ${r.reason ?? 'the runner could not say why'} · ${at}`, warn: true });
+    else if (r.state !== 'ready' && r.state !== 'own') {
+      const files = r.files?.length ? [...r.files, ...(r.more ? [`and ${r.more} more`] : [])] : null;
+      problems.push({ text: `PC not ready: ${repo}: ${r.reason ?? 'the runner could not say why'} · ${at}`, warn: true, ...(files ? { files, filesHead: filesHead(r.repo) } : {}) });
+    }
   }
   if (problems.length) return problems;
   return [{ text: repos.length ? `PC ready for every repo on the list · ${at}` : `PC checked ${when.text} · the run list is empty`, warn: when.old }];

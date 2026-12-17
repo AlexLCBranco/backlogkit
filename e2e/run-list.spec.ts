@@ -228,6 +228,17 @@ test.describe('PC check in the Run list box (BL-58)', () => {
     await expect(lines.getByRole('button', { name: 'Copy the check command: scripts\\build-runner.cmd --check' })).toBeVisible();
   });
 
+  test('BL-64: not committed: the changed files are listed under the warning, with what the runner does', async ({ page }) => {
+    await site(page, '- alpha Batch A: AL-1, AL-2\n', {
+      backlogkit: { 'RUNNER_CHECK.md': checkFile('- alpha: not ready: the folder has changes that are not committed\n  changed:  M src/App.tsx\n  changed: ?? notes.txt\n  and 4 more\n') },
+    });
+    await page.goto('/');
+    const files = box(page).getByTestId('pc-files');
+    await expect(files).toContainText("The runner skips alpha's batches (the other repos still run) until these changed files are committed or removed:");
+    await expect(files.getByTestId('pc-file')).toHaveText(['M src/App.tsx', '?? notes.txt', 'and 4 more']);
+    await expect(box(page).getByTestId('pc-line').getByRole('button', { name: 'Copy the check command: scripts\\build-runner.cmd --check' })).toBeVisible();
+  });
+
   test('a repo on the list that the check did not cover: "not checked yet"', async ({ page }) => {
     await site(page, '- alpha Batch A: AL-1, AL-2\n', { backlogkit: { 'RUNNER_CHECK.md': checkFile('- beta: ready\n') } });
     await page.goto('/');

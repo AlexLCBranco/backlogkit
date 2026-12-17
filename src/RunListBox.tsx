@@ -305,6 +305,16 @@ function PcCheck() {
       {lines.map((l, n) => (
         <span key={n} className={`run-pc-line${l.warn ? ' run-pc-warn' : ''}`} data-testid="pc-line" data-warn={l.warn || undefined}>
           {l.text}
+          {l.files && (
+            <span className="run-pc-files" data-testid="pc-files">
+              <span className="run-pc-files-head">{l.filesHead}</span>
+              {l.files.map((file, i) => (
+                <code key={i} className="run-pc-file" data-testid="pc-file">
+                  {file}
+                </code>
+              ))}
+            </span>
+          )}
           {n === lines.length - 1 && (
             <>
               {' '}

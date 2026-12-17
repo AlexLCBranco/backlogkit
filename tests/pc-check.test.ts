@@ -28,6 +28,17 @@ describe('PC line (pcLines)', () => {
       { text: 'PC not ready: gauntlet: the folder has changes that are not committed · checked today 21:40', warn: true },
     ]);
   });
+  it('BL-64: a not-committed folder lists its changed files (15 at most, then the count), read back from the file', () => {
+    const files = Array.from({ length: 17 }, (_, i) => `?? f${i + 1}.txt`);
+    const c = check([{ repo: 'gauntlet', state: 'dirty', files: [' M src/App.tsx', ...files] }]);
+    const [line] = pcLines(c, ['gauntlet'], now);
+    expect(line!.text).toBe('PC not ready: gauntlet: the folder has changes that are not committed · checked today 21:40');
+    expect(line!.filesHead).toBe("The runner skips gauntlet's batches (the other repos still run) until these changed files are committed or removed:");
+    expect(line!.files).toEqual([' M src/App.tsx', ...files.slice(0, 14), 'and 3 more']);
+    // a ready repo gets no file lines, and files are only written for a not-committed folder
+    expect(runnerCheckText({ checkedAt: at(21).toISOString(), model: { text: 'x', state: 'default' }, listed: [], button: false, repos: [{ repo: 'a', state: 'branch', files: ['?? x'] }] })).not.toContain('changed:');
+  });
+
   it('a repo on the list the check did not cover: "not checked yet"', () => {
     expect(pcLines(check([{ repo: 'footykit', state: 'ready' }]), ['footykit', 'calendarkit'], now)).toEqual([
       { text: 'calendarkit: not checked yet. Run the check. · last checked today 21:40', warn: true },

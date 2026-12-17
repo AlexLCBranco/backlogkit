@@ -528,6 +528,9 @@ a.answer-link:hover .answer-text, button.answer-link:hover .answer-text { text-d
 .run-list .run-pc-line { font-size: 12px; color: var(--ok); }
 .run-list .run-pc-warn { color: var(--warn); }
 .run-list .run-pc-live { font-size: 11px; }
+.run-list .run-pc-files { display: flex; flex-direction: column; gap: 1px; margin: 3px 0 3px 12px; }
+.run-list .run-pc-files-head { color: var(--muted, inherit); }
+.run-list .run-pc-file { font-size: 11px; white-space: pre; color: inherit; }
 .run-list .run-pc-line button.copy { vertical-align: middle; }
 button.run-add.is-on { color: var(--ok); }
 

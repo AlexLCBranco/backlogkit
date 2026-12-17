@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parseRunList } from '../lib/run-list.mjs';
 import { SELF_REFUSAL } from '../src/runList';
-import { RUN_LIST_EMPTY, checkModelPart, dryRunList, lastLine, pcCheck, runList, runListSummary } from '../scripts/build-runner';
+import { RUN_LIST_EMPTY, checkModelPart, dryRunList, fileList, lastLine, pcCheck, runList, runListSummary } from '../scripts/build-runner';
 import { BUTTON_SCHEME, buttonCommand, buttonRegistered, buttonSetUp, installButton, removeButton, runLock, runnerCmd } from '../scripts/build-runner';
 import { parseRunnerCheck, runnerCheckText } from '../lib/runner-check.mjs';
 import { parseRunnerStatus, scrub } from '../lib/runner-status.mjs';
@@ -349,23 +349,81 @@ describe('build runner: the run list (BL-55)', () => {
     expect(lines).toContain('1. alpha · Batch Z · AL-9: skipped: already built (v0.9.0).');
   }, 60_000);
 
-  it('a repo with no folder in the config, or not a clean clone on main, stops everything before any session', async () => {
+  it('BL-64: a repo with no folder in the config, or not a clean clone on main, skips only its own entries; the rest is built', async () => {
     const a = makeRepo('alpha', three());
     const missing = await runL([a], '- alpha Batch A: AL-1\n- gamma Batch A: GA-1\n');
-    expect(missing.prompts).toHaveLength(0);
-    expect(missing.res.started).toBe(false);
-    expect(missing.lines).toContain('Nothing started: gamma has no folder in build-runner.config.json. Add it, like { "folder": "C:\\\\Users\\\\you\\\\gamma" }.');
-    expect(missing.res.entries.every((e) => e.outcome === 'not reached')).toBe(true);
+    expect(missing.prompts).toHaveLength(1);
+    expect(missing.res.started).toBe(true);
+    expect(missing.lines).toContain('Skipped, the other repos go on: gamma has no folder in build-runner.config.json. Add it, like { "folder": "C:\\\\Users\\\\you\\\\gamma" }.');
+    expect(missing.res.entries.map((e) => [e.outcome, e.why])).toEqual([
+      ['built', 'AL-1 v1.0.1'],
+      ['skipped', "gamma: no folder in the runner's config"],
+    ]);
+    expect(runListSummary(missing.res).split('\n').at(-1)).toBe('What to do: gamma: add its folder to build-runner.config.json. Then start the runner again to build gamma.');
     const b = makeRepo('beta', backlogOf(item('BE-1', 'A')));
-    writeFileSync(join(b, 'scratch.txt'), 'x');
-    const dirty = await runL([a, b], '- alpha Batch A: AL-1\n- beta Batch A: BE-1\n');
-    expect(dirty.prompts).toHaveLength(0);
-    expect(dirty.lines).toContain('Nothing started: beta: The folder has changes that are not committed. Commit or remove them and start again.');
     git(b, 'checkout', '-q', '-b', 'side');
-    rmSync(join(b, 'scratch.txt'));
-    const branch = await runL([a, b], '- beta Batch A: BE-1\n');
+    const branch = await runL([b], '- beta Batch A: BE-1\n');
+    expect(branch.prompts).toHaveLength(1); // still only alpha's session from before: none for beta
     expect(branch.lines).toContain('Nothing started: beta: The folder is on branch "side", not main. Switch it to main and start again.');
-    expect(readFileSync(join(a, 'FEATURE_BACKLOG.md'), 'utf8')).toContain('AL-1');
+    expect(runListSummary(branch.res)).toBe('Run list: Nothing started.\n  1. beta · Batch A · BE-1: skipped: beta: the folder is not on main\nWhat to do: beta: switch its folder to main. Then start the runner again to build beta.');
+  }, 90_000);
+
+  it('BL-64: the middle repo has changes not committed: the first and third are built, its batches are skipped with its files', async () => {
+    const a = makeRepo('alpha', three());
+    const b = makeRepo('beta', backlogOf(item('BE-1', 'A'), item('BE-2', 'B')));
+    const c = makeRepo('gamma', backlogOf(item('GA-1', 'A')));
+    writeFileSync(join(b, 'scratch.txt'), 'x');
+    writeFileSync(join(b, 'FEATURE_BACKLOG.md'), `${readFileSync(join(b, 'FEATURE_BACKLOG.md'), 'utf8')}\nedited\n`);
+    const { res, told, lines } = await runL([a, b, c], '- alpha Batch A: AL-1\n- beta Batch A: BE-1\n- beta Batch B: BE-2\n- gamma Batch A: GA-1\n');
+    expect(told.map((t) => t.split(':')[0])).toEqual(['alpha', 'gamma']);
+    expect(res.started).toBe(true);
+    expect(res.entries.map((e) => [e.label, e.outcome, e.why])).toEqual([
+      ['alpha · Batch A · AL-1', 'built', 'AL-1 v1.0.1'],
+      ['beta · Batch A · BE-1', 'skipped', 'beta: the folder has changes that are not committed'],
+      ['beta · Batch B · BE-2', 'skipped', 'beta: the folder has changes that are not committed'],
+      ['gamma · Batch A · GA-1', 'built', 'GA-1 v1.0.1'],
+    ]);
+    expect(lines).toContain('Skipped, the other repos go on: beta: The folder has changes that are not committed. Commit or remove them and start again.');
+    expect(lines).toContain('   M FEATURE_BACKLOG.md'); // the window: two spaces, then git's own line
+    expect(lines).toContain('  ?? scratch.txt');
+    expect(lines.some((l) => /not reached/.test(l))).toBe(false);
+    expect(runListSummary(res)).toBe(
+      [
+        'Run list',
+        '  1. alpha · Batch A · AL-1: built (AL-1 v1.0.1)',
+        '  2. beta · Batch A · BE-1: skipped: beta: the folder has changes that are not committed',
+        '        M FEATURE_BACKLOG.md',
+        '       ?? scratch.txt',
+        '  3. beta · Batch B · BE-2: skipped: beta: the folder has changes that are not committed',
+        '        M FEATURE_BACKLOG.md',
+        '       ?? scratch.txt',
+        '  4. gamma · Batch A · GA-1: built (GA-1 v1.0.1)',
+        'What to do: beta: commit or remove the changed files listed above. Then start the runner again to build beta.',
+      ].join('\n'),
+    );
+    expect(readFileSync(join(b, 'scratch.txt'), 'utf8')).toBe('x'); // never committed, stashed or deleted
+    expect(git(b, 'status', '--porcelain')).toContain('scratch.txt');
+  }, 120_000);
+
+  it('BL-64: more than 15 changed files: 15 are shown, then the count; every repo dirty → "Nothing started"', async () => {
+    const a = makeRepo('alpha', three());
+    const b = makeRepo('beta', backlogOf(item('BE-1', 'A')));
+    for (let i = 1; i <= 18; i++) writeFileSync(join(a, `f${String(i).padStart(2, '0')}.txt`), 'x');
+    writeFileSync(join(b, 'one.txt'), 'x');
+    const { res, prompts, lines } = await runL([a, b], '- alpha Batch A: AL-1\n- beta Batch A: BE-1\n- backlogkit Batch A: BL-1\n');
+    expect(prompts).toHaveLength(0);
+    expect(res.started).toBe(false);
+    expect(lines).toContain('Nothing started: alpha: The folder has changes that are not committed. Commit or remove them and start again.');
+    expect(lines).toContain('Nothing started: beta: The folder has changes that are not committed. Commit or remove them and start again.');
+    expect(lines).toContain('  ?? f15.txt');
+    expect(lines).not.toContain('  ?? f16.txt');
+    expect(lines).toContain('  and 3 more');
+    const sum = runListSummary(res).split('\n');
+    expect(sum[0]).toBe('Run list: Nothing started.');
+    expect(sum.filter((l) => l.startsWith('       ?? f'))).toHaveLength(15);
+    expect(sum).toContain('       and 3 more');
+    expect(sum.at(-1)).toBe('What to do: alpha: commit or remove the changed files listed above. beta: commit or remove the changed files listed above. Then start the runner again to build them.');
+    expect(fileList(Array.from({ length: 15 }, (_, i) => `?? ${i}`))).toHaveLength(15);
   }, 90_000);
 
   it('a batch that does not ship stops that repo’s later entries only; other repos go on', async () => {
@@ -491,12 +549,12 @@ describe('build runner: the run list (BL-55)', () => {
     const lines: string[] = [];
     dryRunList({ repos: [{ folder: a }] }, parseRunList('- alpha Batch A: AL-1\n- alpha Batch B: AL-2\n- alpha Batch Z: AL-9\n- backlogkit Batch A: BL-1\n- gamma GA-1\n'), (l) => lines.push(l));
     expect(lines).toEqual([
-      'A real run would start nothing: gamma has no folder in build-runner.config.json. Add it, like { "folder": "C:\\\\Users\\\\you\\\\gamma" }.',
+      'A real run would skip it: gamma has no folder in build-runner.config.json. Add it, like { "folder": "C:\\\\Users\\\\you\\\\gamma" }.',
       '1. alpha · Batch A · AL-1: would be built (AL-1). It would be told: Build the backlog. BacklogKit says the top batch is Batch A: AL-1. If you read a different top batch or different items on main, build nothing and tell me the difference.',
       '2. alpha · Batch B · AL-2: skipped: It is stuck: AL-2 needs your answer.',
       '3. alpha · Batch Z · AL-9: skipped: already built (v0.9.0).',
       `4. backlogkit · Batch A · BL-1: refused: ${SELF_REFUSAL}`,
-      "5. gamma · GA-1: can't be read here (no folder in the config, or git fetch failed).",
+      "5. gamma · GA-1: would be skipped: gamma: no folder in the runner's config",
     ]);
     expect(existsSync(stubLog)).toBe(false);
   }, 60_000);
@@ -559,7 +617,7 @@ describe('build runner: the PC check (BL-58)', () => {
     const list = parseRunList('- ready Batch A: RE-1\n- selfchat Batch D: SC-44\n- backlogkit Batch A: BL-1\n').entries;
     const check = pcCheck(config, list, checkModelPart(config, true), root, new Date('2026-12-15T21:40:00Z'), false);
     const text = runnerCheckText(check);
-    expect(text).toContain('Checked: 2026-12-15T21:40:00.000Z\nModel: Opus 5.5, Medium (accepted by Claude Code)\nOn the run list: ready, selfchat\nStart button: not set up\n\n- ready: ready\n- branchy: not ready: the folder is not on main\n- dirty: not ready: the folder has changes that are not committed\n- gone: not ready: the folder does not exist\n- selfchat: not ready: no folder in the runner\'s config\n');
+    expect(text).toContain('Checked: 2026-12-15T21:40:00.000Z\nModel: Opus 5.5, Medium (accepted by Claude Code)\nOn the run list: ready, selfchat\nStart button: not set up\n\n- ready: ready\n- branchy: not ready: the folder is not on main\n- dirty: not ready: the folder has changes that are not committed\n  changed: ?? new.txt\n- gone: not ready: the folder does not exist\n- selfchat: not ready: no folder in the runner\'s config\n');
     expect(text).not.toContain(root);
     expect(text).not.toContain(tmpdir());
     expect(text).not.toMatch(/[A-Za-z]:\\|\/Users\/|\/tmp\//);
@@ -567,6 +625,7 @@ describe('build runner: the PC check (BL-58)', () => {
     expect(back.repos.find((r) => r.repo === 'selfchat')).toEqual({ repo: 'selfchat', state: 'no-config', reason: "no folder in the runner's config" });
     expect(back.listed).toEqual(['ready', 'selfchat']);
     expect(back.modelState).toBe('accepted');
+    expect(back.repos.find((r) => r.repo === 'dirty')).toEqual({ repo: 'dirty', state: 'dirty', reason: 'the folder has changes that are not committed', files: ['?? new.txt'] }); // BL-64
     expect(checkModelPart({}, null)).toEqual({ text: "this PC's default model", state: 'default' });
     expect(checkModelPart({ model: 'opus' }, false).state).toBe('refused');
   });
@@ -603,7 +662,7 @@ describe('build runner: the PC check (BL-58)', () => {
     expect(onMain('kit')).toMatch(/On the run list: \(empty\)\nStart button: (set up|not set up)\n\n- alpha: ready/);
     pushList('# Run list\n\n- alpha Batch A: AL-1\n');
     writeFileSync(join(a, 'wip.txt'), 'x');
-    expect(cmdIn(file, kit, '--dry-run')).toContain('A real run would start nothing: alpha: The folder has changes that are not committed.');
+    expect(cmdIn(file, kit, '--dry-run')).toContain('A real run would skip it: alpha: The folder has changes that are not committed.');
     expect(onMain('kit')).toContain('- alpha: not ready: the folder has changes that are not committed');
   }, 90_000);
 

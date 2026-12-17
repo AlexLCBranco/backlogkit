@@ -46,7 +46,7 @@ import { DEFAULT_SORT } from '../src/sort';
 import { SELF_REFUSAL, SELF_REPO, entryLabel, pageBatches, runEntryView } from '../src/runList';
 import { batchGuess } from '../src/runStatus';
 import { RUN_LIST, parseRunList, type RunList, type RunEntry } from '../lib/run-list.mjs';
-import { NOT_READY, RUNNER_CHECK, runnerCheckText, type CheckInput, type RepoState } from '../lib/runner-check.mjs';
+import { MAX_FILES, NOT_READY, RUNNER_CHECK, runnerCheckText, type CheckInput, type RepoState } from '../lib/runner-check.mjs';
 import { RUNNER_STATUS, runnerStatusText, type LineState, type RunnerStatus } from '../lib/runner-status.mjs';
 import type { Data, Project } from '../src/types';
 
@@ -251,11 +251,13 @@ export function readRunList(root: string): RunList | null {
 }
 
 /** BL-58: why a real run would not build in this folder: the reason's key (for RUNNER_CHECK.md) and the window's sentence; null = fine. */
-export function folderState(folder: string): { state: 'branch' | 'dirty' | 'not-git'; text: string } | null {
+export function folderState(folder: string): { state: 'branch' | 'dirty' | 'not-git'; text: string; files?: string[] } | null {
   try {
     const branch = git(folder, ['rev-parse', '--abbrev-ref', 'HEAD']);
     if (branch !== 'main') return { state: 'branch', text: `The folder is on branch "${branch}", not main. Switch it to main and start again.` };
-    if (git(folder, ['status', '--porcelain'])) return { state: 'dirty', text: 'The folder has changes that are not committed. Commit or remove them and start again.' };
+    // BL-64: the changed files, as `git status --porcelain` gives them (not trimmed: the first column can be a space).
+    const files = execFileSync('git', ['-C', folder, 'status', '--porcelain'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).split(/\r?\n/).filter((l) => l.trim());
+    if (files.length) return { state: 'dirty', text: 'The folder has changes that are not committed. Commit or remove them and start again.', files };
     return null;
   } catch (e) {
     return { state: 'not-git', text: `The folder is not a git repo: ${errText(e)}` };
@@ -437,24 +439,52 @@ export const RUN_LIST_EMPTY = 'The run list is empty. Pick batches in BacklogKit
 export const RUN_LIST_UNREAD = 'Could not read the run list from GitHub (git fetch failed in the backlogkit folder). Nothing started.';
 
 export type EntryOutcome = 'built' | 'skipped' | 'stopped' | 'not reached';
-export interface EntryResult { label: string; outcome: EntryOutcome; why: string; built?: BuiltBatch }
-export interface RunListResult { entries: EntryResult[]; sessions: SessionModel[]; started: boolean }
+/** folder: BL-64, set when the entry was skipped because its repo's folder is not ready. */
+export interface EntryResult { label: string; outcome: EntryOutcome; why: string; built?: BuiltBatch; folder?: FolderSkip }
+/** folders: BL-64, the listed repos skipped for their folder, in list order. */
+export interface RunListResult { entries: EntryResult[]; sessions: SessionModel[]; started: boolean; folders?: FolderSkip[] }
 
 const versionsText = (b: BuiltBatch) => b.items.map((i) => `${i.id}${i.version ? ` v${i.version}` : ''}`).join(', ');
 
 /** BL-58: one repo on this PC: ready, the runner's own repo, or why not (its key, and the window's sentence, which may name the folder). */
-function readiness(name: string, given: Repo[], self: string): { state: RepoState; text: string | null } {
+function readiness(name: string, given: Repo[], self: string): { state: RepoState; text: string | null; files?: string[] } {
   const r = given.find((x) => x.repo.toLowerCase() === name.toLowerCase());
   if (!r) return name.toLowerCase() === SELF_REPO ? { state: 'own', text: null } : { state: 'no-config', text: `${name} has no folder in ${CONFIG_FILE}. Add it, like { "folder": "C:\\\\Users\\\\you\\\\${name}" }.` };
   if (isSelf(r, self)) return { state: 'own', text: null };
   if (!existsSync(r.folder)) return { state: 'missing', text: `${name}: the folder ${r.folder} does not exist.` };
   const p = folderState(r.folder);
-  return p ? { state: p.state, text: `${name}: ${p.text}` } : { state: 'ready', text: null };
+  return p ? { state: p.state, text: `${name}: ${p.text}`, ...(p.files ? { files: p.files } : {}) } : { state: 'ready', text: null };
 }
 
-/** Which listed repos can't be built here, in plain words (one sentence each); [] = every one is fine. */
-function listProblems(entries: RunEntry[], given: Repo[], self: string): string[] {
-  return [...new Set(entries.map((e) => e.repo))].map((name) => readiness(name, given, self).text).filter((t): t is string => !!t);
+/** BL-64: a listed repo whose folder is not ready: its entries are skipped, the rest of the run goes on. */
+export interface FolderSkip { repo: string; state: NotReadyState; text: string; files?: string[] }
+type NotReadyState = Exclude<RepoState, 'ready' | 'own'>;
+
+/** Which listed repos can't be built here (one each, in list order); [] = every one is fine. */
+function listProblems(entries: RunEntry[], given: Repo[], self: string): FolderSkip[] {
+  return [...new Map(entries.map((e) => [e.repo.toLowerCase(), e.repo])).values()].flatMap((repo) => {
+    const r = readiness(repo, given, self);
+    return r.text && r.state !== 'ready' && r.state !== 'own' ? [{ repo, state: r.state, text: r.text, ...(r.files ? { files: r.files } : {}) }] : [];
+  });
+}
+
+/** BL-64: the changed files as the window and the summary show them: at most MAX_FILES, then "and N more". */
+export const fileList = (files: string[] = []): string[] => [...files.slice(0, MAX_FILES), ...(files.length > MAX_FILES ? [`and ${files.length - MAX_FILES} more`] : [])];
+
+/** BL-64: what the owner does for one skipped repo, in plain words. */
+const FIX: Record<NotReadyState, string> = {
+  dirty: 'commit or remove the changed files listed above',
+  branch: 'switch its folder to main',
+  'no-config': `add its folder to ${CONFIG_FILE}`,
+  missing: `fix its folder in ${CONFIG_FILE} (that folder does not exist)`,
+  'not-git': `point its folder in ${CONFIG_FILE} at the repo's clone (it is not a git repo)`,
+};
+
+/** BL-64: the summary's last line: what to do for each skipped repo; null when none was skipped for its folder. */
+export function whatToDo(r: Pick<RunListResult, 'folders'>): string | null {
+  const f = r.folders ?? [];
+  if (!f.length) return null;
+  return `What to do: ${f.map((s) => `${s.repo}: ${FIX[s.state]}.`).join(' ')} Then start the runner again${f.length > 1 ? ' to build them' : ` to build ${f[0]!.repo}`}.`;
 }
 
 /**
@@ -465,7 +495,16 @@ export function pcCheck(config: RunnerConfig, list: RunEntry[] | null, model: Ch
   const given = configRepos(config);
   const listed = list === null ? null : [...new Map(list.filter((e) => e.repo.toLowerCase() !== SELF_REPO).map((e) => [e.repo.toLowerCase(), e.repo])).values()];
   const names = [...new Map([...given.map((r) => r.repo), ...(listed ?? [])].map((n) => [n.toLowerCase(), n])).values()];
-  return { checkedAt: now.toISOString(), model, listed, button, repos: names.map((repo) => ({ repo, state: readiness(repo, given, self).state })) };
+  return {
+    checkedAt: now.toISOString(),
+    model,
+    listed,
+    button,
+    repos: names.map((repo) => {
+      const r = readiness(repo, given, self);
+      return { repo, state: r.state, ...(r.files ? { files: r.files } : {}) }; // BL-64: a dirty folder's files
+    }),
+  };
 }
 
 // ---- BL-59: the Start button (a Windows link type) and one run at a time ----
@@ -645,20 +684,33 @@ export async function runList(o: RunOptions & { list: RunList }): Promise<RunLis
   }
   const label = (e: RunEntry) => entryLabel(e.repo, e.letter, e.ids);
   log(`Run list (${list.entries.length}): ${list.entries.map(label).join(' → ')}`);
-  const problems = listProblems(list.entries, given, self);
-  if (problems.length) {
-    for (const p of problems) log(`Nothing started: ${p}`);
-    return { entries: list.entries.map((e) => ({ label: label(e), outcome: 'not reached', why: `nothing started: ${problems[0]}` })), sessions, started: false };
-  }
   const folderOf = (e: RunEntry) => given.find((x) => x.repo.toLowerCase() === e.repo.toLowerCase())!;
+  const selfEntry = (e: RunEntry) => e.repo.toLowerCase() === SELF_REPO || (!!folderOf(e) && isSelf(folderOf(e), self));
+  // BL-64: a repo whose folder is not ready skips only its own entries; every other entry runs in its order.
+  const folders = listProblems(list.entries, given, self);
+  const skipOf = (e: RunEntry) => folders.find((f) => f.repo.toLowerCase() === e.repo.toLowerCase());
+  const skipWhy = (f: FolderSkip) => `${f.repo}: ${NOT_READY[f.state]}`;
+  const sayFolder = (head: string, f: FolderSkip) => {
+    log(`${head}${f.text}`);
+    for (const l of fileList(f.files)) log(`  ${l}`);
+  };
+  if (folders.length && list.entries.every((e) => selfEntry(e) || skipOf(e))) {
+    for (const f of folders) sayFolder('Nothing started: ', f);
+    const entries = list.entries.map((e): EntryResult => {
+      const f = skipOf(e);
+      return f ? { label: label(e), outcome: 'skipped', why: skipWhy(f), folder: f } : { label: label(e), outcome: 'skipped', why: SELF_REFUSAL };
+    });
+    return { entries, sessions, started: false, folders };
+  }
+  for (const f of folders) sayFolder('Skipped, the other repos go on: ', f);
   const locks: (() => void)[] = [];
   let statusEnd: (() => void) | null = null; // BL-62: set once the run has really started
   try {
-    for (const r of [...new Map(list.entries.filter((e) => e.repo.toLowerCase() !== SELF_REPO).map((e) => [folderOf(e).folder.toLowerCase(), folderOf(e)])).values()]) {
+    for (const r of [...new Map(list.entries.filter((e) => e.repo.toLowerCase() !== SELF_REPO && !skipOf(e)).map((e) => [folderOf(e).folder.toLowerCase(), folderOf(e)])).values()]) {
       const unlock = lock(r.folder);
       if (!unlock) {
         log(`Nothing started: ${r.repo}: another runner is building this repo right now.`);
-        return { entries: list.entries.map((e) => ({ label: label(e), outcome: 'not reached', why: `nothing started: another runner is building ${r.repo}` })), sessions, started: false };
+        return { entries: list.entries.map((e) => ({ label: label(e), outcome: 'not reached', why: `nothing started: another runner is building ${r.repo}` })), sessions, started: false, folders };
       }
       locks.push(unlock);
     }
@@ -683,15 +735,20 @@ export async function runList(o: RunOptions & { list: RunList }): Promise<RunLis
     for (const [n, e] of list.entries.entries()) {
       const name = label(e);
       const began = Date.now(); // BL-63: the minutes this line really took
-      const done = (outcome: EntryOutcome, why: string, built?: BuiltBatch) => {
-        results.push({ label: name, outcome, why, ...(built ? { built } : {}) });
+      const done = (outcome: EntryOutcome, why: string, built?: BuiltBatch, folder?: FolderSkip) => {
+        results.push({ label: name, outcome, why, ...(built ? { built } : {}), ...(folder ? { folder } : {}) });
         log(`${n + 1}. ${name}: ${outcome}${why ? `: ${why}` : ''}`);
         // BL-62: a batch ended. "not reached" lines are saved with the next report (the run's end at the latest).
         mark(n, outcome, outcome === 'built' ? (built ? newestVersion(built) : null) : outcome === 'stopped' ? lastLine(why) : why || null, outcome === 'not reached' ? null : Math.round((Date.now() - began) / 60_000));
         if (outcome !== 'not reached') report();
       };
-      if (e.repo.toLowerCase() === SELF_REPO || isSelf(folderOf(e), self)) {
+      if (selfEntry(e)) {
         done('skipped', SELF_REFUSAL);
+        continue;
+      }
+      const skip = skipOf(e); // BL-64: only this repo's entries; the others go on
+      if (skip) {
+        done('skipped', skipWhy(skip), undefined, skip);
         continue;
       }
       if (state.limit) {
@@ -733,17 +790,26 @@ export async function runList(o: RunOptions & { list: RunList }): Promise<RunLis
         done('stopped', res.why);
       }
     }
-    return { entries: results, sessions, started: true };
+    return { entries: results, sessions, started: true, folders };
   } finally {
     statusEnd?.();
     for (const unlock of locks) unlock();
   }
 }
 
-/** The run list's summary: every entry, built (version), skipped (why), stopped (why) or not reached. */
+/**
+ * The run list's summary: every entry, built (version), skipped (why), stopped (why) or not reached. BL-64: an entry
+ * skipped for its folder says "skipped: <repo>: <reason>" with the changed files under it, and the last line says what
+ * to do for each such repo.
+ */
 export function runListSummary(r: RunListResult): string {
   if (!r.entries.length) return RUN_LIST_EMPTY;
-  return ['Run list', ...r.entries.map((e, n) => `  ${n + 1}. ${e.label}: ${e.outcome}${e.why ? ` (${e.why.replace(/\.$/, '')})` : ''}`)].join('\n');
+  const line = (e: EntryResult, n: number) =>
+    e.folder
+      ? [`  ${n + 1}. ${e.label}: skipped: ${e.why}`, ...fileList(e.folder.files).map((l) => `       ${l}`)]
+      : [`  ${n + 1}. ${e.label}: ${e.outcome}${e.why ? ` (${e.why.replace(/\.$/, '')})` : ''}`];
+  const fix = whatToDo(r);
+  return [r.started || !r.folders?.length ? 'Run list' : 'Run list: Nothing started.', ...r.entries.flatMap(line), ...(fix ? [fix] : [])].join('\n');
 }
 
 /** --dry-run of the run list: each entry and what would happen to it, as main is now. Starts nothing. */
@@ -751,13 +817,20 @@ export function dryRunList(config: RunnerConfig, list: RunList, log: (line: stri
   const given = configRepos(config);
   if (list.bad.length) log(`These lines of ${RUN_LIST} can't be read, so they are left out: ${list.bad.join(' | ')}`);
   if (!list.entries.length) return log(RUN_LIST_EMPTY);
-  for (const p of listProblems(list.entries, given, self)) log(`A real run would start nothing: ${p}`);
+  // BL-64: a real run skips only these repos' entries.
+  const folders = listProblems(list.entries, given, self);
+  for (const p of folders) {
+    log(`A real run would skip it: ${p.text}`);
+    for (const l of fileList(p.files)) log(`  ${l}`);
+  }
   const lists = readAll(given);
   const data = siteData(lists);
   list.entries.forEach((e, n) => {
     const head = `${n + 1}. ${entryLabel(e.repo, e.letter, e.ids)}`;
     const r = given.find((x) => x.repo.toLowerCase() === e.repo.toLowerCase());
     if (e.repo.toLowerCase() === SELF_REPO || (r && isSelf(r, self))) return log(`${head}: refused: ${SELF_REFUSAL}`);
+    const f = folders.find((x) => x.repo.toLowerCase() === e.repo.toLowerCase());
+    if (f) return log(`${head}: would be skipped: ${f.repo}: ${NOT_READY[f.state]}`);
     if (!r || !lists.has(r.repo)) return log(`${head}: can't be read here (no folder in the config, or git fetch failed).`);
     const v = runEntryView(data, { ...e, repo: r.repo });
     if (v.state === 'built') return log(`${head}: skipped: already built${v.version ? ` (v${v.version})` : ''}.`);
@@ -993,7 +1066,8 @@ async function main() {
     // BL-62: BacklogKit's Run list box shows the run from RUNNER_STATUS.md, saved at four moments (start, a batch starts, a batch ends, the end).
     const status = (text: string) => void saveFile(listFrom, RUNNER_STATUS, text, log, { what: 'the run status', message: 'Runner status (build runner on the PC)', shows: 'BacklogKit shows it in the Run list box.' });
     const res = await runList({ config, runClaude: claudeRunner(config, log, exec), log, list, status });
-    log(`Finished.\n\nSummary\n${runListSummary(res)}\n${modelSummary([res])}`);
+    // BL-64: the run list last, so its last line is what to do for each skipped repo.
+    log(`Finished.\n\nSummary\n${modelSummary([res])}\n${runListSummary(res)}`);
     return;
   }
   const sums = await runAll({ config, runClaude: claudeRunner(config, log, exec), log });

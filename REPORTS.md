@@ -2,6 +2,19 @@
 
 Claude Code's end-of-run reports, newest first (rules: CLAUDE.md, "Feature backlog, built list and ideas").
 
+## 2026-12-17 — Batch O: BL-64
+
+**Built** (v1.61.0): BL-64. A run list with one repo whose folder is not ready (changes not committed, not on
+main, no folder in the config) no longer ends with "Nothing started": only that repo's batches are skipped, as
+"skipped: statmuse-builder: the folder has changes that are not committed", and every other batch is built in its
+order. For changes not committed the runner prints the files (git's own status lines, at most 15, then "and N
+more") in the window, under each skipped line of the summary, and in RUNNER_CHECK.md, so the Run list box shows
+them under its warning. The summary's last line says what to do for each skipped repo. If every batch is skipped
+it still says "Nothing started". The runner still never commits, stashes or deletes anything. --dry-run says
+"would be skipped" for those entries.
+**Tests:** 519 unit and 114 local end-to-end tests pass (suite 4.6 min). **Blocked:** none. **Ideas added:** none.
+**Test by hand:** nothing. **Batches still waiting:** none (only BL-56, held for your "go").
+
 ## 2026-12-17 — Batch A: BL-63
 
 **Built** (v1.60.0): BL-63. A new "Runner" tab, right after Home (also "See the bars ›" in the Run list box), shows
