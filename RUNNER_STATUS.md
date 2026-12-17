@@ -3,10 +3,10 @@
 What the build runner on the PC last reported. The runner writes this file (when a run starts, when a batch starts,
 when a batch ends, when the run ends); BacklogKit shows it in the Run list box. Names, IDs, versions and times only.
 
-Run: running
+Run: ended
 Started: 2026-12-17T16:12:59.929Z
-Updated: 2026-12-17T23:15:09.493Z
-Ended: -
+Updated: 2026-12-17T23:15:13.181Z
+Ended: 2026-12-17T23:15:13.181Z
 Session time limit: 180 min
 
 - gauntlet Batch R: GT-66 (guess none, took 70 min) [continued after a cut-off] → built
