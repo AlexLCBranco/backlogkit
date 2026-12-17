@@ -20,6 +20,7 @@ import { CodeBox } from './CodeBox';
 import { OrderPage } from './OrderPage';
 import { GraveyardPage } from './GraveyardPage';
 import { GoPublicPage } from './GoPublicPage';
+import { RunnerPage } from './RunnerPage';
 import { isDead, living } from './graveyard';
 import { LastSessions, YourTurn, YourTurnLine } from './SessionsToRun';
 import { RunListAdd, RunListBox, RunListProvider } from './RunListBox';
@@ -1030,6 +1031,8 @@ export function View({ data: all, nav, go, now }: { data: Data; nav: Nav; go: (n
       <GoPublicPage data={data} onSites={(repo) => (go({ page: 'projects', p: [], q: '', sort: nav.sort }), scrollToCard(repo))} />
     ) : place === 'graveyard' ? (
       <GraveyardPage data={all} />
+    ) : place === 'run' ? (
+      <RunnerPage data={data} now={now} />
     ) : (
       <Home data={data} all={all} q={nav.q} selected={selected} sort={nav.sort} now={now} />
     );

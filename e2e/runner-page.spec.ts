@@ -1,0 +1,169 @@
+// BL-63: the Runner page (#/run): the whole-run bar, one bar per batch and the end-time guess, from RUNNER_STATUS.md in
+// the /api/projects answer. Against the built site, GitHub mocked, the page's clock fixed (Playwright's clock).
+import { expect, test, type Page } from '@playwright/test';
+import { BATCH_FILES, batchData } from '../tests/batch-fixtures';
+import { runnerStatusText, type RunnerStatus, type StatusLine } from '../lib/runner-status.mjs';
+import { runnerCheckText } from '../lib/runner-check.mjs';
+
+const live = !!process.env.LIVE_URL;
+const LIST = '# Run list\n\n- alpha Batch A: AL-1, AL-2\n- alpha Batch B: AL-4\n- alpha AL-5\n';
+// 10 s past the minute, so a few seconds of real time passing never changes a whole minute
+const at = (hhmm: string) => new Date(`2026-12-17T${hhmm}:00`);
+const T = new Date(at('02:30').getTime() + 10_000);
+const iso = (hhmm: string) => at(hhmm).toISOString();
+const line = (letter: string | null, ids: string[], state: StatusLine['state'], detail: string | null, guess?: number | null, took?: number | null): StatusLine => ({
+  entry: { repo: 'alpha', letter, ids },
+  state,
+  detail,
+  ...(guess !== undefined ? { guess, took: took ?? null } : {}),
+});
+/** 4 batches, guesses 45 + 30 + 60 + 40 = 175 min; the third building since 02:00. */
+const running = (over: Partial<RunnerStatus> = {}): RunnerStatus => ({
+  state: 'running',
+  startedAt: iso('00:45'),
+  updatedAt: iso('02:00'),
+  endedAt: null,
+  timeoutMinutes: 180,
+  lines: [
+    line('A', ['AL-1', 'AL-2'], 'built', '1.4.0', 45, 37),
+    line('C', ['AL-6'], 'skipped', 'already built (v1.3.0).', 30, 0),
+    line('B', ['AL-4'], 'building', iso('02:00'), 60),
+    line(null, ['AL-5'], 'waiting', null, 40),
+  ],
+  ...over,
+});
+const check = runnerCheckText({ checkedAt: iso('00:44'), model: { text: 'Opus 5.5', state: 'accepted' }, listed: ['alpha'], button: true, repos: [{ repo: 'alpha', state: 'ready' }] });
+
+/** The site with the clock at `now`; `files()` is read on every /api/projects request, which are counted. */
+async function site(page: Page, files: () => Record<string, string>, now = T) {
+  const asked = { n: 0 };
+  await page.clock.install({ time: now });
+  await page.route('**/api/projects', async (r) => {
+    asked.n++;
+    await r.fulfill({ json: await batchData({ ...BATCH_FILES, backlogkit: { 'RUN_LIST.md': LIST, ...files() } }) });
+  });
+  return asked;
+}
+const width = async (page: Page, testId: string, n = 0) => Number(/width:\s*([\d.]+)%/.exec((await page.getByTestId(testId).nth(n).getAttribute('style')) ?? '')?.[1]);
+const words = (page: Page) => page.getByTestId('runner-row-words');
+
+test.describe('The Runner page (BL-63)', () => {
+  test.skip(live, 'local only');
+
+  test('the Runner tab opens the page; the Run list box links to it', async ({ page }) => {
+    await site(page, () => ({ 'RUNNER_STATUS.md': runnerStatusText(running()), 'RUNNER_CHECK.md': check }));
+    await page.goto('/');
+    await page.getByTestId('run-list').getByTestId('run-see-bars').click();
+    await expect(page).toHaveURL(/#\/run$/);
+    await expect(page.getByTestId('runner-page')).toBeVisible();
+    await page.getByTestId('where-board').click();
+    await page.getByTestId('where-run').click();
+    await expect(page).toHaveTitle('BacklogKit · Runner');
+    await expect(page.getByTestId('where-run')).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByTestId('runner-bar-text')).toBeVisible();
+  });
+
+  test('running: the whole bar, each batch’s bar and words, the end-time guess; the clock moves the bars, asks once a minute at most', async ({ page }) => {
+    const asked = await site(page, () => ({ 'RUNNER_STATUS.md': runnerStatusText(running()), 'RUNNER_CHECK.md': check }));
+    await page.goto('/#/run');
+    await expect(page.getByTestId('runner-said')).toHaveText('The runner is working: batch 3 of 4 · alpha Batch B · started 02:00. Last report 02:00.');
+    // done 45 + 30, building 30 of 60 min: (75 + 30) / 175 = 60%
+    await expect(page.getByTestId('runner-bar-text')).toHaveText('2 of 4 batches done · about 60%');
+    expect(await width(page, 'runner-bar-fill')).toBeCloseTo(60, 0);
+    await expect(page.getByTestId('runner-left')).toHaveText('About 70 min left · should end around 03:40 (a guess)');
+    await expect(page.getByTestId('runner-row-name')).toHaveText(['alpha Batch A · AL-1, AL-2', 'alpha Batch C · AL-6', 'alpha Batch B · AL-4', 'alpha AL-5']);
+    await expect(words(page)).toHaveText([
+      'built v1.4.0 · took 37 min (guess was 45)',
+      'skipped: already built (v1.3.0).',
+      'building · 30 min so far (since 02:00) · guess 60 min',
+      'waiting · guess 40 min',
+    ]);
+    expect(await width(page, 'runner-row-bar-fill', 0)).toBe(100);
+    expect(await width(page, 'runner-row-bar-fill', 2)).toBe(50);
+    expect(await width(page, 'runner-row-bar-fill', 3)).toBe(0);
+    await expect(page.getByTestId('runner-how')).toContainText('the bars move by the clock');
+    expect(asked.n).toBe(1);
+    // 10 minutes later, no report: the building bar moved by the clock; at most one ask a minute
+    await page.clock.runFor(10 * 60_000);
+    await expect(words(page).nth(2)).toHaveText('building · 40 min so far (since 02:00) · guess 60 min');
+    expect(await width(page, 'runner-row-bar-fill', 2)).toBeCloseTo(66.7, 0);
+    await expect(page.getByTestId('runner-bar-text')).toHaveText('2 of 4 batches done · about 65%');
+    expect(asked.n).toBeGreaterThanOrEqual(2);
+    expect(asked.n).toBeLessThanOrEqual(11);
+  });
+
+  test('over its guess: the bar waits at 95% in the warning colour and says by how much; it is not an error', async ({ page }) => {
+    await site(page, () => ({ 'RUNNER_STATUS.md': runnerStatusText(running()) }), new Date(at('03:14').getTime() + 10_000));
+    await page.goto('/#/run');
+    const row = page.getByTestId('runner-row').nth(2);
+    await expect(row).toHaveAttribute('data-over', 'true');
+    await expect(row.getByTestId('runner-row-words')).toHaveText('building · 74 min so far (since 02:00) · guess 60 min · over the guess by 14 min');
+    expect(await width(page, 'runner-row-bar-fill', 2)).toBe(95);
+    const colour = await row.getByTestId('runner-row-bar-fill').evaluate((el) => getComputedStyle(el).backgroundColor);
+    expect(colour).toBe('rgb(232, 176, 75)'); // --warn
+    await expect(page.getByTestId('runner-how')).toContainText('Over the guess is not an error');
+    await expect(page.getByTestId('runner-left')).toHaveText('About 40 min left · should end around 03:54 (a guess)');
+  });
+
+  test('no word for too long: says so, no end-time guess', async ({ page }) => {
+    await site(page, () => ({ 'RUNNER_STATUS.md': runnerStatusText(running({ timeoutMinutes: 20 })) }));
+    await page.goto('/#/run');
+    await expect(page.getByTestId('runner-page')).toHaveAttribute('data-phase', 'stale');
+    await expect(page.getByTestId('runner-said')).toHaveText('No word from the runner since 02:00. It may have been closed. If its window is gone, start it again. Last report 02:00.');
+    await expect(page.getByTestId('runner-left')).toHaveCount(0);
+  });
+
+  test('ended with a stopped batch: the bar stops where it stopped and names it; the stop says why in full', async ({ page }) => {
+    const s = running({
+      state: 'ended',
+      updatedAt: iso('02:20'),
+      endedAt: iso('02:20'),
+      lines: [line('A', ['AL-1', 'AL-2'], 'built', '1.4.0', 45, 37), line('B', ['AL-4'], 'stopped', 'Tests failed in the e2e suite.', 60, 20), line(null, ['AL-5'], 'not reached', 'alpha stopped at alpha · Batch B · AL-4.', 40)],
+    });
+    await site(page, () => ({ 'RUNNER_STATUS.md': runnerStatusText(s) }));
+    await page.goto('/#/run');
+    await expect(page.getByTestId('runner-said')).toHaveText('Last run ended 02:20: 1 built, 1 stopped (alpha Batch B), 1 not reached. Last report 02:20.');
+    await expect(page.getByTestId('runner-bar-text')).toHaveText('1 of 3 batches done · about 31%'); // 45 / 145
+    await expect(page.getByTestId('runner-stopped')).toHaveText('The run stopped at alpha Batch B.');
+    await expect(page.getByTestId('runner-left')).toHaveCount(0);
+    await expect(words(page).nth(1)).toHaveText("stopped · took 20 min (guess was 60). The session's last line: Tests failed in the e2e suite.");
+    await expect(words(page).nth(2)).toHaveText('not reached: alpha stopped at alpha · Batch B · AL-4.');
+  });
+
+  test('ended, all built: 100%', async ({ page }) => {
+    const s = running({ state: 'ended', endedAt: iso('02:20'), lines: [line('A', ['AL-1', 'AL-2'], 'built', '1.4.0', 45, 37), line('B', ['AL-4'], 'built', '1.5.0', 60, 50)] });
+    await site(page, () => ({ 'RUNNER_STATUS.md': runnerStatusText(s) }));
+    await page.goto('/#/run');
+    await expect(page.getByTestId('runner-bar-text')).toHaveText('2 of 2 batches done · 100%');
+    expect(await width(page, 'runner-bar-fill')).toBe(100);
+    await expect(page.getByTestId('runner-stopped')).toHaveCount(0);
+  });
+
+  test('an old status file without minutes: batches only', async ({ page }) => {
+    const s = running({ lines: [line('A', ['AL-1', 'AL-2'], 'built', '1.4.0'), line('B', ['AL-4'], 'building', iso('02:00')), line(null, ['AL-5'], 'waiting', null)] });
+    await site(page, () => ({ 'RUNNER_STATUS.md': runnerStatusText(s) }));
+    await page.goto('/#/run');
+    await expect(page.getByTestId('runner-bar-text')).toHaveText('1 of 3 batches done · 33%');
+    await expect(page.getByTestId('runner-left')).toHaveCount(0);
+    await expect(page.getByTestId('runner-how')).toContainText('no time guesses, so the bar counts batches only');
+    expect(await width(page, 'runner-row-bar-fill', 1)).toBe(0);
+  });
+
+  test('no run ever: says so, with the Start button', async ({ page }) => {
+    await site(page, () => ({ 'RUNNER_CHECK.md': check }));
+    await page.goto('/#/run');
+    await expect(page.getByTestId('runner-never')).toHaveText('The runner has not run yet.');
+    await expect(page.getByTestId('runner-page').getByTestId('run-start-button')).toBeVisible();
+  });
+
+  test('phone width: rows stack, bars full width, no sideways scroll', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await site(page, () => ({ 'RUNNER_STATUS.md': runnerStatusText(running()) }));
+    await page.goto('/#/run');
+    await expect(page.getByTestId('runner-row')).toHaveCount(4);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    const row = await page.getByTestId('runner-row').nth(2).boundingBox();
+    const bar = await page.getByTestId('runner-row-bar').nth(2).boundingBox();
+    expect(bar!.width).toBeGreaterThan(row!.width * 0.85);
+  });
+});

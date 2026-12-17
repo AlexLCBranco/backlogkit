@@ -1,12 +1,12 @@
 // BL-19: the shared layout's state (NAV_PATTERN.md §3). Everything on screen comes from the address:
-//   #/ (Home), #/projects, #/ideas[/<reason>], #/built, #/order (Build order, BL-23), #/public (Going public, BL-47), #/graveyard (dead projects, BL-44), plus ?p=<repo>,<repo> (the What chips: which projects),
+//   #/ (Home), #/run (Runner, BL-63), #/projects, #/ideas[/<reason>], #/built, #/order (Build order, BL-23), #/public (Going public, BL-47), #/graveyard (dead projects, BL-44), plus ?p=<repo>,<repo> (the What chips: which projects),
 //   ?q=<search> and, on Projects, ?sort=<key> (the How switch).
 // Old addresses still work: #/p/<repo> opens Home with that project, #/all opens Home.
 import { LANES, WHY_GROUPS, boardIdeas, boardItems, isWhyKey, type WhyKey } from './board';
 import { SORT_OPTIONS, loadSort, type SortKey } from './sort';
 import type { Data } from './types';
 
-export type Place = 'board' | 'projects' | 'ideas' | 'built' | 'order' | 'public' | 'graveyard';
+export type Place = 'board' | 'run' | 'projects' | 'ideas' | 'built' | 'order' | 'public' | 'graveyard';
 
 export interface Nav {
   page: Place;
@@ -18,9 +18,10 @@ export interface Nav {
   sort: SortKey;
 }
 
-/** The Where tabs: the site's real pages, in order (NAV_PATTERN.md's 5, plus Going public (BL-47) and the Graveyard last, BL-44). */
+/** The Where tabs: the site's real pages, in order (NAV_PATTERN.md's 5, plus Runner (BL-63) after Home, Going public (BL-47) and the Graveyard last, BL-44). */
 export const WHERE: { place: Place; label: string; tip: string }[] = [
   { place: 'board', label: 'Home', tip: 'Home: every project’s lists in five lanes' },
+  { place: 'run', label: 'Runner', tip: 'Runner: how far the build runner is, with bars and a guess of when it ends' },
   { place: 'projects', label: 'Projects', tip: 'Projects: one card per project' },
   { place: 'ideas', label: 'Ideas', tip: 'Ideas: every idea, grouped by why it isn’t planned' },
   { place: 'built', label: 'Built', tip: 'Built: everything built, by day' },
@@ -30,7 +31,7 @@ export const WHERE: { place: Place; label: string; tip: string }[] = [
 ];
 export const placeLabel = (p: Place) => WHERE.find((w) => w.place === p)!.label;
 /** Pages whose What row is the project chips. */
-export const hasProjects = (p: Place) => p !== 'projects' && p !== 'graveyard' && p !== 'public';
+export const hasProjects = (p: Place) => p !== 'projects' && p !== 'graveyard' && p !== 'public' && p !== 'run';
 
 const isSort = (s: string | null): s is SortKey => SORT_OPTIONS.some((o) => o.value === s);
 
@@ -43,6 +44,7 @@ export function parseHash(hash: string, rememberedSort: () => SortKey = loadSort
   const sort = isSort(s) ? s : rememberedSort();
   const parts = path.split('/').filter(Boolean).map((x) => decodeURIComponent(x));
   if (parts[0] === 'p' && parts[1]) return { page: 'board', p: [parts[1]], q, sort }; // old project page
+  if (parts[0] === 'run') return { page: 'run', p: [], q, sort };
   if (parts[0] === 'projects') return { page: 'projects', p: [], q, sort };
   if (parts[0] === 'ideas') return { page: 'ideas', ...(isWhyKey(parts[1]) ? { group: parts[1] } : {}), p, q, sort };
   if (parts[0] === 'built') return { page: 'built', p, q, sort };

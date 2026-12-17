@@ -29,6 +29,8 @@
 // only: the run starts, a batch's session starts, a batch ends (built / stopped / skipped), the run ends. Names, IDs,
 // versions, times and fixed words only. A failed push is one line; the run goes on. Like RUNNER_CHECK.md, a commit of
 // only that file does not redeploy the site or run CI.
+// BL-63: every line also carries its guessed minutes (read from the plans when the run starts: the items' build
+// estimates plus the suite once) and, once finished, the minutes it really took. Same four moments, no extra pushes.
 //
 // BL-59: --install-button registers the link type backlogkit-runner: for this Windows user (HKCU, no admin) to run this
 // repo's build-runner.cmd, with nothing from the link passed on; the site's "Start the runner" button opens it.
@@ -42,6 +44,7 @@ import { batchesOf, readyMembers } from '../src/batches';
 import { codeIndex } from '../src/waits';
 import { DEFAULT_SORT } from '../src/sort';
 import { SELF_REFUSAL, SELF_REPO, entryLabel, pageBatches, runEntryView } from '../src/runList';
+import { batchGuess } from '../src/runStatus';
 import { RUN_LIST, parseRunList, type RunList, type RunEntry } from '../lib/run-list.mjs';
 import { NOT_READY, RUNNER_CHECK, runnerCheckText, type CheckInput, type RepoState } from '../lib/runner-check.mjs';
 import { RUNNER_STATUS, runnerStatusText, type LineState, type RunnerStatus } from '../lib/runner-status.mjs';
@@ -663,12 +666,14 @@ export async function runList(o: RunOptions & { list: RunList }): Promise<RunLis
     const stopped = new Map<string, string>(); // repo → the entry it stopped at
     // BL-62: what BacklogKit shows while the run goes (RUNNER_STATUS.md), saved at four moments only.
     const now = () => new Date().toISOString();
-    const status: RunnerStatus = { state: 'running', startedAt: now(), updatedAt: now(), endedAt: null, timeoutMinutes: config.sessionTimeoutMinutes ?? 180, lines: list.entries.map((entry) => ({ entry, state: 'waiting', detail: null })) };
+    // BL-63: each line's guess, read from the plans on main once, when the run starts.
+    const plans = siteData(readAll(given));
+    const status: RunnerStatus = { state: 'running', startedAt: now(), updatedAt: now(), endedAt: null, timeoutMinutes: config.sessionTimeoutMinutes ?? 180, lines: list.entries.map((entry) => ({ entry, state: 'waiting', detail: null, guess: batchGuess(plans, entry), took: null })) };
     const report = () => {
       status.updatedAt = now();
       o.status?.(runnerStatusText(status));
     };
-    const mark = (n: number, s: LineState, detail: string | null) => Object.assign(status.lines[n]!, { state: s, detail });
+    const mark = (n: number, s: LineState, detail: string | null, took: number | null = null) => Object.assign(status.lines[n]!, { state: s, detail, took });
     statusEnd = () => {
       for (const l of status.lines) if (l.state === 'waiting' || l.state === 'building') Object.assign(l, { state: 'not reached', detail: l.state === 'building' ? 'the run ended while it was being built' : null });
       Object.assign(status, { state: 'ended', endedAt: now() });
@@ -677,11 +682,12 @@ export async function runList(o: RunOptions & { list: RunList }): Promise<RunLis
     report();
     for (const [n, e] of list.entries.entries()) {
       const name = label(e);
+      const began = Date.now(); // BL-63: the minutes this line really took
       const done = (outcome: EntryOutcome, why: string, built?: BuiltBatch) => {
         results.push({ label: name, outcome, why, ...(built ? { built } : {}) });
         log(`${n + 1}. ${name}: ${outcome}${why ? `: ${why}` : ''}`);
         // BL-62: a batch ended. "not reached" lines are saved with the next report (the run's end at the latest).
-        mark(n, outcome, outcome === 'built' ? (built ? newestVersion(built) : null) : outcome === 'stopped' ? lastLine(why) : why || null);
+        mark(n, outcome, outcome === 'built' ? (built ? newestVersion(built) : null) : outcome === 'stopped' ? lastLine(why) : why || null, outcome === 'not reached' ? null : Math.round((Date.now() - began) / 60_000));
         if (outcome !== 'not reached') report();
       };
       if (e.repo.toLowerCase() === SELF_REPO || isSelf(folderOf(e), self)) {

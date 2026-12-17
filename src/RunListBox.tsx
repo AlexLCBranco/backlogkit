@@ -171,7 +171,7 @@ export function RunListBox() {
       {running && status ? (
         // BL-62: while the runner reports it is working, its words replace "If you start the runner now…" and Start.
         <p className="run-now run-working" data-testid="run-working" title="The runner's last report, not live">
-          <span data-testid="run-status">{runningSentence(status)}</span>
+          <span data-testid="run-status">{runningSentence(status)}</span> <SeeBars />
         </p>
       ) : (
       <p className={`run-now${views.some((v) => v.state === 'ready' || freedBy.has(v.key)) ? '' : ' run-now-none'}`}>
@@ -230,7 +230,8 @@ export function RunListBox() {
               </span>
             ) : (
               <span className="muted run-cant-see" data-testid="run-cant-see">{RUN_CANT_SEE}</span>
-            )}
+            )}{' '}
+            <SeeBars />
           </>
         )}
         {!data.runnerCheck?.button && (
@@ -250,6 +251,15 @@ export function RunListBox() {
   );
 }
 
+/** BL-63: the link to the Runner page's bars. */
+function SeeBars() {
+  return (
+    <a className="run-see-bars" href="#/run" data-testid="run-see-bars" title="The Runner page: the run as bars with percentages and a guess of when it ends">
+      See the bars ›
+    </a>
+  );
+}
+
 /** BL-62: one list line's mark from the runner's last report: ✓ built, ▶ building now, ■ stopped, – skipped. */
 function RunMark({ m, stale }: { m: LineMark | null; stale: boolean }) {
   if (!m) return null;
@@ -263,7 +273,7 @@ function RunMark({ m, stale }: { m: LineMark | null; stale: boolean }) {
 }
 
 /** BL-59: "Start the runner": a plain link to the PC's link type (the browser asks Open? first). Greyed out on an empty list. */
-function StartButton({ empty }: { empty: boolean }) {
+export function StartButton({ empty }: { empty: boolean }) {
   const [asked, setAsked] = useState(false);
   if (empty)
     return (

@@ -2,6 +2,21 @@
 
 Claude Code's end-of-run reports, newest first (rules: CLAUDE.md, "Feature backlog, built list and ideas").
 
+## 2026-12-17 — Batch A: BL-63
+
+**Built** (v1.60.0): BL-63. A new "Runner" tab, right after Home (also "See the bars ›" in the Run list box), shows
+the runner's run: the same sentence as the box, one big bar ("2 of 4 batches done · about 60%"), "About 70 min left ·
+should end around 03:40 (a guess)", and one row per batch with its mark, its own bar and its words ("built v1.4.0 ·
+took 37 min (guess was 45)", "building · 30 min so far · guess 60 min", "waiting · guess 40 min", stopped / skipped /
+not reached with the reason in full). A batch past its guess waits at 95% in yellow with "over the guess by N min".
+The runner now writes each line's guess (items' build estimates, middle of a range, plus the suite once) and the real
+minutes into RUNNER_STATUS.md at the same four moments. An old file without minutes still reads: the bar then counts
+batches only. The page asks for news once a minute while the runner works (the existing ask) and moves the bars by
+the clock in between. No run yet: "The runner has not run yet." with the Start button.
+**Tests:** 516 unit, 113 e2e passed (3 live-only skipped). Full local suite 3.9 min.
+**Blocked:** none. **Ideas added:** none. **Test by hand:** nothing.
+**Batches still waiting:** none in Ready (BL-56 is Held).
+
 ## 2026-12-16 — Batch B: BL-61, BL-62
 
 **Built** (v1.58.0): BL-61. Next to "Run list" are two folds, closed by default, open or closed remembered in this

@@ -2,7 +2,11 @@
 
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 New entries name their backlog ID (see CLAUDE.md, "Feature backlog, built list and ideas").
-Suite time: last ~4.7 min (2026-12-16) · longest ~4.7 min (2026-12-16)
+Suite time: last ~3.9 min (2026-12-17) · longest ~4.7 min (2026-12-16)
+
+## 2026-12-17
+- BL-63 — A Runner page with progress bars and percentages (v1.60.0) (took 18 min, suite 3.9 min)
+  A new “Runner” tab (and “See the bars ›” in the Run list box) shows the run as one big bar (“3 of 5 batches done · about 68%”), a bar and plain words per batch, and “About N min left · should end around HH:MM (a guess)”; a batch past its guess turns yellow at 95% with “over the guess by N min”.
 
 ## 2026-12-16
 - BL-62 — The Run list says when the runner is working, and on what (v1.59.0) (took 12 min, suite 4.7 min)

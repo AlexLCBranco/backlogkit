@@ -3,6 +3,7 @@
 // "last report <time>", never "live", and a "running" report that is too old turns into "no word since". Pure functions.
 import type { RunnerStatus, StatusLine } from '../lib/runner-status.mjs';
 import { runEntryKey, type RunEntry } from '../lib/run-list.mjs';
+import type { Data } from './types';
 
 export type { RunnerStatus, StatusLine } from '../lib/runner-status.mjs';
 
@@ -86,4 +87,26 @@ export function lineMark(s: RunnerStatus, e: RunEntry, now = new Date()): LineMa
   if (l.state === 'stopped') return { mark: '■', text: 'stopped', title: l.detail ? `The session's last line: ${l.detail}` : 'Stopped', done: true, building: false };
   if (l.state === 'skipped') return { mark: '–', text: 'skipped', title: l.detail ? `Skipped: ${l.detail}` : 'Skipped', done: true, building: false };
   return null;
+}
+
+const mid = (d: { min: number; max: number }) => (d.min + d.max) / 2;
+
+/**
+ * BL-63: a run list line's guessed minutes, read when the run starts: the build estimates of its items (the middle of
+ * a range) plus the suite once (the largest of its items' suite guesses). null when an item is not in the plan or has
+ * no readable estimate.
+ */
+export function batchGuess(data: Pick<Data, 'projects'>, e: RunEntry): number | null {
+  const p = data.projects.find((x) => x.repo.toLowerCase() === e.repo.toLowerCase());
+  if (!p || !e.ids.length) return null;
+  const items = p.planned.flatMap((s) => s.items);
+  let build = 0;
+  let suite = 0;
+  for (const id of e.ids) {
+    const est = items.find((i) => i.id === id)?.estimate;
+    if (!est?.ok || !est.build || !est.suite) return null;
+    build += mid(est.build);
+    suite = Math.max(suite, mid(est.suite));
+  }
+  return Math.round(build + suite);
 }

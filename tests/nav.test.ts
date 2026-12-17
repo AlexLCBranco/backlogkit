@@ -56,6 +56,7 @@ describe('the header', () => {
     const [place, project, group] = crumbs(n('#/ideas/later?p=demo'), ['alpha', 'demo']);
     expect(place!.items.map((i) => [i.label, hrefOf(i.to), i.on])).toEqual([
       ['Home', '#/?p=demo', false],
+      ['Runner', '#/run', false],
       ['Projects', '#/projects?sort=name-asc', false],
       ['Ideas', '#/ideas?p=demo', true],
       ['Built', '#/built?p=demo', false],

@@ -415,6 +415,33 @@ describe('build runner: the run list (BL-55)', () => {
     }
   }, 90_000);
 
+  it('BL-63: every line carries its guess (read when the run starts) and, once finished, the minutes it took', async () => {
+    const est = (b: string, s: string) => `**Estimate:** build ${b} · suite ${s}\n`;
+    const a = makeRepo('alpha', backlogOf(item('AL-1', 'A', est('~10–20 min', '~5 min')), item('AL-2', 'A', est('~8 min', '~3 min')), item('AL-3', 'B')), '# Built\n\n## 2026-12-14\n- AL-9 — Old thing (v0.9.0)\n');
+    const b = makeRepo('beta', backlogOf(item('BE-1', 'A', est('~30 min', '~5 min')), item('BE-2', 'B', est('~6 min', '~2 min'))));
+    process.env.STUB_MODE = 'ship';
+    process.env.STUB_SKIP = 'BE-1';
+    const texts: string[] = [];
+    const config: RunnerConfig = { repos: [a, b].map((folder) => ({ folder })), claude: [process.execPath, STUB] };
+    try {
+      await runList({ config, runClaude: claudeRunner(config, () => {}), log: () => {}, list: parseRunList('- alpha AL-9\n- alpha Batch A: AL-1, AL-2\n- alpha Batch B: AL-3\n- beta Batch A: BE-1\n- beta Batch B: BE-2\n'), status: (t) => texts.push(t) });
+    } finally {
+      delete process.env.STUB_SKIP;
+    }
+    const first = parseRunnerStatus(texts[0]!)!;
+    // AL-1 + AL-2: 15 + 8 build, suite 5 once = 28; AL-3 has no estimate; AL-9 is not in the plan (built already)
+    expect(first.lines.map((l) => l.guess)).toEqual([null, 28, null, 35, 8]);
+    expect(first.lines.map((l) => l.took)).toEqual([null, null, null, null, null]);
+    expect(texts[0]).toContain('- alpha Batch A: AL-1, AL-2 (guess 28 min) → waiting\n');
+    expect(texts[0]).toContain('- alpha AL-9 (guess none) → waiting\n');
+    const last = parseRunnerStatus(texts.at(-1)!)!;
+    expect(last.lines.map((l) => l.state)).toEqual(['skipped', 'built', 'built', 'stopped', 'not reached']);
+    expect(last.lines.map((l) => l.guess)).toEqual([null, 28, null, 35, 8]); // the guesses stay as read at the start
+    // a test session takes seconds: 0 whole minutes, but written for built, stopped and skipped; not reached has none
+    expect(last.lines.map((l) => l.took)).toEqual([0, 0, 0, 0, null]);
+    expect(texts.at(-1)).toMatch(/^- alpha Batch A: AL-1, AL-2 \(guess 28 min, took 0 min\) → built: \d+\.\d+\.\d+$/m);
+  }, 90_000);
+
   it('BL-62: a reason is written without folder paths; a stopped batch shows the session’s last line', () => {
     expect(scrub('Error: C:\\Users\\alexc\\footykit\\src\\a.ts failed')).toBe('Error: (a path) failed');
     expect(scrub('see /home/me/x/y.ts and ~/repo/z.md, \\\\server\\share\\f')).toBe('see (a path) and (a path) (a path)');
@@ -592,7 +619,7 @@ describe('build runner: the PC check (BL-58)', () => {
     expect(out).toContain('Saved the run status to GitHub (RUNNER_STATUS.md).');
     const status = git(root, '--git-dir', join(root, 'kit-origin.git'), 'show', 'main:RUNNER_STATUS.md');
     expect(status).toContain('Run: ended\n');
-    expect(status).toMatch(/^- alpha Batch A: AL-1 → built: 1.0.1$/m);
+    expect(status).toMatch(/^- alpha Batch A: AL-1 \(guess none, took 0 min\) → built: 1.0.1$/m); // BL-63: no estimate in this plan
     expect(status).not.toContain(root);
     expect(git(kit, 'rev-parse', 'HEAD')).toBe(head);
     expect(git(kit, 'status', '--porcelain')).toBe('');

@@ -8,6 +8,10 @@ export interface StatusLine {
   state: LineState
   /** built: the version; stopped / skipped / not reached: why; building: since when (ISO); else null. */
   detail: string | null
+  /** BL-63: the guessed minutes, read when the run started; null = no guess (an item had no estimate); missing = an old file. */
+  guess?: number | null
+  /** BL-63: a finished line's real minutes (built, stopped, skipped); null = not finished; missing = an old file. */
+  took?: number | null
 }
 export interface RunnerStatus {
   state: 'running' | 'ended'
