@@ -5,7 +5,7 @@ when a batch ends, when the run ends); BacklogKit shows it in the Run list box. 
 
 Run: running
 Started: 2026-12-17T07:40:28.963Z
-Updated: 2026-12-17T09:31:31.028Z
+Updated: 2026-12-17T09:31:44.937Z
 Ended: -
 Session time limit: 180 min
 
@@ -13,7 +13,7 @@ Session time limit: 180 min
 - calendarkit Batch W: CK-105, CK-106, CK-107 (guess none, took 86 min) → built: 1.160.0
 - statmuse-builder Batch A: SM-26 (guess none, took 16 min) → built: 0.42.0
 - statmuse-builder Batch B: SM-27 (guess none, took 8 min) → built: 0.42.1
-- gauntlet Batch R: GT-66 (guess none) → waiting
+- gauntlet Batch R: GT-66 (guess none) → building: 2026-12-17T09:31:44.937Z
 - bettracker Batch A: BT-115, BT-116 (guess none) → waiting
 - bettracker Batch B: BT-117, BT-118, BT-119 (guess none) → waiting
 - bettracker Batch C: BT-120 (guess none) → waiting
