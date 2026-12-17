@@ -22,7 +22,7 @@ results in one line). Everything automatable is tested automatically; no manual 
 
 ### BL-65 — Build runner: after a power cut, starting it again goes on where it stopped
 **In short:** If the PC goes off in the middle of a run, the next start of the runner says "the last run was cut off", picks up the half-built batch in a new session with the work that was already there, and then builds the rest of the Run list.
-**Batch:** O
+**Batch:** P
 **What:** from the owner 2026-12-17 ("power went off and thats glitching the runner we need a better system ... where the runner can just continue what he was doing"). The run was at gauntlet Batch R (5th of 14) when the power went. What the code does today after a hard stop (read in scripts/build-runner.ts, v of 2026-12-17):
 - The per-repo lock (`.git/backlogkit-runner.lock`, made by `lock()`) is an empty file that is only removed when the run ends normally. After a power cut it stays in EVERY repo of the run list, so the next start says "another runner is building this repo right now" and nothing starts, forever, until the files are deleted by hand.
 - RUNNER_STATUS.md keeps saying "Run: running" and "building" for a run that is gone.
