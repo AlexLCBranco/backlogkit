@@ -5,11 +5,11 @@ when a batch ends, when the run ends); BacklogKit shows it in the Run list box. 
 
 Run: running
 Started: 2026-12-17T07:40:28.963Z
-Updated: 2026-12-17T07:40:28.963Z
+Updated: 2026-12-17T07:40:42.418Z
 Ended: -
 Session time limit: 180 min
 
-- footykit Batch L: FK-133 (guess none) → waiting
+- footykit Batch L: FK-133 (guess none) → building: 2026-12-17T07:40:42.418Z
 - calendarkit Batch W: CK-105, CK-106, CK-107 (guess none) → waiting
 - statmuse-builder Batch A: SM-26 (guess none) → waiting
 - statmuse-builder Batch B: SM-27 (guess none) → waiting
