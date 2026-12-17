@@ -3,14 +3,23 @@
 What the build runner on the PC last reported. The runner writes this file (when a run starts, when a batch starts,
 when a batch ends, when the run ends); BacklogKit shows it in the Run list box. Names, IDs, versions and times only.
 
-Run: ended
-Started: 2026-12-17T00:23:51.241Z
-Updated: 2026-12-17T06:03:08.870Z
-Ended: 2026-12-17T06:03:08.870Z
+Run: running
+Started: 2026-12-17T07:40:28.963Z
+Updated: 2026-12-17T07:40:28.963Z
+Ended: -
 Session time limit: 180 min
 
-- calendarkit Batch S: CK-101 → built: 1.156.0
-- calendarkit Batch U: CK-103 → built: 1.157.0
-- calendarkit Batch V: CK-104 → built: 1.158.0
-- gauntlet GT-52 → built
-- gauntlet Batch Q: GT-63, GT-64 → built
+- footykit Batch L: FK-133 (guess none) → waiting
+- calendarkit Batch W: CK-105, CK-106, CK-107 (guess none) → waiting
+- statmuse-builder Batch A: SM-26 (guess none) → waiting
+- statmuse-builder Batch B: SM-27 (guess none) → waiting
+- gauntlet Batch R: GT-66 (guess none) → waiting
+- bettracker Batch A: BT-115, BT-116 (guess none) → waiting
+- bettracker Batch B: BT-117, BT-118, BT-119 (guess none) → waiting
+- bettracker Batch C: BT-120 (guess none) → waiting
+- footykit Batch M: FK-134, FK-135 (guess none) → waiting
+- selfchat Batch A: SC-46, SC-47, SC-48 (guess none) → waiting
+- calendarkit Batch X: CK-108, CK-109, CK-110 (guess none) → waiting
+- calendarkit Batch Y: CK-111 (guess none) → waiting
+- statmuse-builder Batch C: SM-28, SM-29, SM-30 (guess none) → waiting
+- gauntlet Batch S: GT-67 (guess none) → waiting
