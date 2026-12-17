@@ -5,14 +5,14 @@ when a batch ends, when the run ends); BacklogKit shows it in the Run list box. 
 
 Run: running
 Started: 2026-12-17T07:40:28.963Z
-Updated: 2026-12-17T09:23:52.957Z
+Updated: 2026-12-17T09:31:31.028Z
 Ended: -
 Session time limit: 180 min
 
 - footykit Batch L: FK-133 (guess none, took 1 min) → stopped: …ick to its Google search? Once you answer, the item can be built as written. I pushed the backlog note and the Batch L report in `REPORTS.md` (commit 318ee2d). They're list-only changes, so there's n
 - calendarkit Batch W: CK-105, CK-106, CK-107 (guess none, took 86 min) → built: 1.160.0
 - statmuse-builder Batch A: SM-26 (guess none, took 16 min) → built: 0.42.0
-- statmuse-builder Batch B: SM-27 (guess none) → building: 2026-12-17T09:23:52.957Z
+- statmuse-builder Batch B: SM-27 (guess none, took 8 min) → built: 0.42.1
 - gauntlet Batch R: GT-66 (guess none) → waiting
 - bettracker Batch A: BT-115, BT-116 (guess none) → waiting
 - bettracker Batch B: BT-117, BT-118, BT-119 (guess none) → waiting
