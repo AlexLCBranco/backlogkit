@@ -5,12 +5,12 @@ when a batch ends, when the run ends); BacklogKit shows it in the Run list box. 
 
 Run: running
 Started: 2026-12-17T00:23:51.241Z
-Updated: 2026-12-17T02:09:00.466Z
+Updated: 2026-12-17T02:52:53.740Z
 Ended: -
 Session time limit: 180 min
 
 - calendarkit Batch S: CK-101 → built: 1.156.0
 - calendarkit Batch U: CK-103 → built: 1.157.0
-- calendarkit Batch V: CK-104 → building: 2026-12-17T02:09:00.466Z
+- calendarkit Batch V: CK-104 → built: 1.158.0
 - gauntlet GT-52 → waiting
 - gauntlet Batch Q: GT-63, GT-64 → waiting
