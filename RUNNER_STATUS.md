@@ -5,14 +5,14 @@ when a batch ends, when the run ends); BacklogKit shows it in the Run list box. 
 
 Run: running
 Started: 2026-12-17T16:12:59.929Z
-Updated: 2026-12-17T17:57:16.770Z
+Updated: 2026-12-17T17:57:30.856Z
 Ended: -
 Session time limit: 180 min
 
 - gauntlet Batch R: GT-66 (guess none, took 70 min) [continued after a cut-off] → built
 - bettracker Batch A: BT-115, BT-116 (guess none, took 18 min) → built: 0.155.0
 - bettracker Batch B: BT-117, BT-118, BT-119 (guess none, took 15 min) → built: 0.157.0
-- bettracker Batch C: BT-120 (guess none) → waiting
+- bettracker Batch C: BT-120 (guess none) → building: 2026-12-17T17:57:30.856Z
 - footykit Batch M: FK-134, FK-135 (guess none) → waiting
 - selfchat Batch A: SC-46, SC-47, SC-48 (guess none) → waiting
 - calendarkit Batch X: CK-108, CK-109, CK-110 (guess none) → waiting
