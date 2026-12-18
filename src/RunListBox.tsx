@@ -6,6 +6,7 @@ import { createContext, useContext, useMemo, useState, type ReactNode } from 're
 import { useOwner } from './owner';
 import { Info } from './SessionsToRun';
 import { CopyButton } from './CopyButton';
+import { ItemsHover } from './ItemsHover';
 import { CHECK_COMMAND, INSTALL_COMMAND, PC_NOT_LIVE, START_ASKED, START_EMPTY, START_HOW, START_LINK, START_ONLY_HERE, pcLines } from './pcCheck';
 import type { Data } from './types';
 import type { SortKey } from './sort';
@@ -197,7 +198,10 @@ export function RunListBox() {
             const lockedWhy = m?.building ? 'The runner is building this one now' : 'The runner has done this one in this run';
             return (
             <li key={v.key} className={`run-entry run-is-${v.state}`} data-testid="run-entry" data-key={v.key}>
-              <span className="run-label" data-testid="run-label">{v.label}</span>
+              {/* BL-68: what its items are: the saved line's IDs (one may be built since) and the ones a session builds now. */}
+              <ItemsHover data={data} repo={v.entry.repo} ids={[...v.entry.ids, ...v.ids]} className="run-label" testId="run-label">
+                {v.label}
+              </ItemsHover>
               <StateBadge v={v} after={freedBy.get(v.key)} />
               <RunMark m={markOf(v.entry)} stale={phase === 'stale'} />
               {can && (

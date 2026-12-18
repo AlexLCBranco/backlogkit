@@ -504,6 +504,11 @@ a.answer-link:hover .answer-text, button.answer-link:hover .answer-text { text-d
 .run-entry::marker { color: var(--muted); }
 .run-entry { padding: 1px 0; font-size: 13.5px; }
 .run-entry > * { margin-right: 8px; }
+/* BL-68: the box with what a line's items are (ItemsHover.tsx); the mouse passes through it, so it never blocks a line */
+.items-line { cursor: help; }
+.items-box { position: fixed; left: 0; top: 0; z-index: 50; display: flex; flex-direction: column; gap: 8px; width: max-content; max-width: min(460px, calc(100vw - 16px)); max-height: calc(100vh - 16px); overflow: hidden; padding: 8px 12px; background: var(--panel-2); border: 1px solid var(--accent); border-radius: 8px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5); font-size: 13px; pointer-events: none; overflow-wrap: anywhere; }
+.items-box-item { display: flex; flex-direction: column; }
+.items-box-item > span { color: var(--muted); }
 .run-buttons { display: inline-flex; gap: 4px; vertical-align: middle; }
 .run-buttons button.move, .run-actions button.move { margin-left: 0; }
 .run-buttons button.arrow { width: 24px; padding: 0; }
