@@ -25,6 +25,17 @@ What to build (`src/RunListBox.tsx`, the Run list lines):
 Tests (automatic): hover a line → the box lists every ID of the batch with title and In short; an item without In short shows a dash; a shipped ID shows "built already", an unknown one "not in the plan any more"; the building-now line shows it too; hovering Remove or an arrow does not open it; leaving closes it; the box stays inside a 1366×768 window on the last line; no new network request on hover.
 **Estimate:** build ~15–25 min · suite ~5 min
 
+### BL-69 — Runner page: hover a line to see what its items are
+**In short:** On the Runner page, resting the mouse on a batch's line shows the same small box as on the Run list: each item's ID, title and one plain sentence.
+**Batch:** S
+
+From the owner, 2026-12-18 (with a screenshot of the Runner page's lines: "✓ gauntlet Batch R · GT-66 … built · took 70 min", "▶ bettracker Batch A · BT-115, BT-116 … building · 18 min so far", then waiting lines): "same hover thing here i want the description".
+
+What to build: the Runner page's batch lines (BL-63) get BL-68's box, the very same component and words, on every line: built, building, waiting, stopped, skipped. Hovering the name part of the line (repo, batch, IDs) opens it; the bar and the words right of it keep their own hints. Same rules as BL-68 for an item with no `**In short:**`, an item built already (title from that repo's `BUILT.md`) and an ID in no list. No new request to GitHub or Vercel.
+
+Tests (automatic): hover a waiting, a building and a built line → the box lists every ID with title and sentence (the built one says "built already" with its title); leaving closes it; the box stays inside a 1366×768 window on the last line; no new network request on hover.
+**Estimate:** build ~10 min · suite ~5 min
+
 ## Held (needs the owner's "go"; never built from "build the backlog")
 
 ### BL-56 — BacklogKit shows what the build runner's last run did
@@ -36,4 +47,3 @@ What it would be: when a run ends (and after each batch), the runner saves its s
 
 Tests (automatic): the runner writes the file's lines for built, skipped, stopped and not reached (stand-in claude, throwaway repos); only 5 runs kept; the site shows the newest run, a stopped batch's words, and the "last reported" wording; no `RUNS.md` → no box.
 **Estimate:** build ~30–45 min · suite ~5 min
-
