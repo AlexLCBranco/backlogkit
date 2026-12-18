@@ -2,7 +2,7 @@
 // polling (src/poll.ts), and the build skip for a status-only commit.
 import { describe, expect, it, vi } from 'vitest';
 import { parseRunnerStatus, runnerStatusText, type RunnerStatus } from '../lib/runner-status.mjs';
-import { cutOffSentence, endedSentence, lineMark, runPhase, runningSentence, staleSentence, when } from '../src/runStatus';
+import { cutOffSentence, endedSentence, lifeNote, lifeSentence, lineMark, runPhase, runningSentence, staleMinutes, staleSentence, when } from '../src/runStatus';
 import { cutOffStatus } from '../lib/runner-status.mjs';
 import { startPolling, takeNews } from '../src/poll';
 import { onlyRunList } from '../scripts/ignore-build.mjs';
@@ -166,5 +166,29 @@ describe('the page asks for news while the runner works (src/poll.ts)', () => {
     expect(got.runnerCheck!.checkedAt).toBe(at('00:08'));
     const older = { ...fresh, runnerStatus: status({ updatedAt: at('00:20') }), runnerCheck: { ...base.runnerCheck!, checkedAt: at('00:00') } } as Data;
     expect(takeNews(base, older)).toBe(base);
+  });
+});
+
+// BL-66: a runner that saves every 10 min while a batch builds, with Claude's last step.
+describe('working, stuck or gone (BL-66)', () => {
+  const now = new Date(at('00:33'));
+  const alive = (over: Partial<RunnerStatus> = {}) => status({ saveEveryMinutes: 10, lastSignAt: at('00:29'), ...over });
+  it('the box says what is being built, for how long, and the last sign of life; plainly not live', () => {
+    const s = alive({ lines: status().lines.map((l) => (l.state === 'building' ? { ...l, detail: at('00:06') } : l)) });
+    expect(lifeSentence(s, now)).toBe('Building footykit · Batch J · 27 min so far · last sign of life 4 min ago.');
+    expect(lifeSentence(alive({ lastSignAt: at('00:33') }), now)).toMatch(/last sign of life just now\.$/);
+    expect(lifeNote(s)).toBe('This is the runner\'s last report, not a live view: it saves one every 10 min while a batch builds. "Last sign of life" is when Claude last did a step.');
+  });
+  it('an old status file (no saves between): no such sentence, and "no word" waits as before', () => {
+    expect(lifeSentence(status(), now)).toBeNull();
+    expect(staleMinutes(status({ timeoutMinutes: 180 }))).toBe(190);
+    expect(runPhase(status({ timeoutMinutes: 180 }), new Date(at('01:00')))).toBe('running'); // 29 min, old runner
+  });
+  it('no report for 25 min: "no word from the runner", with the fix', () => {
+    expect(staleMinutes(alive())).toBe(25);
+    expect(runPhase(alive(), new Date(at('00:55')))).toBe('running'); // 24 min
+    expect(runPhase(alive(), new Date(at('00:57')))).toBe('stale'); // 26 min
+    expect(staleSentence(alive(), new Date(at('00:57')))).toBe('No word from the runner since 00:31. It may have been closed. If its window is gone, start it again.');
+    expect(lifeSentence(alive({ lines: status().lines.map((l) => (l.state === 'building' ? { ...l, state: 'built' as const, detail: '1.0.0' } : l)) }), now)).toBeNull(); // between batches
   });
 });

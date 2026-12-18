@@ -42,10 +42,15 @@
 // main saying "running" (while it holds the run lock, so no run is alive here) first saves it as "cut off". The batch
 // that was being built is then built again in a NEW session, in its folder as it is (no pull, not refused for changes
 // not committed or for its branch), told first that it was cut off. The runner never commits, stashes or deletes.
+//
+// BL-66: is it working, stuck or gone? The session's output is read as it comes (stream-json), so the runner knows when
+// Claude last did a step. While a batch builds: every 5 min one "Still building …" line; the window's title says what is
+// being built and for how long; after 15 min with no step one warning (the runner never stops a session for being
+// quiet: the session time limit still does); every 10 min RUNNER_STATUS.md is saved again with the last sign of life.
 import { execFileSync, spawn } from 'node:child_process';
-import { appendFileSync, existsSync, mkdirSync, openSync, closeSync, readdirSync, readFileSync, rmSync, statSync, writeSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, openSync, closeSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync, writeSync } from 'node:fs';
 import { uptime } from 'node:os';
-import { basename, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseBacklog, parseBuiltDays, parseIdeas } from '../lib/lists.mjs';
 import { batchesOf, readyMembers } from '../src/batches';
@@ -55,7 +60,7 @@ import { SELF_REFUSAL, SELF_REPO, entryLabel, pageBatches, runEntryView } from '
 import { batchGuess } from '../src/runStatus';
 import { RUN_LIST, parseRunList, type RunList, type RunEntry } from '../lib/run-list.mjs';
 import { MAX_FILES, NOT_READY, RUNNER_CHECK, runnerCheckText, type CheckInput, type RepoState } from '../lib/runner-check.mjs';
-import { CONTINUED, RUNNER_STATUS, cutOffLine, cutOffStatus, parseRunnerStatus, runnerStatusText, type LineState, type RunnerStatus } from '../lib/runner-status.mjs';
+import { CONTINUED, RUNNER_STATUS, SAVE_EVERY_MINUTES, cutOffLine, cutOffStatus, parseRunnerStatus, runnerStatusText, type LineState, type RunnerStatus } from '../lib/runner-status.mjs';
 import { runEntryKey } from '../lib/run-list.mjs';
 import { lineName } from '../src/runStatus';
 import type { Data, Project } from '../src/types';
@@ -138,15 +143,53 @@ const LIMIT = /usage limit|hit your (?:usage |session |weekly )?limit|(?:5-hour|
 /** Claude Code says the usage limit is reached. */
 export const saysLimit = (text: string) => LIMIT.test(text);
 
-/** The session's own words: claude --output-format json gives { result }; anything else is kept as it is. */
-export function sessionWords(stdout: string, stderr = ''): string {
-  let words = stdout.trim();
+type ResultJson = { type?: unknown; result?: unknown; modelUsage?: Record<string, { canonicalModel?: unknown }>; is_error?: unknown };
+const parseJson = (t: string): unknown => {
   try {
-    const j = JSON.parse(words) as { result?: unknown };
-    if (typeof j?.result === 'string') words = j.result.trim();
+    return JSON.parse(t);
   } catch {
-    /* plain text */
+    return undefined;
   }
+};
+const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+
+/**
+ * BL-66: the session's answer from claude's output: --output-format json gives one { result } object; stream-json gives
+ * one event per line, the last being { type: "result", result, modelUsage }. null = no answer in it (plain text, or a
+ * stream cut off before its end).
+ */
+export function finalResult(stdout: string): ResultJson | null {
+  const whole = parseJson(stdout.trim());
+  if (isObject(whole)) return whole as ResultJson;
+  const lines = stdout.split(/\r?\n/);
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const j = parseJson(lines[i]!.trim());
+    if (isObject(j) && j.type === 'result') return j as ResultJson;
+  }
+  return null;
+}
+
+/** BL-66: a stream with no result line (the session was stopped): its last words are its last text message. */
+function lastStreamText(stdout: string): string | null {
+  const lines = stdout.split(/\r?\n/);
+  let stream = false;
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const j = parseJson(lines[i]!.trim()) as { type?: unknown; message?: { content?: unknown } } | undefined;
+    if (!isObject(j) || typeof j.type !== 'string') continue;
+    stream = true;
+    const content = j.type === 'assistant' ? j.message?.content : null;
+    if (Array.isArray(content)) {
+      const text = content.map((c) => (isObject(c) && c.type === 'text' && typeof c.text === 'string' ? c.text : '')).join('\n').trim();
+      if (text) return text;
+    }
+  }
+  return stream ? '' : null;
+}
+
+/** The session's own words: its result (json or stream-json output); anything else is kept as it is. */
+export function sessionWords(stdout: string, stderr = ''): string {
+  const r = finalResult(stdout);
+  const words = typeof r?.result === 'string' ? r.result.trim() : r ? stdout.trim() : (lastStreamText(stdout) ?? stdout.trim());
   return [words, stderr.trim()].filter(Boolean).join('\n');
 }
 
@@ -178,14 +221,10 @@ export function modelText(c: Pick<RunnerConfig, 'model' | 'effort'>): string {
 
 /** The models a session really ran on, from claude's JSON output (modelUsage); null = the output names none. */
 export function reportedModels(stdout: string): string[] | null {
-  try {
-    const usage = (JSON.parse(stdout.trim()) as { modelUsage?: Record<string, { canonicalModel?: unknown }> })?.modelUsage;
-    if (!usage || typeof usage !== 'object') return null;
-    const names = Object.entries(usage).map(([k, v]) => (typeof v?.canonicalModel === 'string' && v.canonicalModel ? v.canonicalModel : k));
-    return names.length ? [...new Set(names)] : null;
-  } catch {
-    return null;
-  }
+  const usage = finalResult(stdout)?.modelUsage;
+  if (!usage || typeof usage !== 'object') return null;
+  const names = Object.entries(usage).map(([k, v]) => (typeof v?.canonicalModel === 'string' && v.canonicalModel ? v.canonicalModel : k));
+  return names.length ? [...new Set(names)] : null;
 }
 
 /** The model asked for is the one used: same name, a dated version of it, or the latest of an alias ("opus"). */
@@ -219,7 +258,8 @@ export function modelSummary(sums: { sessions?: SessionModel[] }[]): string {
 // ---- running ----
 
 export interface SessionResult { code: number | null; stdout: string; stderr: string; timedOut: boolean }
-export type RunClaude = (folder: string, prompt: string, timeoutMs: number) => Promise<SessionResult>;
+/** onStep: BL-66, called each time the session shows a sign of life (a line of output). */
+export type RunClaude = (folder: string, prompt: string, timeoutMs: number, onStep?: () => void) => Promise<SessionResult>;
 
 export interface BuiltBatch { letter: string | null; items: { id: string; version: string | null }[] }
 export interface RepoSummary { repo: string; folder: string; built: BuiltBatch[]; stopped: string; limit?: boolean; sessions?: SessionModel[] }
@@ -365,7 +405,37 @@ export interface RunOptions {
    * a batch's session starts, when a batch ends and when the run ends. Must not throw: a failed save is one log line.
    */
   status?: (text: string) => void;
+  /** BL-66: how often the runner says it is still building, warns about a quiet session, and saves the status. Tests use short times. */
+  timing?: Partial<Timing>;
+  /** BL-66: sets the window's title (main: process.title). */
+  title?: (text: string) => void;
 }
+
+/** BL-66: the watch on a session that is building. */
+export interface Timing {
+  /** "Still building …" line. */
+  lineMs: number;
+  /** No step from Claude this long: one warning. */
+  quietMs: number;
+  /** RUNNER_STATUS.md saved again (run list only). */
+  saveMs: number;
+  /** How often the watch looks (the title moves at this pace). */
+  tickMs: number;
+}
+export const TIMING: Timing = { lineMs: 5 * 60_000, quietMs: 15 * 60_000, saveMs: SAVE_EVERY_MINUTES * 60_000, tickMs: 15_000 };
+const timingOf = (o: Pick<RunOptions, 'timing'>): Timing => ({ ...TIMING, ...o.timing });
+
+const mins = (ms: number) => Math.max(0, Math.floor(ms / 60_000));
+/** BL-66: "40 s ago", "3 min ago". */
+export const agoText = (ms: number) => (ms < 60_000 ? `${Math.max(0, Math.round(ms / 1000))} s ago` : `${mins(ms)} min ago`);
+/** BL-66: the window's title while a batch builds: "Runner: gauntlet · Batch R · 27 min". */
+export const buildingTitle = (repo: string, b: { letter: string | null; ids: (string | null)[] }, ms: number) => `Runner: ${repo} · ${b.letter ? `Batch ${b.letter}` : idText(b.ids)} · ${mins(ms)} min`;
+/** BL-66: the window's line every 5 min while a batch builds. */
+export const stillBuildingLine = (repo: string, b: { letter: string | null; ids: (string | null)[] }, ms: number, quietMs: number) =>
+  `Still building ${repo} · ${batchText(b)}: ${mins(ms)} min so far. Claude's last step: ${agoText(quietMs)}.`;
+/** BL-66: the window's warning, once, when Claude has done no step for a while. */
+export const quietLine = (quietMs: number, timeoutMinutes: number) =>
+  `No step from Claude for ${mins(quietMs)} min. It may be stuck, or running a long test. The runner does not stop it; the session time limit (${timeoutMinutes} min) still does.`;
 
 const ROOT = resolve(import.meta.dirname, '..');
 type Repo = { folder: string; repo: string };
@@ -386,18 +456,49 @@ function readAll(repos: Repo[]): Map<string, ListTexts> {
 type Shipped = { ok: true; batch: BuiltBatch } | { ok: false; why: string };
 
 /** One batch in one new session, then checks on main that every one of its IDs shipped. */
-async function buildBatch(o: RunOptions, r: Repo, top: TopBatch, session: string, sessions: SessionModel[], state: { limit: boolean }): Promise<Shipped> {
+async function buildBatch(o: RunOptions, r: Repo, top: TopBatch, session: string, sessions: SessionModel[], state: { limit: boolean }, beat?: (lastStep: Date) => void): Promise<Shipped> {
   const { config, runClaude, log } = o;
   const ids = top.ids as string[];
   const timeoutMs = (config.sessionTimeoutMinutes ?? 180) * 60_000;
   log(`${r.repo}: ${session}: starting a new session for ${batchText(top)} on ${modelText(config)}`);
   log(`${r.repo}: it is told: ${top.text}`);
   const started = Date.now();
+  // BL-66: the watch: when Claude last did a step, a line every 5 min, the title, one warning when quiet, the status saves.
+  const t = timingOf(o);
+  const timeoutMin = Math.round(timeoutMs / 60_000);
+  let lastStep = started;
+  let warned = false;
+  let lastSaid = started;
+  let lastSave = started;
+  o.title?.(buildingTitle(r.repo, top, 0));
+  const tick = setInterval(() => {
+    const now = Date.now();
+    o.title?.(buildingTitle(r.repo, top, now - started));
+    if (now - lastSaid >= t.lineMs) {
+      lastSaid = now;
+      log(stillBuildingLine(r.repo, top, now - started, now - lastStep));
+    }
+    if (!warned && now - lastStep >= t.quietMs) {
+      warned = true;
+      log(quietLine(now - lastStep, timeoutMin));
+    }
+    if (beat && now - lastSave >= t.saveMs) {
+      lastSave = now;
+      beat(new Date(lastStep));
+    }
+  }, t.tickMs);
+  const onStep = () => {
+    lastStep = Date.now();
+    warned = false;
+  };
   let res: SessionResult;
   try {
-    res = await runClaude(r.folder, top.text, timeoutMs);
+    res = await runClaude(r.folder, top.text, timeoutMs, onStep);
   } catch (e) {
     return { ok: false, why: `Could not start Claude Code: ${errText(e)}` };
+  } finally {
+    clearInterval(tick);
+    o.title?.('Runner: working');
   }
   const words = sessionWords(res.stdout, res.stderr);
   const model = modelUsed(config, res.stdout);
@@ -644,6 +745,8 @@ export function buttonRegistered(scheme = BUTTON_SCHEME): string | null {
 export const buttonSetUp = (scheme = BUTTON_SCHEME, cmd = runnerCmd()) => buttonRegistered(scheme)?.toLowerCase() === buttonCommand(cmd).toLowerCase();
 
 export const RUN_GOING = 'A run is already going.';
+/** BL-66: the run's last word for the window's title, next to the run lock (build-runner.cmd reads it). */
+export const END_FILE = 'backlogkit-runner-end.txt';
 
 /** Is that process still running? */
 const alive = (pid: number) => {
@@ -806,6 +909,7 @@ export async function runList(o: RunOptions & { list: RunList }): Promise<RunLis
   }
   for (const f of folders) sayFolder('Skipped, the other repos go on: ', f);
   const locks: (() => void)[] = [];
+  let finished = false; // BL-66: the run went through its list (the window's title says "finished", else "stopped")
   let statusEnd: (() => void) | null = null; // BL-62: set once the run has really started
   try {
     for (const r of [...new Map(list.entries.filter((e) => e.repo.toLowerCase() !== SELF_REPO && !skipOf(e)).map((e) => [folderOf(e).folder.toLowerCase(), folderOf(e)])).values()]) {
@@ -822,7 +926,7 @@ export async function runList(o: RunOptions & { list: RunList }): Promise<RunLis
     const now = () => new Date().toISOString();
     // BL-63: each line's guess, read from the plans on main once, when the run starts.
     const plans = siteData(readAll(given));
-    const status: RunnerStatus = { state: 'running', startedAt: now(), updatedAt: now(), endedAt: null, timeoutMinutes: config.sessionTimeoutMinutes ?? 180, lines: list.entries.map((entry) => ({ entry, state: 'waiting', detail: null, guess: batchGuess(plans, entry), took: null })) };
+    const status: RunnerStatus = { state: 'running', startedAt: now(), updatedAt: now(), endedAt: null, timeoutMinutes: config.sessionTimeoutMinutes ?? 180, saveEveryMinutes: Math.max(1, Math.round(timingOf(o).saveMs / 60_000)), lines: list.entries.map((entry) => ({ entry, state: 'waiting', detail: null, guess: batchGuess(plans, entry), took: null })) };
     const report = () => {
       status.updatedAt = now();
       o.status?.(runnerStatusText(status));
@@ -895,17 +999,25 @@ export async function runList(o: RunOptions & { list: RunList }): Promise<RunLis
       cont = isCut;
       mark(n, 'building', now());
       if (cont) status.lines[n]!.continued = true;
+      status.lastSignAt = status.lines[n]!.detail!; // BL-66: the session starts: its first sign of life
       report();
       const text = cont ? `${CUT_OFF_TEXT}\n\n${v.copy!}` : v.copy!;
-      const res = await buildBatch(o, r, { letter: e.letter, ids: v.ids, text }, cont ? `entry ${n + 1}, ${CONTINUED}` : `entry ${n + 1}`, sessions, state);
+      // BL-66: every 10 min while it builds, the status is saved again with Claude's last step.
+      const beat = (lastStep: Date) => {
+        status.lastSignAt = lastStep.toISOString();
+        report();
+      };
+      const res = await buildBatch(o, r, { letter: e.letter, ids: v.ids, text }, cont ? `entry ${n + 1}, ${CONTINUED}` : `entry ${n + 1}`, sessions, state, beat);
       if (res.ok) done('built', versionsText(res.batch), res.batch);
       else {
         stopped.set(r.repo, name);
         done('stopped', res.why);
       }
     }
+    if (!state.limit) finished = true;
     return withCut({ entries: results, sessions, started: true, folders });
   } finally {
+    o.title?.(finished ? 'Runner: finished' : 'Runner: stopped'); // BL-66
     statusEnd?.();
     for (const unlock of locks) unlock();
   }
@@ -1016,25 +1128,37 @@ export function findClaude(env: NodeJS.ProcessEnv = process.env): string {
 /** The flags for one unattended session (checked with `claude --help`, Claude Code 2.1.345). */
 export function claudeArgs(prompt: string, permissionMode = DEFAULT_PERMISSION_MODE, choice: Pick<RunnerConfig, 'model' | 'effort'> = {}): string[] {
   // --permission-prompts none: anything the mode would still ask about is refused, so the session never waits for a person.
-  return ['--print', '--output-format', 'json', '--permission-mode', permissionMode, '--permission-prompts', 'none', ...modelArgs(choice), prompt];
+  // BL-66: stream-json (it needs --verbose with --print): one line per step, so the runner sees the session is alive.
+  return ['--print', '--output-format', 'stream-json', '--verbose', '--permission-mode', permissionMode, '--permission-prompts', 'none', ...modelArgs(choice), prompt];
 }
 
 /** BL-54: --model / --effort, only when the config sets them (checked with `claude --help`, Claude Code 2.1.347). */
 export const modelArgs = (c: Pick<RunnerConfig, 'model' | 'effort'>) => [...(c.model ? ['--model', c.model.trim()] : []), ...(c.effort ? ['--effort', c.effort.trim().toLowerCase()] : [])];
 
 /** Runs the configured claude program with these arguments in this folder. */
-export type ExecClaude = (args: string[], cwd: string, timeoutMs: number) => Promise<SessionResult>;
+export type ExecClaude = (args: string[], cwd: string, timeoutMs: number, onOutput?: () => void) => Promise<SessionResult>;
+
+/** BL-66: at most this much of a session's output is kept (its end, where the answer is): a stream can be long. */
+export const KEEP_OUTPUT = 4 * 1024 * 1024;
 
 export function claudeExec(config: RunnerConfig): ExecClaude {
   const [program, ...pre] = Array.isArray(config.claude) ? config.claude : [config.claude ?? findClaude()];
-  return (args, cwd, timeoutMs) =>
+  return (args, cwd, timeoutMs, onOutput) =>
     new Promise((done, fail) => {
       const child = spawn(program!, [...pre, ...args], { cwd, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
       let stdout = '';
       let stderr = '';
       let timedOut = false;
-      child.stdout.on('data', (d) => (stdout += d));
-      child.stderr.on('data', (d) => (stderr += d));
+      child.stdout.on('data', (d) => {
+        stdout += d;
+        if (stdout.length > KEEP_OUTPUT) stdout = stdout.slice(-KEEP_OUTPUT);
+        onOutput?.();
+      });
+      child.stderr.on('data', (d) => {
+        stderr += d;
+        if (stderr.length > KEEP_OUTPUT) stderr = stderr.slice(-KEEP_OUTPUT);
+        onOutput?.();
+      });
       const timer = setTimeout(() => {
         timedOut = true;
         child.kill();
@@ -1111,7 +1235,7 @@ export async function prepare(config: RunnerConfig, exec: ExecClaude, log: (line
 export function claudeRunner(config: RunnerConfig, log: (line: string) => void, exec: ExecClaude = claudeExec(config)): RunClaude {
   const program = Array.isArray(config.claude) ? config.claude[0] : (config.claude ?? findClaude());
   log(`Claude Code: ${program} (permission mode: ${config.permissionMode ?? DEFAULT_PERMISSION_MODE})`);
-  return (folder, prompt, timeoutMs) => exec(claudeArgs(prompt, config.permissionMode, config), folder, timeoutMs);
+  return (folder, prompt, timeoutMs, onStep) => exec(claudeArgs(prompt, config.permissionMode, config), folder, timeoutMs, onStep);
 }
 
 // ---- the command ----
@@ -1153,6 +1277,20 @@ async function main() {
     appendFileSync(logFile, `${l}\n`);
   };
   log(`Build runner started. Log: ${logFile}`);
+  // BL-66: the window's title (taskbar) says what the runner is doing. cmd.exe puts its own title back when node ends,
+  // so the last word ("finished" / "stopped") is also left in a file that build-runner.cmd reads into the title.
+  const endFile = join(dirname(lockFile), END_FILE);
+  const title = (t: string) => {
+    process.title = t;
+    const end = /^Runner: (finished|stopped)$/.exec(t)?.[1];
+    if (end)
+      try {
+        writeFileSync(endFile, end);
+      } catch {
+        /* the window keeps cmd's title */
+      }
+  };
+  title('Runner: starting');
 
   const all = args.includes('--all');
   // BL-58: --check only checks the PC (folders, model) and saves the check to GitHub. It starts no build session.
@@ -1194,12 +1332,13 @@ async function main() {
   if (args.includes('--dry-run')) return all ? dryRun(config, log) : dryRunList(config, list!, log);
 
   if (!all && list) {
-    const res = await runList({ config, runClaude: claudeRunner(config, log, exec), log, list, status, cutOff });
+    const res = await runList({ config, runClaude: claudeRunner(config, log, exec), log, list, status, cutOff, title });
     // BL-64: the run list last, so its last line is what to do for each skipped repo.
     log(`Finished.\n\nSummary\n${modelSummary([res])}\n${runListSummary(res)}`);
     return;
   }
-  const sums = await runAll({ config, runClaude: claudeRunner(config, log, exec), log });
+  const sums = await runAll({ config, runClaude: claudeRunner(config, log, exec), log, title });
+  title(sums.some((s) => s.limit) ? 'Runner: stopped' : 'Runner: finished');
   log(`Finished.\n\nSummary\n${summaryText(sums)}\n${modelSummary(sums)}`);
 }
 

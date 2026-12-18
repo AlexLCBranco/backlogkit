@@ -7,7 +7,9 @@
 // BL-54: `--help` prints a help text (STUB_HELP=old: one with no --model / --effort). The model check's tiny session
 // (prompt "Reply with the word OK.") answers OK, or is refused when --model is STUB_REFUSE_MODEL.
 // STUB_REPORT says which model the session's JSON names: unset = none, "asked" = the --model it got, else that name.
-import { appendFileSync, readFileSync, writeFileSync } from 'node:fs'
+// BL-66: with --output-format stream-json (a build session) it streams like claude: an init line, STUB_STEPS step
+// lines (default 2) STUB_STEP_MS apart, then it is quiet for STUB_QUIET_MS before its answer (the result line).
+import { appendFileSync, readFileSync, writeFileSync, writeSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 
 const prompt = process.argv[process.argv.length - 1]
@@ -27,6 +29,19 @@ if (args.includes('--help')) {
 }
 const report = process.env.STUB_REPORT === 'asked' ? flag('--model') : process.env.STUB_REPORT
 const usage = report ? { modelUsage: { [report]: { canonicalModel: report, costUSD: 0 } } } : {}
+const stream = flag('--output-format') === 'stream-json'
+const sleep = (ms) => ms > 0 && Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
+const say = (o) => writeSync(1, `${JSON.stringify(o)}\n`)
+const out = (o) => (stream ? say({ ...o, type: 'result' }) : console.log(JSON.stringify(o)))
+if (stream && prompt !== 'Reply with the word OK.') {
+  say({ type: 'system', subtype: 'init', model: flag('--model') ?? 'stub' })
+  const steps = Number(process.env.STUB_STEPS ?? 2)
+  for (let i = 1; i <= steps; i++) {
+    sleep(Number(process.env.STUB_STEP_MS ?? 0))
+    say({ type: 'assistant', message: { content: [{ type: 'text', text: `Step ${i}.` }] } })
+  }
+  sleep(Number(process.env.STUB_QUIET_MS ?? 0))
+}
 if (prompt === 'Reply with the word OK.') {
   if (flag('--model') && flag('--model') === process.env.STUB_REFUSE_MODEL) {
     console.log(JSON.stringify({ type: 'result', is_error: true, modelUsage: {}, result: `There's an issue with the selected model (${flag('--model')}). It may not exist or you may not have access to it.` }))
@@ -40,11 +55,11 @@ const ids = says.match(/\b[A-Z]{1,4}-\d+\b/g) ?? []
 const skip = (process.env.STUB_SKIP ?? '').split(',').filter(Boolean)
 const mode = ids.some((i) => skip.includes(i)) ? 'nothing' : (process.env.STUB_MODE ?? 'ship')
 if (mode === 'limit') {
-  console.log(JSON.stringify({ type: 'result', is_error: true, result: "Claude AI usage limit reached. You've hit your limit · resets 5pm" }))
+  out({ type: 'result', is_error: true, result: "Claude AI usage limit reached. You've hit your limit · resets 5pm" })
   process.exit(1)
 }
 if (mode === 'nothing') {
-  console.log(JSON.stringify({ type: 'result', is_error: false, result: 'Backlog is empty. I built nothing.', ...usage }))
+  out({ type: 'result', is_error: false, result: 'Backlog is empty. I built nothing.', ...usage })
   process.exit(0)
 }
 let backlog = readFileSync('FEATURE_BACKLOG.md', 'utf8').replace(/\r\n/g, '\n') // BL-65: a rebase may check files out with CRLF
@@ -67,4 +82,4 @@ execFileSync('git', ['commit', '-qam', `ship ${ids.join(' ')}`])
 // BL-65: main may have moved since the folder was last pulled (a cut-off batch's folder is not pulled first)
 execFileSync('git', ['pull', '-q', '--rebase', 'origin', 'main'])
 execFileSync('git', ['push', '-q', 'origin', 'main'])
-console.log(JSON.stringify({ type: 'result', is_error: false, result: `Built ${ids.join(', ')} (v${version}).`, ...usage }))
+out({ type: 'result', is_error: false, result: `Built ${ids.join(', ')} (v${version}).`, ...usage })

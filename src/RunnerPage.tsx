@@ -4,7 +4,7 @@
 // guess. News comes from the App's once-a-minute ask while the runner works (no request of its own). Maths: runProgress.ts.
 import { useEffect, useState } from 'react';
 import type { Data } from './types';
-import { cutOffSentence, endedSentence, runningSentence, staleSentence, when } from './runStatus';
+import { cutOffSentence, endedSentence, lifeNote, lifeSentence, runningSentence, staleSentence, when } from './runStatus';
 import { runProgress, type ProgressRow } from './runProgress';
 import { StartButton } from './RunListBox';
 import { CopyButton } from './CopyButton';
@@ -12,6 +12,8 @@ import { INSTALL_COMMAND, START_HOW } from './pcCheck';
 
 export const RUNNER_NEVER = 'The runner has not run yet.';
 export const RUNNER_HOW = 'The runner tells this page only when a batch starts and when it ends. In between, the bars move by the clock and the time guesses, not by what the chat is really doing.';
+/** BL-66: a runner that also saves every 10 min while a batch builds. */
+export const RUNNER_HOW_SAVES = (every: number) => `The runner tells this page when a batch starts, every ${every} min while it builds, and when it ends. In between, the bars move by the clock and the time guesses, not by what the chat is really doing.`;
 export const RUNNER_COUNT_ONLY = 'This run has no time guesses, so the bar counts batches only.';
 export const RUNNER_OVER = 'Over the guess is not an error: the guess was too short.';
 
@@ -72,6 +74,12 @@ export function RunnerPage({ data, now: fixed }: { data: Data; now?: Date }) {
   return (
     <section className="runner-page" data-testid="runner-page" data-phase={p.phase}>
       <p className={`runner-said runner-said-${p.phase.replace(' ', '-')}`} data-testid="runner-said" role="status">{said}</p>
+      {/* BL-66: is it working, stuck or gone: the last sign of life from the runner's 10-min saves. */}
+      {p.phase === 'running' && lifeSentence(status, now) && (
+        <p className="runner-life" data-testid="runner-life">
+          {lifeSentence(status, now)} <span className="muted" data-testid="runner-life-note">{lifeNote(status)}</span>
+        </p>
+      )}
       {/* BL-65: a cut-off run comes with the button that goes on. */}
       {p.phase === 'cut off' && data.runnerCheck?.button && (
         <p className="runner-start">
@@ -90,7 +98,7 @@ export function RunnerPage({ data, now: fixed }: { data: Data; now?: Date }) {
         ))}
       </ol>
       <p className="muted runner-how" data-testid="runner-how">
-        {RUNNER_HOW}
+        {status.saveEveryMinutes ? RUNNER_HOW_SAVES(status.saveEveryMinutes) : RUNNER_HOW}
         {p.mode === 'count' && <> {RUNNER_COUNT_ONLY}</>}
         {overAny && <> {RUNNER_OVER}</>}
       </p>

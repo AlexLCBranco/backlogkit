@@ -9,25 +9,6 @@ results in one line). Everything automatable is tested automatically; no manual 
 
 ## Ready
 
-### BL-66 — Build runner: you can always tell whether it is working, stuck or gone
-**In short:** The runner's window and BacklogKit say every few minutes what is being built, for how long, and when Claude last did something, so "is it frozen?" always has a plain answer.
-**Batch:** Q
-
-From the owner (2026-12-17): "its just difficult sometimes to figure out if its frozen or not or if its even running". Today the runner prints and reports only when a run starts, a batch starts, a batch ends and the run ends; during a batch (often 20–60 min) the window is silent, and BacklogKit says "No word from the runner" only after the session time limit + 10 min (190 min by default).
-
-What changes:
-1. The session's output is read as it comes (Claude Code's streaming output instead of one answer at the end), so the runner knows when Claude last did a step. The session's final words, model check and everything that reads the end result keep working as today.
-2. Every 5 min during a batch the window prints one line: `[13:40] Still building gauntlet · Batch R (GT-66): 27 min so far. Claude's last step: 40 s ago.`
-3. The window's title (taskbar) shows `Runner: gauntlet · Batch R · 27 min` while a batch builds, and `Runner: finished` / `Runner: stopped` at the end.
-4. After 15 min with no step from Claude, the window prints once: `No step from Claude for 15 min. It may be stuck, or running a long test. The runner does not stop it; the session time limit (180 min) still does.` Warn only: the runner never stops a session for being quiet.
-5. Every 10 min during a batch the runner saves `RUNNER_STATUS.md` again with a "last sign of life" time and the minutes so far (same file, so no redeploy and no extra site requests: the page's existing once-a-minute check picks it up). The Run list box and the Runner page show `Building gauntlet · Batch R · 27 min so far · last sign of life 4 min ago`, and say plainly it is the runner's last report, not a live view.
-6. BacklogKit's "No word from the runner since …" shows after 25 min with no report (two missed 10-min saves plus room), not after 190 min. Its sentence keeps the fix: if the runner's window is gone, start it again.
-
-Cost (owner asked): no extra Claude usage, no extra Vercel requests or builds; about 6 small commits an hour to this repo's `main` while a run goes.
-
-Tests (automatic): stand-in claude that streams steps then goes quiet: the 5-min line, the title text, the 15-min warning printed once and the session not stopped (short times in tests); final words and model check still read from the streamed output; the status save every 10 min with last sign of life; the site shows the "so far · last sign of life" line and the 25-min "No word" sentence, and an old status file without the new fields still shows as today.
-**Estimate:** build ~30–45 min · suite ~5 min
-
 ### BL-67 — Runner page: a batch that stopped no longer reads as "the runner stopped"
 **In short:** A batch that did not finish says "this batch stopped, the runner went on", names the items that were not built, and shows the question waiting on you, instead of a bare "stopped" and a cut-off sentence.
 **Batch:** R

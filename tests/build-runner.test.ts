@@ -9,6 +9,7 @@ import { parseRunList } from '../lib/run-list.mjs';
 import { SELF_REFUSAL } from '../src/runList';
 import { RUN_LIST_EMPTY, checkModelPart, dryRunList, fileList, lastLine, pcCheck, runList, runListSummary } from '../scripts/build-runner';
 import { BUTTON_SCHEME, buttonCommand, buttonRegistered, buttonSetUp, installButton, removeButton, runLock, runnerCmd } from '../scripts/build-runner';
+import { END_FILE, agoText, buildingTitle, finalResult, modelUsed, quietLine, stillBuildingLine } from '../scripts/build-runner';
 import { CUT_OFF_TEXT, bootTime, findCutOff, leftOver, lockText, readLock, type CutOff } from '../scripts/build-runner';
 import { cutOffStatus, runnerStatusText, type RunnerStatus } from '../lib/runner-status.mjs';
 import { parseRunnerCheck, runnerCheckText } from '../lib/runner-check.mjs';
@@ -164,7 +165,7 @@ describe('build runner dry run', () => {
 
 describe('build runner pieces', () => {
   it('starts claude unattended, approving by itself, never waiting for a person', () => {
-    expect(claudeArgs('Build the backlog.')).toEqual(['--print', '--output-format', 'json', '--permission-mode', 'auto', '--permission-prompts', 'none', 'Build the backlog.']);
+    expect(claudeArgs('Build the backlog.')).toEqual(['--print', '--output-format', 'stream-json', '--verbose', '--permission-mode', 'auto', '--permission-prompts', 'none', 'Build the backlog.']);
   });
   it('knows the usage-limit messages', () => {
     expect(saysLimit('Claude AI usage limit reached|1734278400')).toBe(true);
@@ -211,7 +212,7 @@ describe('build runner model (BL-54)', () => {
   });
 
   it('passes --model and --effort when the config sets them, and neither when it does not', () => {
-    expect(claudeArgs('Go.', 'auto', { model: 'claude-opus-5-5', effort: 'Medium' })).toEqual(['--print', '--output-format', 'json', '--permission-mode', 'auto', '--permission-prompts', 'none', '--model', 'claude-opus-5-5', '--effort', 'medium', 'Go.']);
+    expect(claudeArgs('Go.', 'auto', { model: 'claude-opus-5-5', effort: 'Medium' })).toEqual(['--print', '--output-format', 'stream-json', '--verbose', '--permission-mode', 'auto', '--permission-prompts', 'none', '--model', 'claude-opus-5-5', '--effort', 'medium', 'Go.']);
     expect(claudeArgs('Go.', 'auto', {})).not.toContain('--model');
     expect(claudeArgs('Go.', 'auto', {})).not.toContain('--effort');
   });
@@ -997,5 +998,96 @@ describe('build runner: after a cut-off (BL-65)', () => {
     const told = promptsNow().filter((p) => p.args.at(-1) !== 'Reply with the word OK.').map((p) => p.args.at(-1)!);
     expect(told[0]!.startsWith(CUT_OFF_TEXT)).toBe(true);
     expect(told[1]!.startsWith(CUT_OFF_TEXT)).toBe(false);
+    // BL-66: the run's last word for the window's title, left next to the run lock for build-runner.cmd
+    expect(readFileSync(join(root, END_FILE), 'utf8')).toBe('finished');
   }, 180_000);
+});
+
+// ---- BL-66: working, stuck or gone ----
+
+describe('build runner: is it working, stuck or gone (BL-66)', () => {
+  const stream = (...events: object[]) => events.map((e) => JSON.stringify(e)).join('\n') + '\n';
+  const STEP = (text: string) => ({ type: 'assistant', message: { content: [{ type: 'text', text }] } });
+
+  it('reads the final words and the model from the streamed output', () => {
+    const out = stream({ type: 'system', subtype: 'init' }, STEP('Working.'), { type: 'result', is_error: false, result: 'Built X-1 (v1.2.0).', modelUsage: { 'claude-opus-5-5': { canonicalModel: 'claude-opus-5-5' } } });
+    expect(finalResult(out)?.result).toBe('Built X-1 (v1.2.0).');
+    expect(sessionWords(out)).toBe('Built X-1 (v1.2.0).');
+    expect(modelUsed({ model: 'claude-opus-5-5' }, out)).toEqual({ text: 'model used: Opus 5.5', used: ['claude-opus-5-5'], warning: null });
+    expect(modelUsed({ model: 'claude-opus-5-5' }, stream({ type: 'result', result: 'x', modelUsage: { 'claude-sonnet-5-5': {} } })).warning).toBe('Warning: it was asked to run on Opus 5.5 but ran on Sonnet 5.5.');
+    expect(saysLimit(sessionWords(stream(STEP('a'), { type: 'result', is_error: true, result: "You've hit your limit · resets 5pm" })))).toBe(true);
+    // a stream stopped before its end (the time limit): its last words are its last text message
+    expect(sessionWords(stream({ type: 'system' }, STEP('First.'), STEP('Running the suite.'), { type: 'user', message: { content: [] } }))).toBe('Running the suite.');
+    expect(finalResult('plain text')).toBeNull();
+    expect(sessionWords('{"type":"result","result":"Built X-1."}')).toBe('Built X-1.'); // the old one-answer output still reads
+  });
+
+  it('the window’s words', () => {
+    const b = { letter: 'R', ids: ['GT-66'] };
+    expect(stillBuildingLine('gauntlet', b, 27 * 60_000 + 5_000, 40_000)).toBe("Still building gauntlet · Batch R (GT-66): 27 min so far. Claude's last step: 40 s ago.");
+    expect(buildingTitle('gauntlet', b, 27 * 60_000)).toBe('Runner: gauntlet · Batch R · 27 min');
+    expect(buildingTitle('boardkit', { letter: null, ids: ['BD-9'] }, 0)).toBe('Runner: boardkit · BD-9 · 0 min');
+    expect(quietLine(15 * 60_000, 180)).toBe('No step from Claude for 15 min. It may be stuck, or running a long test. The runner does not stop it; the session time limit (180 min) still does.');
+    expect(agoText(3 * 60_000 + 10_000)).toBe('3 min ago');
+  });
+
+  const watched = async (mode: string, env: Record<string, string>) => {
+    const a = makeRepo('alpha', backlogOf(item('AL-1', 'A'), item('AL-2', 'B')));
+    Object.assign(process.env, { STUB_MODE: mode, STUB_REPORT: 'asked', ...env });
+    const lines: string[] = [];
+    const titles: string[] = [];
+    const texts: string[] = [];
+    const config: RunnerConfig = { repos: [{ folder: a }], claude: [process.execPath, STUB], model: 'claude-opus-5-5' };
+    try {
+      const res = await runList({ config, runClaude: claudeRunner(config, () => {}), log: (l) => lines.push(l), list: parseRunList('- alpha Batch A: AL-1\n'), status: (t) => texts.push(t), title: (t) => titles.push(t), timing: { lineMs: 400, quietMs: 1500, saveMs: 600, tickMs: 50 } });
+      return { res, lines, titles, texts };
+    } finally {
+      for (const k of ['STUB_MODE', 'STUB_REPORT', ...Object.keys(env)]) delete process.env[k];
+    }
+  };
+
+  it('a session that streams steps then goes quiet: lines every few minutes, one warning, the title, status saves; never stopped for being quiet', async () => {
+    const { res, lines, titles, texts } = await watched('ship', { STUB_STEPS: '2', STUB_STEP_MS: '50', STUB_QUIET_MS: '3500' });
+    // it was not stopped: it went on to ship
+    expect(res.entries.map((e) => e.outcome)).toEqual(['built']);
+    const still = lines.filter((l) => l.startsWith('Still building '));
+    expect(still.length).toBeGreaterThanOrEqual(2);
+    expect(still[0]).toMatch(/^Still building alpha · Batch A \(AL-1\): 0 min so far\. Claude's last step: \d+ s ago\.$/);
+    expect(lines.filter((l) => l.startsWith('No step from Claude for '))).toEqual(['No step from Claude for 0 min. It may be stuck, or running a long test. The runner does not stop it; the session time limit (180 min) still does.']);
+    // the final words and the model check still come from the streamed output
+    expect(lines.find((l) => l.includes('the session ended after'))).toMatch(/model used: Opus 5\.5\)\. It said:\nBuilt AL-1 \(v1\.0\.\d+\)\./);
+    expect(lines.some((l) => l.startsWith('Warning:'))).toBe(false);
+    // the title: what is being built and for how long, then "finished"
+    expect(titles).toContain('Runner: alpha · Batch A · 0 min');
+    expect(titles.at(-1)).toBe('Runner: finished');
+    // the status: the four moments plus saves while it builds, each with the last sign of life
+    const seen = texts.map((t) => parseRunnerStatus(t)!);
+    const building = seen.filter((st) => st.lines[0]!.state === 'building');
+    expect(building.length).toBeGreaterThanOrEqual(3); // the batch starts, then at least two saves of 0.6 s in 3.5 s of quiet
+    for (const st of building) {
+      expect(st.saveEveryMinutes).toBe(1);
+      expect(st.lastSignAt).toMatch(/^\d{4}-\d\d-\d\dT/);
+    }
+    // while quiet, the last sign of life stays at Claude's last step while the saves go on
+    // (the session's closing git output is a sign of life too, so the very last save may be newer)
+    expect(building.some((st, i) => i > 1 && st.lastSignAt === building[i - 1]!.lastSignAt)).toBe(true);
+    expect(Math.max(...building.map((st) => Date.parse(st.updatedAt) - Date.parse(st.lastSignAt!)))).toBeGreaterThanOrEqual(1000);
+    expect(texts[1]).toContain('Saved every: 1 min while a batch builds\n');
+    expect(texts[1]).toMatch(/\nLast sign of life: \d{4}-/);
+  }, 90_000);
+
+  it('a run stopped by the usage limit leaves the title at "Runner: stopped"', async () => {
+    const { titles } = await watched('limit', { STUB_STEPS: '1' });
+    expect(titles.at(-1)).toBe('Runner: stopped');
+  }, 90_000);
+
+  it('the status file keeps the new lines, and an old file without them reads as before', () => {
+    const s: RunnerStatus = { state: 'running', startedAt: '2026-12-17T13:00:00.000Z', updatedAt: '2026-12-17T13:40:00.000Z', endedAt: null, timeoutMinutes: 180, saveEveryMinutes: 10, lastSignAt: '2026-12-17T13:36:00.000Z', lines: [{ entry: { repo: 'gauntlet', letter: 'R', ids: ['GT-66'] }, state: 'building', detail: '2026-12-17T13:13:00.000Z' }] };
+    const text = runnerStatusText(s);
+    expect(text).toContain('Saved every: 10 min while a batch builds\nLast sign of life: 2026-12-17T13:36:00.000Z\n');
+    expect(parseRunnerStatus(text)).toEqual(s);
+    const old = parseRunnerStatus(text.replace(/^(Saved every|Last sign of life): .*\n/gm, ''))!;
+    expect(old.saveEveryMinutes).toBeUndefined();
+    expect(old.lastSignAt).toBeUndefined();
+  });
 });

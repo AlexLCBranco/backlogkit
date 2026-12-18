@@ -2,6 +2,29 @@
 
 Claude Code's end-of-run reports, newest first (rules: CLAUDE.md, "Feature backlog, built list and ideas").
 
+## 2026-12-17 — Batch Q: BL-66
+
+**Built** (v1.63.0): BL-66. You can always tell whether the build runner is working, stuck or gone:
+- The runner now reads Claude's output as it comes (stream-json), so it knows when Claude last did a step. The
+  session's final words and the model check are read from the end of that stream, as before.
+- While a batch builds, the window prints every 5 min: "Still building gauntlet · Batch R (GT-66): 27 min so far.
+  Claude's last step: 40 s ago." After 15 min with no step it prints once: "No step from Claude for 15 min. It may
+  be stuck, or running a long test. …" The runner never stops a session for being quiet.
+- The window's title (taskbar) shows "Runner: gauntlet · Batch R · 27 min", and "Runner: finished" / "Runner:
+  stopped" at the end (build-runner.cmd sets it after the run, from a word the runner leaves in .git).
+- Every 10 min during a batch RUNNER_STATUS.md is saved again with "Last sign of life". The Run list box and the
+  Runner page show "Building gauntlet · Batch R · 27 min so far · last sign of life 4 min ago." and say it is the
+  runner's last report, not a live view. "No word from the runner since …" now shows after 25 min with no report;
+  an old status file still waits 190 min, as before.
+
+**Tests:** all automated: a stand-in claude that streams steps then goes quiet (5-min line, one warning, title,
+not stopped, status saves with the last sign of life, final words and model from the stream), the usage limit
+leaving "Runner: stopped", the status file round trip, and page tests for both pages (new line, 25-min "No word",
+old file as before). Full local suite: 539 unit + 120 Playwright passed (6.5 min).
+**Not tested automatically:** the real window title on your PC (Windows sets it; the tests check the text the
+runner gives it). You will see it on the next run.
+**Blocked:** none. **Ideas added:** none. **Batches still waiting:** Batch R (BL-67).
+
 ## 2026-12-17 — Batch P: BL-65
 
 **Built** (v1.62.0): BL-65. After a power cut (or the runner's window closed by hand), starting the runner again

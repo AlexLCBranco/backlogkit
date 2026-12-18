@@ -29,13 +29,43 @@ export function when(isoTime: string, now = new Date()): string {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${hm(d)}`;
 }
 
-/** running: a recent "running" report; stale: "running" but older than the session time limit + 10 min; ended. */
+/**
+ * How old a "running" report may be before the box says "no word since". BL-66: a runner that saves every 10 min while
+ * a batch builds: two missed saves plus 5 min (25 min). An old runner (no saves between): the session time limit + 10 min.
+ */
+export const staleMinutes = (s: Pick<RunnerStatus, 'timeoutMinutes' | 'saveEveryMinutes'>) =>
+  s.saveEveryMinutes ? 2 * s.saveEveryMinutes + 5 : s.timeoutMinutes + STALE_EXTRA_MINUTES;
+
+/** running: a recent "running" report; stale: "running" but older than staleMinutes; ended. */
 export function runPhase(s: RunnerStatus, now = new Date()): RunPhase {
   if (s.state === 'ended') return 'ended';
   if (s.state === 'cut off') return 'cut off'; // BL-65
   const age = now.getTime() - new Date(s.updatedAt).getTime();
-  return age > (s.timeoutMinutes + STALE_EXTRA_MINUTES) * 60_000 ? 'stale' : 'running';
+  return age > staleMinutes(s) * 60_000 ? 'stale' : 'running';
 }
+
+const minutesAgo = (iso: string, now: Date) => Math.max(0, Math.floor((now.getTime() - Date.parse(iso)) / 60_000));
+/** "just now", "1 min ago", "4 min ago". */
+const agoWords = (iso: string, now: Date) => {
+  const m = minutesAgo(iso, now);
+  return m < 1 ? 'just now' : `${m} min ago`;
+};
+
+/**
+ * BL-66: "Building gauntlet · Batch R · 27 min so far · last sign of life 4 min ago." while a batch builds; null for a
+ * runner that does not save between (an old status file) or when nothing is being built.
+ */
+export function lifeSentence(s: RunnerStatus, now = new Date()): string | null {
+  if (s.state !== 'running' || !s.lastSignAt || !s.saveEveryMinutes) return null;
+  const l = s.lines.find((x) => x.state === 'building');
+  if (!l) return null;
+  const so = l.detail && !Number.isNaN(Date.parse(l.detail)) ? ` · ${minutesAgo(l.detail, now)} min so far` : '';
+  return `Building ${l.entry.letter ? `${l.entry.repo} · Batch ${l.entry.letter}` : lineName(l.entry)}${so} · last sign of life ${agoWords(s.lastSignAt, now)}.`;
+}
+
+/** BL-66: said right after lifeSentence: what "last sign of life" is, and that it is not live. */
+export const lifeNote = (s: Pick<RunnerStatus, 'saveEveryMinutes'>) =>
+  `This is the runner's last report, not a live view: it saves one every ${s.saveEveryMinutes ?? 10} min while a batch builds. "Last sign of life" is when Claude last did a step.`;
 
 /** "footykit Batch J", or "boardkit BD-9". */
 export const lineName = (e: RunEntry) => (e.letter ? `${e.repo} Batch ${e.letter}` : `${e.repo} ${e.ids[0] ?? ''}`);

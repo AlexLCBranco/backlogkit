@@ -176,6 +176,20 @@ test.describe('The Runner page (BL-63)', () => {
     await expect(page.getByTestId('runner-page').getByTestId('run-start-button')).toBeVisible();
   });
 
+  test('BL-66: the last sign of life under the top line, said to be the runner’s last report; an old file shows none', async ({ page }) => {
+    let text = runnerStatusText(running({ saveEveryMinutes: 10, updatedAt: iso('02:20'), lastSignAt: iso('02:26') }));
+    await site(page, () => ({ 'RUNNER_STATUS.md': text }));
+    await page.goto('/#/run');
+    await expect(page.getByTestId('runner-life')).toContainText('Building alpha · Batch B · 30 min so far · last sign of life 4 min ago.');
+    await expect(page.getByTestId('runner-life-note')).toContainText("This is the runner's last report, not a live view");
+    await expect(page.getByTestId('runner-how')).toContainText('The runner tells this page when a batch starts, every 10 min while it builds, and when it ends.');
+    text = runnerStatusText(running());
+    await page.reload();
+    await expect(page.getByTestId('runner-said')).toBeVisible();
+    await expect(page.getByTestId('runner-life')).toHaveCount(0);
+    await expect(page.getByTestId('runner-how')).toContainText('The runner tells this page only when a batch starts and when it ends.');
+  });
+
   test('phone width: rows stack, bars full width, no sideways scroll', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await site(page, () => ({ 'RUNNER_STATUS.md': runnerStatusText(running()) }));

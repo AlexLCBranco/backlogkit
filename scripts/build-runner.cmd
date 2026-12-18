@@ -6,5 +6,11 @@ rem --install-button (BL-59): once, sets up the "Start the runner" button in Bac
 rem Only one run at a time: a second start while a run is going starts nothing and says "A run is already going."
 rem --dry-run: only show what it would build. --all: every buildable batch of every repo, in the site's order (--parallel: repos side by side).
 cd /d "%~dp0.."
+rem BL-66: the window's title says "Runner: finished" or "Runner: stopped" at the end (the runner leaves the word in .git).
+del ".git\backlogkit-runner-end.txt" 2>nul
 call npx tsx scripts/build-runner.ts %*
+set "RUNNER_END=finished"
+if errorlevel 1 set "RUNNER_END=stopped"
+if exist ".git\backlogkit-runner-end.txt" set /p RUNNER_END=<".git\backlogkit-runner-end.txt"
+title Runner: %RUNNER_END%
 pause

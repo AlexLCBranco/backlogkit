@@ -5,6 +5,8 @@ export type LineState = 'waiting' | 'building' | 'built' | 'stopped' | 'skipped'
 export const RUN_STATES: RunnerStatus['state'][]
 /** BL-65: 'continued after a cut-off' */
 export const CONTINUED: string
+/** BL-66: 10 */
+export const SAVE_EVERY_MINUTES: number
 export const LINE_STATES: LineState[]
 export interface StatusLine {
   entry: RunEntry
@@ -26,6 +28,10 @@ export interface RunnerStatus {
   updatedAt: string
   endedAt: string | null
   timeoutMinutes: number
+  /** BL-66: the runner saves the file this often while a batch builds; missing = an old runner (no saves between). */
+  saveEveryMinutes?: number
+  /** BL-66: when Claude last did a step in the session being built (ISO), as of the last save; missing = an old runner. */
+  lastSignAt?: string
   lines: StatusLine[]
 }
 export function scrub(text: string | null | undefined): string

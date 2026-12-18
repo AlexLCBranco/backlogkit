@@ -108,6 +108,27 @@ test.describe('The runner’s run in the Run list box (BL-62)', () => {
     await expect(box(page).getByTestId('run-status')).toContainText('The runner is working');
   });
 
+  test('BL-66: a runner that saves every 10 min: what is being built, for how long, the last sign of life; "no word" after 25 min', async ({ page }) => {
+    const s: RunnerStatus = { ...running(2), timeoutMinutes: 180, saveEveryMinutes: 10, lastSignAt: ago(4) };
+    s.lines[1] = { ...s.lines[1]!, detail: ago(27) };
+    let text = runnerStatusText(s);
+    await site(page, () => ({ 'RUNNER_STATUS.md': text, 'RUNNER_CHECK.md': check(true, ago(31)) }));
+    await page.goto('/');
+    await expect(box(page).getByTestId('run-life')).toContainText('Building alpha · Batch B · 27 min so far · last sign of life 4 min ago.');
+    await expect(box(page).getByTestId('run-life-note')).toHaveText('This is the runner\'s last report, not a live view: it saves one every 10 min while a batch builds. "Last sign of life" is when Claude last did a step.');
+    // no report for 26 min: no word, with the Start button
+    text = runnerStatusText({ ...s, updatedAt: ago(26) });
+    await page.reload();
+    await expect(box(page).getByTestId('run-status')).toHaveText(`No word from the runner since ${hm(ago(26))}. It may have been closed. If its window is gone, start it again.`);
+    await expect(box(page).getByTestId('run-start-button')).toBeVisible();
+    await expect(box(page).getByTestId('run-life')).toHaveCount(0);
+    // an old status file (no saves between) 26 min old: still working, as before, with no such line
+    text = runnerStatusText({ ...running(26), timeoutMinutes: 180 });
+    await page.reload();
+    await expect(box(page).getByTestId('run-status')).toContainText('The runner is working: batch 2 of 3');
+    await expect(box(page).getByTestId('run-life')).toHaveCount(0);
+  });
+
   test('no status file: the box is as before', async ({ page }) => {
     await site(page, () => ({}));
     await page.goto('/');

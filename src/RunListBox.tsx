@@ -11,7 +11,7 @@ import type { Data } from './types';
 import type { SortKey } from './sort';
 import { codeIndex } from './waits';
 import type { RunEntry } from '../lib/run-list.mjs';
-import { RUN_EDITS_LATER, RUN_HIDDEN_KEY, cutOffSentence, endedSentence, lineMark, runPhase, runningSentence, staleSentence, type LineMark } from './runStatus';
+import { RUN_EDITS_LATER, RUN_HIDDEN_KEY, cutOffSentence, endedSentence, lifeNote, lifeSentence, lineMark, runPhase, runningSentence, staleSentence, type LineMark } from './runStatus';
 import {
   NOT_ON_RUN_LIST,
   RUN_CANT_PROMISE,
@@ -171,7 +171,14 @@ export function RunListBox() {
       {running && status ? (
         // BL-62: while the runner reports it is working, its words replace "If you start the runner now…" and Start.
         <p className="run-now run-working" data-testid="run-working" title="The runner's last report, not live">
-          <span data-testid="run-status">{runningSentence(status)}</span> <SeeBars />
+          <span data-testid="run-status">{runningSentence(status)}</span>{' '}
+          {/* BL-66: what is being built, for how long, and when Claude last did a step (from the runner's 10-min saves). */}
+          {lifeSentence(status) && (
+            <span className="run-life" data-testid="run-life">
+              {lifeSentence(status)} <span className="muted" data-testid="run-life-note">{lifeNote(status)}</span>
+            </span>
+          )}{' '}
+          <SeeBars />
         </p>
       ) : (
       <p className={`run-now${views.some((v) => v.state === 'ready' || freedBy.has(v.key)) ? '' : ' run-now-none'}`}>
