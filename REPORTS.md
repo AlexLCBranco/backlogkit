@@ -2,6 +2,19 @@
 
 Claude Code's end-of-run reports, newest first (rules: CLAUDE.md, "Feature backlog, built list and ideas").
 
+## 2026-12-18 — Batch A: BL-70
+
+**Built** (v1.67.0): in an answer box, Enter sends the answer, and the button says "Send" instead of "Save".
+- Shift+Enter makes a new line. Enter on an empty box says "Type an answer first."
+- While an answer is sending, a second Enter does nothing. A key held down sends only once.
+- The same box opens after "Unstick", so it works there too.
+- Esc did not close the box before, so it still does not; "Cancel" does.
+- New lines are for typing only: the saved answer is put on one line in the repo's list, as before.
+
+**Tests:** full local suite: 550 unit + 128 Playwright passed, 3 skipped (the live-site ones) (6.8 min). The new test fails on the old code.
+**To test by hand:** nothing.
+**Still waiting:** Batch C (BL-72).
+
 ## 2026-12-18 — Batch B: BL-71
 
 **Built** (v1.66.1): the runner's and the site's saves of the Run list, the PC check and the run status no longer create

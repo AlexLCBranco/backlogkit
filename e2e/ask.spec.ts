@@ -67,10 +67,58 @@ test.describe('Answer these: the question, and only real questions (BL-42)', () 
     const q3 = card.getByTestId('question').nth(1);
     await q3.getByTestId('answer').click();
     await q3.getByLabel('Answer for GT-24, question 2').fill('No, never freeze.');
-    await q3.getByRole('button', { name: 'Save' }).click();
+    await q3.getByRole('button', { name: 'Send' }).click();
     await expect(card.getByTestId('row-why')).toHaveText('Asks you 2 things');
     await expect(card.getByTestId('question').getByTestId('blocked-note')).toHaveText([GT24_Q1, GT24_Q4]);
     expect(sent).toEqual([{ action: 'answer', repo: 'gauntlet', id: 'GT-24', answer: 'No, never freeze.', question: GT24_Q3 }]);
     expect(backlog).toContain(`**Answered (2026-12-09):** ${GT24_Q3} → No, never freeze.`);
+  });
+
+  test('Enter sends the answer once, Shift+Enter makes a new line, an empty Enter asks for an answer (BL-70)', async ({ page }) => {
+    const sent: { answer: string }[] = [];
+    let release = () => {};
+    const held = new Promise<void>((done) => (release = done));
+    const data = { ...(await waitData(ASK_FILES)), canMove: true };
+    await page.route('**/api/projects', (r) => r.fulfill({ json: data }));
+    await page.route('**/api/move', async (r) => {
+      const body = r.request().postDataJSON();
+      if (body.action === 'check') return r.fulfill({ json: { ok: true } });
+      sent.push(body);
+      await held; // still sending until the test says so
+      const backlog = answerBlocked({ backlog: GT_BACKLOG, id: body.id, answer: body.answer, date: '2026-12-18', question: body.question }).backlog;
+      const after = await waitData({ ...ASK_FILES, gauntlet: { ...ASK_FILES.gauntlet, 'FEATURE_BACKLOG.md': backlog } });
+      return r.fulfill({ json: { ok: true, message: 'ok', updates: [after.projects.find((p: { repo: string }) => p.repo === 'gauntlet')!] } });
+    });
+    await page.goto('/');
+    await page.getByTestId('owner').click();
+    await page.getByLabel('Owner password').fill('pw-e2e');
+    await page.getByRole('button', { name: 'Unlock' }).click();
+
+    const card = page.getByTestId('turn-answer').getByTestId('stuck-card');
+    const q3 = card.getByTestId('question').nth(1);
+    await q3.getByTestId('answer').click();
+    const form = q3.getByTestId('answer-form');
+    await expect(form.getByRole('button')).toHaveText(['Send', 'Cancel']);
+    const box = q3.getByLabel('Answer for GT-24, question 2');
+    await expect(box).toBeFocused();
+
+    await box.press('Enter');
+    await expect(q3.getByTestId('answer-error')).toHaveText('Type an answer first.');
+    await expect(box).toHaveValue('');
+    expect(sent).toEqual([]);
+
+    await box.pressSequentially('No.');
+    await box.press('Shift+Enter');
+    await box.pressSequentially('Never freeze.');
+    await expect(box).toHaveValue('No.\nNever freeze.');
+    expect(sent).toEqual([]);
+
+    await box.press('Enter');
+    await box.press('Enter'); // still sending: nothing more goes out
+    await expect(form.getByRole('button').first()).toBeDisabled();
+    await expect(box).toHaveValue('No.\nNever freeze.');
+    release();
+    await expect(card.getByTestId('row-why')).toHaveText('Asks you 2 things');
+    expect(sent.map((s) => s.answer)).toEqual(['No.\nNever freeze.']);
   });
 });

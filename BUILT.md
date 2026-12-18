@@ -2,9 +2,11 @@
 
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 New entries name their backlog ID (see CLAUDE.md, "Feature backlog, built list and ideas").
-Suite time: last ~6.7 min (2026-12-18) · longest ~6.8 min (2026-12-17)
+Suite time: last ~6.8 min (2026-12-18) · longest ~6.8 min (2026-12-17)
 
 ## 2026-12-18
+- BL-70 — Answer box: Enter sends, and the button says "Send" (v1.67.0) (took 1 min, suite 6.8 min)
+  In "Your turn", Enter in an answer box sends your answer once, Shift+Enter makes a new line, and the button is called "Send" instead of "Save" (also after "Unstick").
 - BL-71 — The build runner's status saves stop using up Vercel's deployments (v1.66.1) (took 11 min, suite 6.7 min)
   Nothing looks different: the Run list, the PC check and the runner's status are now kept on their own branch on GitHub, so saving them no longer counts against Vercel's 100 deployments a day.
 - BL-69 — Runner page: hover a line to see what its items are (v1.66.0) (took 1 min, suite 6.3 min)

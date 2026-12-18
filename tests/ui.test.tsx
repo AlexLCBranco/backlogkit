@@ -546,16 +546,16 @@ describe('one-click moves (BL-11)', () => {
     expect(screen.getAllByTestId('blocked-note')).toHaveLength(2);
   });
 
-  it('Answer: empty Save is refused inline; Save sends the answer; Cancel closes (BL-16)', async () => {
+  it('Answer: empty Send is refused inline; Send sends the answer; Cancel closes (BL-16)', async () => {
     const { o, moves } = owner();
     showAs(o, '#/');
     const card = within(turn()).getAllByTestId('stuck-card')[0]!;
     fireEvent.click(within(card).getByTestId('answer'));
-    fireEvent.click(within(card).getByRole('button', { name: 'Save' }));
+    fireEvent.click(within(card).getByRole('button', { name: 'Send' }));
     expect(within(card).getByTestId('answer-error').textContent).toBe('Type an answer first.');
     expect(moves).toEqual([]);
     fireEvent.change(within(card).getByLabelText('Answer for DM-2'), { target: { value: 'Blue.' } });
-    fireEvent.click(within(card).getByRole('button', { name: 'Save' }));
+    fireEvent.click(within(card).getByRole('button', { name: 'Send' }));
     await waitFor(() => expect(moves).toEqual([{ action: 'answer', repo: 'demo', id: 'DM-2', answer: 'Blue.' }]));
     fireEvent.click(within(card).getByRole('button', { name: 'Cancel' }));
     expect(within(card).queryByTestId('answer-form')).toBeNull();
@@ -566,7 +566,7 @@ describe('one-click moves (BL-11)', () => {
     const card = within(turn()).getAllByTestId('stuck-card')[0]!;
     fireEvent.click(within(card).getByTestId('answer'));
     fireEvent.change(within(card).getByLabelText('Answer for DM-2'), { target: { value: 'x' } });
-    fireEvent.click(within(card).getByRole('button', { name: 'Save' }));
+    fireEvent.click(within(card).getByRole('button', { name: 'Send' }));
     expect((await within(card).findByTestId('answer-error')).textContent).toBe('Already answered — reload');
   });
 
@@ -732,7 +732,7 @@ describe('a clearer Stuck section (BL-24, was BL-21)', () => {
     expect(within(screen.getByTestId('stuck-group-ready')).getAllByTestId('answer-locked').map((n) => n.textContent)).toEqual(['Unlock as owner to unstick', 'Unlock as owner to unstick']);
     expect(within(turn()).getByTestId('answer-locked').textContent).toBe('Unlock as owner to answer');
   });
-  it('Unstick opens the answer box already filled in; it can be edited; Save sends it as the answer', async () => {
+  it('Unstick opens the answer box already filled in; it can be edited; Send sends it as the answer', async () => {
     const { o, moves } = ownerOf();
     showWait('#/', wd, o);
     const card = within(screen.getByTestId('stuck-group-ready')).getAllByTestId('stuck-card')[1]!;
@@ -740,7 +740,7 @@ describe('a clearer Stuck section (BL-24, was BL-21)', () => {
     const box = within(card).getByLabelText('Answer for FK-62') as HTMLTextAreaElement;
     expect(box.value).toBe('Everything it waited for is built: HT-1 (halftime, 2026-11-20), HT-3 (halftime, 2026-11-18).');
     fireEvent.change(box, { target: { value: box.value + ' Go.' } });
-    fireEvent.click(within(card).getByRole('button', { name: 'Save' }));
+    fireEvent.click(within(card).getByRole('button', { name: 'Send' }));
     await waitFor(() =>
       expect(moves).toEqual([{ action: 'answer', repo: 'footy', id: 'FK-62', answer: 'Everything it waited for is built: HT-1 (halftime, 2026-11-20), HT-3 (halftime, 2026-11-18). Go.' }]),
     );

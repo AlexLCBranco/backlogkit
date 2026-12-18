@@ -45,7 +45,7 @@ describe('"Answer these" (BL-42)', () => {
     expect(within(card).getByTestId('ask').textContent).not.toContain('should football cards hover');
     expect(within(card).getByTestId('checklist').textContent).toContain('GT-25');
   });
-  it('each question has its own Answer box; Save sends that question only', async () => {
+  it('each question has its own Answer box; Send sends that question only', async () => {
     const { o, moves } = ownerOf();
     show(o);
     const qs = within(answers()).getAllByTestId('question');
@@ -53,7 +53,7 @@ describe('"Answer these" (BL-42)', () => {
     fireEvent.click(within(qs[1]!).getByTestId('answer'));
     expect(within(answers()).getAllByTestId('answer-form')).toHaveLength(1);
     fireEvent.change(within(qs[1]!).getByLabelText('Answer for GT-24, question 2'), { target: { value: 'No.' } });
-    fireEvent.click(within(qs[1]!).getByRole('button', { name: 'Save' }));
+    fireEvent.click(within(qs[1]!).getByRole('button', { name: 'Send' }));
     await waitFor(() => expect(moves).toEqual([{ action: 'answer', repo: 'gauntlet', id: 'GT-24', answer: 'No.', question: GT24_Q3 }]));
   });
   it('locked: how to answer is said once, not once per question', () => {

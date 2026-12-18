@@ -601,14 +601,14 @@ test.describe('mocked GitHub', () => {
     // The full note is still there when the card is opened.
     await gt14.locator('summary').click();
     await expect(gt14.getByTestId('original-note')).toHaveText('Original note: waits for footykit FK-76.');
-    // Locked, then unlocked: Unstick opens the box already filled in; Save; GT-14 moves to Will be built next.
+    // Locked, then unlocked: Unstick opens the box already filled in; Send; GT-14 moves to Will be built next.
     await expect(gt14.getByTestId('answer-locked')).toHaveText('Unlock as owner to unstick');
     await page.getByTestId('owner').click();
     await page.getByLabel('Owner password').fill('pw-e2e');
     await page.getByRole('button', { name: 'Unlock' }).click();
     await gt14.getByTestId('unstick').click();
     await expect(gt14.getByLabel('Answer for GT-14')).toHaveValue('Everything it waited for is built: FK-76 (footykit, 2026-11-21).');
-    await gt14.getByRole('button', { name: 'Save' }).click();
+    await gt14.getByRole('button', { name: 'Send' }).click();
     await expect(stuck.locator('h2')).toHaveText('Waiting 3');
     await expect(page.getByTestId('strip-unblock')).toHaveText('2 ready to go again · 1 still waiting');
     expect(sent).toEqual([{ action: 'answer', repo: 'gauntlet', id: 'GT-14', answer: 'Everything it waited for is built: FK-76 (footykit, 2026-11-21).' }]);
@@ -619,7 +619,7 @@ test.describe('mocked GitHub', () => {
     await expect(page.getByTestId('card-footykit').getByTestId('card-unblock')).toHaveCount(0);
   });
 
-  test('stuck items: the question shows in red in Your turn; Answer, empty Save refused, Save sends it and it leaves (BL-16, BL-33)', async ({ page }) => {
+  test('stuck items: the question shows in red in Your turn; Answer, empty Send refused, Send sends it and it leaves (BL-16, BL-33)', async ({ page }) => {
     const data = { ...(await fixtureData()), canMove: true };
     let backlog = BACKLOG;
     const sent: unknown[] = [];
@@ -647,11 +647,11 @@ test.describe('mocked GitHub', () => {
     await page.getByLabel('Owner password').fill('pw-e2e');
     await page.getByRole('button', { name: 'Unlock' }).click();
     await stuck.getByTestId('answer').click();
-    await stuck.getByRole('button', { name: 'Save' }).click();
+    await stuck.getByRole('button', { name: 'Send' }).click();
     await expect(stuck.getByTestId('answer-error')).toHaveText('Type an answer first.');
     expect(sent).toEqual([]);
     await stuck.getByLabel('Answer for DM-2').fill('Blue, please.');
-    await stuck.getByRole('button', { name: 'Save' }).click();
+    await stuck.getByRole('button', { name: 'Send' }).click();
     await expect(stuck).toContainText('No questions for you.');
     expect(sent).toEqual([{ action: 'answer', repo: 'demo', id: 'DM-2', answer: 'Blue, please.' }]);
     await expect.poll(() => lines(page, 'next')).toContain('demo | Stuck thing* | DM-2'); // back in its normal lane

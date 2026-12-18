@@ -235,7 +235,7 @@ export function ProjectsPage({ data, nav, go }: { data: Data; nav: Nav; go: (n: 
 }
 
 /**
- * Answering a stuck item (BL-16): "Answer" opens a text box; Save writes the answer into the repo's
+ * Answering a stuck item (BL-16): "Answer" opens a text box; Send (or Enter, BL-70) writes the answer into the repo's
  * FEATURE_BACKLOG.md (one commit) and the item leaves Stuck. Locked: a line saying how to answer. Moves off: nothing.
  */
 function StuckAnswer({ item, question, n = 0 }: { item: BoardItem; question?: string; n?: number }) {
@@ -246,6 +246,7 @@ function StuckAnswer({ item, question, n = 0 }: { item: BoardItem; question?: st
   const [text, setText] = useState('');
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const sending = useRef(false); // BL-70: a second Enter while it is sending does nothing
   if (!o.canMove || !item.id) return null;
   if (!o.unlocked)
     return n > 0 ? null : (
@@ -280,16 +281,31 @@ function StuckAnswer({ item, question, n = 0 }: { item: BoardItem; question?: st
       data-testid="answer-form"
       onSubmit={async (e) => {
         e.preventDefault();
+        if (sending.current) return;
         if (!text.trim()) return setErr('Type an answer first.');
+        sending.current = true;
         setBusy(true);
         setErr(null);
         const error = await o.move({ action: 'answer', repo: item.repo, id: item.id!, answer: text, ...(question ? { question } : {}) });
+        sending.current = false;
         setBusy(false);
         setErr(error); // on success the item has left Stuck and this form is gone
       }}
     >
-      <textarea aria-label={question ? `Answer for ${item.id}, question ${n + 1}` : `Answer for ${item.id}`} rows={2} value={text} onChange={(e) => setText(e.target.value)} autoFocus />
-      <button type="submit" disabled={busy}>{busy ? '…' : 'Save'}</button>
+      <textarea
+        aria-label={question ? `Answer for ${item.id}, question ${n + 1}` : `Answer for ${item.id}`}
+        rows={2}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => {
+          // BL-70: Enter sends, Shift+Enter is a new line. An Enter that only finishes an accent or a word is not a send.
+          if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return;
+          e.preventDefault();
+          if (!e.repeat) e.currentTarget.form?.requestSubmit(); // a key held down sends once
+        }}
+        autoFocus
+      />
+      <button type="submit" disabled={busy}>{busy ? '…' : 'Send'}</button>
       <button type="button" className="cancel" onClick={cancel} disabled={busy}>
         Cancel
       </button>
