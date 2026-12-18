@@ -6,6 +6,30 @@ Planned items only, by repo.
 
 ## backlogkit
 
+### Ready
+
+#### BL-71 — The build runner's status saves stop using up Vercel's deployments
+**In short:** Nothing changes on screen: the runner keeps saving its status and the site keeps showing it, but those saves no longer count against Vercel's 100 deployments a day, so your other sites can deploy again.
+**Batch:** B
+Owner, 2026-12-18: Hoop Rotations' data was fixed on GitHub but the live site stayed on the old copy; Vercel answered "Deployment rate limited — retry in 24 hours". Asked to have the fix written here ("yeah do that").
+
+What was checked on Vercel on 2026-12-18 (team deployments list, last 24 hours): 114 deployments, the Hobby plan allows 100 a day across all projects. 78 were backlogkit; 61 of those were commits "Runner status (build runner on the PC)" (53 Canceled, 8 Ready), 2 "Runner check", 1 "Run list". The Canceled ones are BL-55's ignored build step doing its job (`scripts/ignore-build.mjs`): the build is skipped, but Vercel still creates the deployment and counts it. So every save of `RUN_LIST.md`, `RUNNER_CHECK.md` or `RUNNER_STATUS.md` to `main` costs one of the 100, and a long run (a save every 10 to 20 min) takes most of the day's allowance by itself.
+
+What must be true after this item: a save of any of the three live files creates no deployment at all on Vercel (not a canceled one: none). The site still reads the three files live and shows the same things as today.
+
+Suggested way (check it before building on it; if it does not hold, stop and say so, do not swap in another way silently): keep the three live files on their own branch (for example `runner-state`) instead of `main`; the runner and the site's save write there and `/api` reads them from there (`lib/github.mjs` already takes a `ref`); turn Vercel's Git deployments off for that branch in `vercel.json` (`git.deploymentEnabled`, per branch). Move today's three files there once, so nothing on screen goes blank, and remove them from `main`. The runner on the PC needs the new code before its next run: say so in the report.
+Also look at why 8 "Runner status" commits were built (Ready) instead of skipped, and say what it was in the report.
+
+**Tests:** unit: the runner's and the site's saves of the three files go to the state branch and never to `main`; the reads come from it; a missing branch or file reads as "no file" as today. The existing Run list box and Runner page tests still pass. Cannot be automated (one check by the owner or in Claude chat, after the first real run): Vercel's Deployments list shows no new backlogkit entry for a status save.
+**Estimate:** build ~45–60 min · suite ~5 min
+
+#### BL-70 — Answer box: Enter sends, and the button says "Send"
+**In short:** In "Your turn", pressing Enter in an answer box sends the answer, and the button is called "Send" instead of "Save".
+**Batch:** A
+Owner, 2026-12-18 (screenshot of an "Answer these" item with "yes" typed and the buttons Save and Cancel): "pressing enter here should auto hit send yeah also change save to send it makes more sense".
+Enter in the answer box does what the button does; Shift+Enter makes a new line; Enter on an empty box shows "Type an answer first." as the button does; while it is sending, a second Enter does nothing. The button's word becomes "Send" everywhere this form is used (Answer and Unstick). Esc still cancels if it does today.
+**Tests:** e2e: Enter sends once; Shift+Enter adds a line; empty Enter shows the message; the button reads "Send".
+
 ### Held (needs the owner's "go"; never built from "build the backlog")
 
 #### BL-56 — BacklogKit shows what the build runner's last run did
@@ -22,37 +46,10 @@ Tests (automatic): the runner writes the file's lines for built, skipped, stoppe
 
 ### Ready
 
-#### CK-101 — Slate page: use the empty space at the right
-**In short:** The empty band at the right of the Slate's three columns gets something useful instead of nothing.
-**Batch:** S
-From the owner, 2026-12-16 ("the dead space at the right side of the slate is kinda ugly … gimme some options"). The cards keep their size (owner, 2026-11-21) and the grid stays at the left (owner dislikes centred layouts, 2026-10-30). The space under the games fills when notes are shown; nothing is planned for it.
-**Unblocked (2026-12-16):** calendarkit CK-100 shipped (v1.148.0)
-**Answered (2026-12-16):** What goes in the space at the right of the Slate: A) tonight's Spots, short version (the chips with counts and the teams under each; needs CK-100), B) the map of the night's games (arenas lit, B2B travel drawn), C) both, Spots on top and the map under it, or D) leave it empty? → C, both, "for now" (the owner said the map does not make sense to him yet; he will judge it on the site).
-- The panel fills the band from the Slate's first row down, on the site's Slate page only (not the widget, not the copied image). Top: Spots, short: the same six count chips as the Spots page, each with its teams' codes under it (a chip with 0 is greyed, no teams); a click on a chip outlines that chip's cards on the Slate, a second click clears; "All Spots ›" opens the Spots page on that day. Under it: the map of the night's games, as wide as the band, the night's arenas lit and the B2B travel drawn, hover a dot for the game.
-- The band's width changes: about 360 px with notes shown, about 180 px with notes hidden once CK-91's wider cards are in. The panel must work at both. Under 170 px, or when Spots and the map together are taller than the room, the map is dropped first; under 140 px the panel is not shown.
-- The cards keep their size and place; the page gets no new scrollbar.
-**Tests:** e2e at 1920 wide: the panel fills the band, the cards' size and position match the reference; with notes hidden (narrow band) the panel still shows and nothing overlaps; a chip click outlines its cards; under 140 px the panel is not shown.
-
-#### CK-103 — Share: one button for a link or a picture of exactly what is on screen
-**In short:** A Share button on every page gives a link that opens the same view for anyone, or the view as a picture, in one click.
-**Batch:** U
-From the owner, 2026-12-16 ("the share button on calendarkit is gonna be very important … it has to be very smooth and convenient, we really gotta get this right"). Meant for the public site as much as the owner's. The page address already carries the open view, and "Copy as image" exists; this puts both behind one obvious button.
-**Answered (2026-12-16):** is this first version right, yes or what changes? → Yes, build it as written. The owner does not know yet what he wants from sharing, only that the feature has to exist; this is a first version he will change after using it.
-1. Header: the Copy icon becomes a "Share" button with a label. One click opens a small menu: "Copy link", "Copy picture", "Save picture". On a phone a fourth line, "Share…", opens the phone's own share sheet with the picture and the link. After a click the line turns into "Copied ✓" for two seconds; no pop-up to dismiss.
-2. The link opens exactly the view: section, team, day or month, List / Calendar and span, zoomed days, the Cup page, the Standings season, the two-schedules pair, Spots and its filter. Nothing personal is ever in it (no notes, no marks, no bets, no scenario). A link to a day far in the past or future opens that day, not today.
-3. One game: every game card and row gets the same menu from its ↗ spot ("Copy link to this game's night", "Copy picture of this game").
-4. A selection (the box dragged over games) keeps "Copy picture" and gains "Copy link": the link opens the same view with those games outlined.
-5. Pictures made by Share carry a thin strip at the bottom with the site's name and address, so a picture posted somewhere leads back. Off on the owner's own site by default (his pictures go on the whiteboard), on for the public site.
-**Tests:** e2e: Copy link on six different views → opening the copied address in a fresh browser shows the same view; the link has no note text; Copy picture puts an image on the clipboard; the strip is on / off per the setting; the menu works with the keyboard.
-
-#### CK-104 — Busy-stretch pop-up: mark the national TV games
-**In short:** In the pop-up of a 3in4 / 4in6 / 6in9 / 7in11 stretch or a road trip, the games on US national TV are marked.
-**Batch:** V
-From the owner, 2026-12-16 ("highlight the tv games somehow gimme some options, i think just for the us"). US national TV only, the same games that get the TV badge elsewhere (it marks how big the game is; the schedule data lists TV by US broadcaster, not by where the viewer is).
-**Answered (2026-12-16):** how should a national TV game's square look: A) a small green "TV" tag in the square's corner (Claude's pick: same green as the TV badge, and it cannot be confused with the green / red of wins and losses), B) the broadcaster's short name under the opponent ("NBC", "ESPN", "Prime"), or C) a green line under the square? → A, with the extra information in the hover, as everywhere else on the site.
-- A national TV game's square gets a small green "TV" tag in its corner (the TV badge's green). The square's size, its win / loss fill and tonight's outline do not change.
-- Hovering the square (or the tag) says who shows it, the same text the TV badge gives elsewhere (for example "National TV: NBC · Peacock"); a click pins it like any pop-up (CK-88).
-**Tests:** e2e: a stretch with a national TV game shows the mark on that square only; with "Hide scores" on, the mark still shows; hovering it names the broadcaster.
+#### CK-116 — The Slate kit lets the gauntlet make the "@" open both schedules
+**In short:** Nothing changes on screen here: the Slate kit the gauntlet loads gets what it needs so the "@" on a Slate on the whiteboard opens the same "Both schedules" page as here.
+For gauntlet GT-69 (owner, 2026-12-18: "the @ in the calendarkits slate gauntlet should direct me to the same thing that the @ directs me to on calendarkit"). The "@" is a link only under `MatchupLinkContext` (src/slate/matchupLink.tsx), and the gauntlet loads the Slate kit at run time, so the context must be the kit's own. Export from the Slate kit (src/slate/index.ts, so kit.ts carries it): `MatchupLinkContext`, `matchupTarget`, `MATCHUP_TIP`, and a `matchupUrl(gameId, base = '/calendar/')` that gives the address this site's own "@" opens (`?view=matchup&game=<id>&layout=calendar`, as `urlOf` writes it), so the gauntlet never builds that address itself. A neutral-court "N" behaves as it does here.
+**Tests:** unit: matchupUrl gives an address that readUrlState opens on that game's matchup page; the kit exports the four names.
 
 ## cartolakit
 
@@ -167,34 +164,76 @@ From the owner, 2026-12-09, after trying v0.21.0 on his PC: "looks ugly as fuck"
 
 ### Ready
 
-#### GT-52 — Board cards and list titles: colour only the words you selected
-**In short:** Select a few words in a board's card or list title on the whiteboard and make just those red, bold and so on.
-From the owner, 2026-12-12 (split from GT-40: "Text boxes now, cards later").
-**Unblocked (2026-12-15):** boardkit BD-10 shipped (v0.0.120)
-**Answered (2026-12-16):** boardkit BD-10 (shipped) gives cards and list titles BoardKit's own bar with the board's 8 colours (slate, red, orange, yellow, green, teal, blue, purple), and it can save only those 8; GT-40's bar has the whiteboard's colours, the dark ones, your own colours and a link. Use BoardKit's bar and its 8 colours as they are, or first a BoardKit item so cards take the whiteboard's colours? - Bring BoardKit's new card text in (the pinned package). Inside a board on the whiteboard, and in a card free on the page, selecting words shows the same bar as GT-40 (the whiteboard's colours, bold, italic, underline, strikethrough, highlight) and changes only those words. - Saved with the page, kept by copy / paste and duplicate, by the saved boards (GT-32) and in the PNG export. One undo step per change. Old boards open unchanged. → BoardKit item first: cards and list titles must accept any colour (whiteboard's colours, dark ones, custom) plus highlight, not just the 8. GT-52 waits for it, then uses the GT-40 bar as specced.
-Blocked: waits for boardkit BD-11
-**Tests:** e2e: colour two words of a board card, reload → still coloured; the same in a list title and a free card;
-copy / paste keeps it; export shows it; undo; a board made before this item still opens.
+#### GT-69 — The "@" on a Slate card opens both schedules, as in calendarkit
+**In short:** Clicking the "@" between the two teams on a Slate on the whiteboard opens the same "both schedules" page that the "@" opens in calendarkit.
+**Batch:** A
+Owner, 2026-12-18: "the @ in the calendarkits slate gauntlet should direct me to the same thing that the @ directs me to on calendarkit". In calendarkit the "@" opens the matchup page (CK-62: the two teams' schedules side by side, tooltip "Both schedules"; `slate/matchupLink.tsx`). On the whiteboard it must open that same page for that game, in a new tab, with one click, without picking or moving the Slate (as the other links on a card do since GT-67). Every NBA Slate kind (NBA, NBA + Football, NBA + My Slate) and the game board's own card or header (GT-71). A neutral-court "N" behaves as it does in calendarkit. If the pinned calendarkit package does not give what is needed, move the pin; if calendarkit itself lacks it, leave a `Blocked:` note saying exactly what calendarkit must export.
+Blocked: waits for calendarkit CK-116 (2026-12-18: the "@" is a link only under calendarkit's `MatchupLinkContext`, and the Slate kit the whiteboard loads at run time does not export it, nor `matchupTarget`, `MATCHUP_TIP` or the matchup page's address; CK-116 asks calendarkit to export them)
+**Tests:** e2e: click "@" on a card at 100% and at a small widget size: a new tab opens calendarkit's matchup page for that game; the Slate is not picked.
 
-#### GT-63 — The Slate on the whiteboard gets CalendarKit's new header and pop-ups
-**In short:** A Slate on the whiteboard reads "SLATE · Wed 16-12 · NBA", shows one "Both: back-to-back meeting…" line, and a click keeps a pop-up open.
-**Batch:** Q
-From the owner, 2026-12-16 (his screenshot of the header was the whiteboard's Slate).
-Blocked: waits for calendarkit CK-85, calendarkit CK-86, calendarkit CK-87, calendarkit CK-88
-- Move CalendarKit's pinned copy to the version that has all four. Every Slate kind (NBA, NBA + Football, NBA + My Slate, saved boards) shows the weekday in its top line; the Football part of the line is FootyKit's and is not changed here.
-- A click on a chip inside a Slate pins its pop-up (CK-88) only if that click does not select or move the Slate in a way the owner would notice; if it does, leave hover as it is and say so in the report.
-**Tests:** e2e: the NBA Slate's top line has the weekday; the combined Slate's too; older Slate tests follow the new line.
+#### GT-71 — A game's bets on its Slate card
+**In short:** On a Slate on the whiteboard, a game you have bets on shows a small mark on its "⋯" button, and the "⋯" menu lists those bets.
+**Batch:** B
+Owner, 2026-12-18 (screenshot of the "⋯" menu: Player props, GSW injuries, TOR injuries, Official NBA injury report): "gimme the bets that involve the game of the card maybe inside the ... button or always on display inside the card if u find some space".
+Chosen in Claude chat: inside the "⋯" menu, because the cards must not grow (owner's rule) and a card has no free room. What to build:
+- A game with at least one bet (real, bonus or hypothetical, as the Bets widget counts them since GT-37) shows a small count on its "⋯" button ("⋯ 2"), all the time, without making the card bigger.
+- The "⋯" menu gets a "Your bets" part above the links: one line per bet with what the Bets widget's card shows in short (label or selection, odds, stake, and W / L / cash-out once settled; a dutch or a rollover is one line with its name). A click on a line opens that bet in bettracker in a new tab.
+- A bet belongs to a game the way bettracker itself matches bets to NBA games (its game row, BT-113, and box score links). Bets with more than one game show under each of their games. Bets are read as the Bets widget reads them (same request, shared when a Bets widget of that day is on the page; nothing asked again per card).
+- Works on every NBA Slate kind and in the game board header (GT-72). Football cards: not yet.
+If what bettracker gives the whiteboard does not say which game a bet is on, build nothing: leave a `Blocked:` note saying what bettracker must send.
+**Tests:** unit: bets matched to games (one game, two games, none, dutch, rollover). e2e (stand-in bets): the count on "⋯", the lines in the menu, the click, no change in card size; a day with no bets shows nothing new and makes no extra request per card.
 
-#### GT-64 — NBA + Football Slate: the football matches fill the empty spot after the last NBA game
-**In short:** On the "NBA + Football" Slate the football matches carry on right after the last NBA game, in the same grid, with no empty spot and no new row just for football.
-**Batch:** Q
-From the owner, 2026-12-16, with a screenshot of the 16-12 NBA + Football Slate (13 NBA games, 5 football): "u can see that this is fucked up still, i thot we fixed it on an earlier batch".
-**Answered (2026-12-16):** which part is it: A) the empty spot next to Lakers @ Wolves (GT-57 filled that spot only on "NBA + My Slate", this Slate still has "FOOTBALL · 5" starting on a new row), B) the Slate's selection box being bigger than the Slate, C) football team names cut short ("Bournemou…"), or D) something else (say what)? → A. The owner's picture, a dot for an NBA game and a 1 for a football match, 8 NBA and 4 football in 3 columns: today it is "... / ... / .. / 111 / 1", he wants "... / ... / ..1 / 111".
-- Do on "NBA + Football" exactly what GT-57 did on "NBA + My Slate": the football matches continue in the NBA games' grid, starting in the free spot next to the last NBA game, each the size of an NBA card with the small "⚽ Football" mark; Columns and "Last row" count all the cards together. Use GT-57's code, not a second copy of it.
-- Owner, 2026-12-16: in this shared grid the football cards "could adjust a little", so fitting them to the NBA card's size (the stadium line moving or going into the hover, as on "NBA + My Slate") is fine.
-- The "FOOTBALL · n" line that starts football on a new row goes, as on "NBA + My Slate"; the top line keeps "NBA + Football". If "NBA + My Slate" shows the two counts somewhere, show them the same way here.
-- A night with no NBA games, or no football, looks as it does today. Notes, marks, hide scores, hover windows and the saved boards keep working on both kinds of card.
-**Tests:** e2e: a night with 13 NBA games and 5 football matches in 2 columns: the first football card sits beside the last NBA card, no empty spot before the last row; 8 + 4 in 3 columns gives rows of 3, 3, 3, 3; Columns 1 · 2 · 3 and "Last row" still work; a Slate already on a board reflows the same way after reload.
+#### GT-72 — Game board: the game is a fixed header
+**In short:** On a game's own board, the game sits in a fixed bar at the top of every page, with more detail and with links to both teams' calendars, instead of being a card that floats on the page.
+**Batch:** C
+Owner, 2026-12-18 (screenshot of the Knicks @ Wizards board: the one-game Slate card in the top left corner of an empty page): "for the individual game boards since its just one game that game cant be placed randomly in the page gimme a detailed look and in a fixed conventient spot on the page so as a header that way i can have more space to sketch stuff". And: "maybe on the board for the game theres links to calendarkit for both teams and this screen [calendarkit's both-schedules page] maybe not exactly like this cause its too big but u get my point".
+What to build:
+- One bar across the top of the game board, the same on every page of that board. It cannot be picked, moved, resized or deleted, and nothing is drawn under it: the page's drawing space starts below it. It takes as little height as it can.
+- It replaces the thin strip (GT-60): "‹ Back to whiteboard" is at its left end. No second line above it.
+- It shows everything the Slate card shows for that game, laid out wide instead of stacked: time and day, both teams with logo, record and streak, the rest and busy chips (2d, B2B, 3in4, 4in6…), the season series (G2/4), TV, odds, the watch marks, the "⋯" menu, the score once there is one (Hide scores still applies). Every chip, pop-up and link works as on a Slate (GT-67).
+- The notes (pregame / live / postgame, the same texts as on the Slate and in calendarkit) take the rest of the bar's width, shown in full up to a sensible height, then their own scroll (GT-66). The switch between the three stays.
+- Links, each in a new tab: the away team's calendar and the home team's calendar in calendarkit (a click on the team, as everywhere), and "Both schedules" (the "@", GT-69).
+- The Slate's own top line ("SLATE · Fri 18-12 · NBA") is not shown here; the Underdog link moves into the bar.
+- Boards that exist already: the one-game card that was put on page 1 is removed, and everything the owner drew or wrote stays; anything that would end up under the bar is moved down by the bar's height (all of it together, so nothing changes place against anything else). Saved copies of game boards in Saved boards show the bar too.
+A small live view of the two schedules on the board itself is IDEAS.md I-14.
+**Tests:** e2e: the bar is on every page of a game board, cannot be picked or moved, drawing starts below it; chips, pop-ups, notes and the three links work; an old board loses its card and keeps its drawings in place against each other; a backup and a saved copy keep the bar.
+
+#### GT-73 — Game board: clean-up list
+**In short:** A game's own board loses the things that make no sense there: no "Board" button that opens the board you are in, a way back to that day's page, and a way to step to that night's other game boards.
+**Batch:** C
+Owner, 2026-12-18 (screenshot: the "Board" button showing on the card inside that game's own board): "i cant have the option of opening that games board inside that games board u see shit like that is fucked on this page there are several no brainer improvements that u know that should be done man just make me a list save us both some time".
+The list, written in Claude chat from the owner's screenshots and this repo's code (not from the live page: check each against the live build first; one that is already so is skipped and named in the report). After GT-72.
+1. No "Board" button and no "has a board" mark for the game whose board is open.
+2. "‹ Back to whiteboard" goes to the whiteboard page of that game's day when the whiteboard has it; otherwise to the whiteboard as today (today it always opens "/").
+3. Next to the game's name: ‹ › to step to the other game boards of the same night, and a click on the name lists them (as Saved boards' "Game boards this day" does). Hidden when the night has no other board.
+4. The ☰ button sits on the same line and has the same height as the toolbar (in the screenshot it is lower).
+5. The page arrows ("1 / 1") and the Saved mark stay; a new page of a game board gets a clear "Add a page" way from there if it has none today.
+6. The browser tab's title stays "Gauntlet · Knicks @ Wizards · 18 Dec"; the bar says the day with its weekday ("Fri 18 Dec").
+**Tests:** e2e for each point built: no Board button inside the game's own board (still there on every other card); back lands on the day's page; ‹ › step between two boards of one night and hide with one; ☰ and toolbar share top and height.
+
+#### GT-74 — Saved boards: the top line lies over the board and can be hidden
+**In short:** In Saved boards the board is drawn exactly where it is on the whiteboard, the top line (Whiteboard, Pages, Game boards, the day, Add changes) lies over the board's top row where the toolbar is on the whiteboard, and one click hides it to show what is written under it.
+**Batch:** D
+Owner, 2026-12-18 (screenshots of Saved boards and of the whiteboard's toolbar): "instead of this library being placed on top of the gauntlet lets to make a version of this header but like placing it where the menu usually is on the regular whiteboard cause thats usually just dead space anyway", then: "better yet on this one instead of just that menu gimme like that whole line as a header but like sometimes i write stuff on those sides so make that menu disappeareable so that i can see what was written there".
+Today the top line (and the "Game boards this day" line under it) sits above the board and pushes it down. What to build:
+- The saved board fills the window from the very top, at the same place and size as on the whiteboard.
+- The top line keeps its whole width and everything in it, and lies over the board's top row (the row the toolbar floats in on the whiteboard).
+- "Game boards this day" is no longer a line of its own: it goes inside the top line (next to "Game boards ›").
+- A hide button at the line's right end. Hidden, only a small tab stays at the top middle of the window; a click on it (or moving the pointer to the top edge and clicking) brings the line back. The choice is remembered. ← → still flip days while it is hidden.
+- "Add changes" works with the line shown or hidden; with the line shown, a press on the line never draws on the board under it.
+**Tests:** e2e: the board's top is the window's top with the line shown and hidden; text in the top corners is readable once hidden; hide is remembered after a reload; flipping days, Pages, Game boards and Add changes still work.
+
+#### GT-75 — Saved boards opens on a page to pick a board
+**In short:** Saved boards no longer opens on the newest board: it opens on a page that shows your boards so you pick one.
+**Batch:** E
+Owner, 2026-12-18: "lets talk this page through again this isnt what i want still" and "i dont think that the library should start in the latest board i think it should be a library type page where i get to select a board in an insane way usability wise". The page below is Claude chat's proposal; he said go on 2026-12-18: "its a library so i guess that works lets see how it looks" (he will judge it live, so expect changes after). After GT-74.
+What to build:
+- Opening Saved boards shows "Pick a board": one month on screen as a grid of days, newest month first, no scrolling inside a month. Each day that has a board is a big tile with a small picture of the board, the day in large type, and under the picture the names of that night's game boards as their own small links. Days with nothing saved are faint and empty.
+- ‹ › and a month name to change month; a "Today" button; the search box (it is inside the calendar today) on top, searching what is written on the boards.
+- A click on a tile opens that board as today (look only, ← → flip days, top line of GT-74). The top line gets "‹ All boards" to come back to the same month, scrolled to nothing, with the board just seen marked.
+- Two pages on one day: the tile shows both pictures side by side.
+- The pictures are the small ones Saved boards already keeps (no new requests per tile beyond what the day strip makes today); the page must open as fast as the board does now.
+**Tests:** e2e: opens on the pick page; tile → board → "‹ All boards" returns to the same month; game board links; search; months with no boards.
 
 ### Held (needs the owner's "go"; never built from "build the backlog")
 
@@ -211,13 +250,3 @@ the card, its list or its board moves, and when the card changes list. Deleting 
 attach to map boxes, or do boxes also become objects picked with one click, like cards? If the owner says "go" before
 answering, don't build: put a `Blocked:` note with this question.
 **Tests:** e2e: attach; edit the map so the box moves; move/scale the map; delete the box.
-
-## statmuse-builder
-
-### Ready
-
-#### SM-24 — Player line: his team now and his salary
-**In short:** Next to "Draft 2023, pick 1 (SAS) · No US college · France", the line also shows the player's current team and this season's salary.
-**Batch:** A
-**Answered (2026-12-16):** the team half shipped in v0.39.0; the salary half is not built. ESPN's player record does carry this season's salary (Wembanyama $16,868,245, Curry $62,587,158, Tatum $58,456,566, Giddey $25,000,000; none for LeBron James), but it could not be checked against a second public page: HoopsHype and Spotrac answered 402, Basketball-Reference 403. Use ESPN's salary without that check, or name a second page to check it against? From the owner, 2026-12-16 ("can we put player salary and team here"). - Team: the player's team now, already in the bios data (SM-8), as logo + code at the start of the line; a click picks that team in the builder's Team leaders (same as picking it by hand). - Salary: this season's salary, short ("$13.8M"), with the contract's last season in the hover if the source has it. Source: the same ESPN public data `sync:bios` already reads, if its player record carries the salary. Check that first on five players against a second public page; if ESPN does not have it, or it is wrong, do not use another source on your own: build the team part, and leave this item in the backlog with a `Blocked:` note saying what you found. - A player with no salary in the data shows no salary (no "$0", no "unknown"). The line stays one line on desktop; on the phone it may wrap as it does now. → Use ESPN's salary without the second check. If ESPN has no salary for a player, show none, as already specified.
-**Tests:** unit: the line for a player with team and salary, with team only, with neither; e2e: Wembanyama shows SAS and a salary; phone layout has no horizontal scroll.
