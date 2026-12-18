@@ -117,3 +117,21 @@ describe('loadAll: UNASSIGNED_IDEAS.md (BL-7)', () => {
     expect(d.projects.find((p) => p.repo === 'demo')!.counts.planned).toBe(3);
   });
 });
+
+describe('the live files are read from the state branch (BL-71)', () => {
+  const LIVE = /(RUN_LIST|RUNNER_CHECK|RUNNER_STATUS)\.md/;
+  it('asks for the three files there, with and without a token, and never on main; a missing branch reads as "no file"', async () => {
+    for (const token of [undefined, 'tok']) {
+      const gh = mockGithub({ repos: [{ name: 'backlogkit' }], files: { backlogkit: { 'RUN_LIST.md': '- a Batch A: A-1\n' } }, projectsJson: projectsJson([]) });
+      const d = await loadAll({ token, fetchImpl: gh.fetchImpl });
+      const asked = gh.calls.map((c) => c.url).filter((u) => LIVE.test(u));
+      expect(asked).toHaveLength(3);
+      expect(asked.every((u) => u.includes(token ? '?ref=runner-state' : '/backlogkit/runner-state/'))).toBe(true);
+      expect(d.runList).toEqual({ file: true, entries: [{ repo: 'a', letter: 'A', ids: ['A-1'] }], bad: [] });
+      // GitHub answers 404 for a file of a branch that is not there
+      const none = await loadAll({ token, fetchImpl: mockGithub({ repos: [{ name: 'backlogkit' }], files: {}, projectsJson: projectsJson([]) }).fetchImpl });
+      expect([none.runList, none.runnerCheck, none.runnerStatus]).toEqual([{ file: false, entries: [], bad: [] }, null, null]);
+      expect(none.problems.filter((p) => LIVE.test(p))).toEqual([]);
+    }
+  });
+});

@@ -5,7 +5,7 @@
 // The config only says where each repo's folder is: its order decides nothing (BL-55).
 //
 // BL-55, the usual run: the runner has no plan of its own. It builds exactly the batches on the site's Run list
-// (RUN_LIST.md on this repo's origin/main, fetched), in that order, one new session each, told what the site's copy
+// (RUN_LIST.md on this repo's runner-state branch, fetched), in that order, one new session each, told what the site's copy
 // button gives for that batch. Before any session every listed repo must have a folder in the config and be a clean
 // clone on main. Built or stuck entries are skipped with a line saying so. A batch that does not ship stops that repo's
 // later entries; other repos go on. Entries for this repo (backlogkit) are refused: it can't rebuild itself while it
@@ -22,10 +22,13 @@
 // Claude Code saying the usage limit is reached stops every repo. The sessions push their own work.
 //
 // BL-58: every run, --dry-run and --check (only the check, no session) first checks the PC (each repo in the config and
-// on the run list: ready or why not; the model) and saves it to this repo's main as RUNNER_CHECK.md, the one thing the
+// on the run list: ready or why not; the model) and saves it to this repo's runner-state branch as RUNNER_CHECK.md, the one thing the
 // runner pushes. Names and fixed reasons only, never a path. A failed push is one line; the run goes on.
 //
-// BL-62: a run of the run list also saves RUNNER_STATUS.md to this repo's main (lib/runner-status.mjs) at four moments
+// BL-71: the three live files are on the runner-state branch (lib/state-branch.mjs), never on main: Vercel creates no
+// deployment for a save there. When the branch is missing, the first save makes it.
+//
+// BL-62: a run of the run list also saves RUNNER_STATUS.md to that branch (lib/runner-status.mjs) at four moments
 // only: the run starts, a batch's session starts, a batch ends (built / stopped / skipped), the run ends. Names, IDs,
 // versions, times and fixed words only. A failed push is one line; the run goes on. Like RUNNER_CHECK.md, a commit of
 // only that file does not redeploy the site or run CI.
@@ -38,8 +41,8 @@
 //
 // BL-65: after a power cut (or the window closed by hand). Every lock (the run's and each repo's) holds the process id
 // and when the PC was started; a lock whose process is gone, that was made before the PC's last start, or that is an
-// empty file of the old kind, is removed with one line saying so. A run of the run list that finds RUNNER_STATUS.md on
-// main saying "running" (while it holds the run lock, so no run is alive here) first saves it as "cut off". The batch
+// empty file of the old kind, is removed with one line saying so. A run of the run list that finds RUNNER_STATUS.md
+// saying "running" (while it holds the run lock, so no run is alive here) first saves it as "cut off". The batch
 // that was being built is then built again in a NEW session, in its folder as it is (no pull, not refused for changes
 // not committed or for its branch), told first that it was cut off. The runner never commits, stashes or deletes.
 //
@@ -62,6 +65,7 @@ import { RUN_LIST, parseRunList, type RunList, type RunEntry } from '../lib/run-
 import { MAX_FILES, NOT_READY, RUNNER_CHECK, runnerCheckText, type CheckInput, type RepoState } from '../lib/runner-check.mjs';
 import { CONTINUED, RUNNER_STATUS, SAVE_EVERY_MINUTES, cutOffLine, cutOffStatus, parseRunnerStatus, runnerStatusText, type LineState, type RunnerStatus } from '../lib/runner-status.mjs';
 import { runEntryKey } from '../lib/run-list.mjs';
+import { STATE_BRANCH, STATE_VERCEL_JSON } from '../lib/state-branch.mjs';
 import { lineName } from '../src/runStatus';
 import type { Data, Project } from '../src/types';
 
@@ -265,9 +269,9 @@ export interface BuiltBatch { letter: string | null; items: { id: string; versio
 export interface RepoSummary { repo: string; folder: string; built: BuiltBatch[]; stopped: string; limit?: boolean; sessions?: SessionModel[] }
 
 const git = (folder: string, args: string[]) => execFileSync('git', ['-C', folder, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
-const gitShow = (folder: string, file: string): string | null => {
+const gitShow = (folder: string, file: string, branch = 'main'): string | null => {
   try {
-    return execFileSync('git', ['-C', folder, 'show', `origin/main:${file}`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+    return execFileSync('git', ['-C', folder, 'show', `origin/${branch}:${file}`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
   } catch {
     return null; // no such file on main
   }
@@ -290,14 +294,24 @@ function readLists(folder: string): ListTexts | null {
   return { backlog: gitShow(folder, 'FEATURE_BACKLOG.md'), built: gitShow(folder, 'BUILT.md'), ideas: gitShow(folder, 'IDEAS.md'), changedAt };
 }
 
-/** BL-55: RUN_LIST.md from this repo's origin/main (fetched first). null = the fetch failed; no file = an empty list. */
+/** BL-71: fetches this repo's state branch. false = GitHub has no such branch (nothing saved yet). Throws when GitHub can't be read. */
+function fetchState(root: string): boolean {
+  if (!git(root, ['ls-remote', '--heads', 'origin', `refs/heads/${STATE_BRANCH}`])) {
+    git(root, ['update-ref', '-d', `refs/remotes/origin/${STATE_BRANCH}`]); // an old copy must not be read
+    return false;
+  }
+  git(root, ['fetch', '-q', 'origin', `+refs/heads/${STATE_BRANCH}:refs/remotes/origin/${STATE_BRANCH}`]);
+  return true;
+}
+
+/** BL-55: RUN_LIST.md from this repo's state branch (fetched first). null = the fetch failed; no branch or file = an empty list. */
 export function readRunList(root: string): RunList | null {
   try {
-    git(root, ['fetch', '-q', 'origin', 'main']);
+    fetchState(root);
   } catch {
     return null;
   }
-  return parseRunList(gitShow(root, RUN_LIST));
+  return parseRunList(gitShow(root, RUN_LIST, STATE_BRANCH));
 }
 
 /** BL-58: why a real run would not build in this folder: the reason's key (for RUNNER_CHECK.md) and the window's sentence; null = fine. */
@@ -401,7 +415,7 @@ export interface RunOptions {
   /** BL-65: the last run was cut off while building this batch: it is built again, in its folder as it is. */
   cutOff?: CutOff | null;
   /**
-   * BL-62: saves RUNNER_STATUS.md's text (main: saveFile to this repo's main on GitHub). Called when the run starts, when
+   * BL-62: saves RUNNER_STATUS.md's text (main: saveFile to this repo's state branch on GitHub). Called when the run starts, when
    * a batch's session starts, when a batch ends and when the run ends. Must not throw: a failed save is one log line.
    */
   status?: (text: string) => void;
@@ -617,7 +631,7 @@ export const CUT_OFF_TEXT =
   'The session that was building this batch was cut off (the PC went off). Its work may be half done in this folder. First look: git status, git log, the branch you are on. Items of this batch already in BUILT.md on main are done. Commits that are not pushed: check them and keep them. Changes that are not committed belong to one half-finished item: read them, run that item\'s tests, keep what is right, fix or redo what is not. Delete nothing you have not read. Then finish the batch and close it out as CLAUDE.md says.';
 
 /**
- * BL-65: RUNNER_STATUS.md's text on main, read when a run of the run list starts (holding the run lock, so no run is
+ * BL-65: RUNNER_STATUS.md's text, read when a run of the run list starts (holding the run lock, so no run is
  * alive on this PC): a "running" report means that run was cut off. → the status to save first ("cut off") and the
  * batch it was building; null = the last run was not cut off.
  */
@@ -800,16 +814,16 @@ export const checkLines = (c: CheckInput): string[] => [
 ];
 
 /**
- * BL-58: saves RUNNER_CHECK.md straight to main on GitHub from `root` (this repo's clone), without touching its folder:
- * the commit is made from origin/main with only that file changed (a separate index), then pushed. One retry when main
- * moved meanwhile. Never throws: a failure is one line in the log and the run goes on.
+ * BL-58: saves RUNNER_CHECK.md to the state branch on GitHub (BL-71) from `root` (this repo's clone), without touching
+ * its folder: the commit is made from that branch with only that file changed (a separate index), then pushed. One retry
+ * when the branch moved meanwhile. Never throws: a failure is one line in the log and the run goes on.
  */
 export function saveCheck(root: string, text: string, log: (line: string) => void): boolean {
   return saveFile(root, RUNNER_CHECK, text, log, { what: 'the PC check', message: 'Runner check (build runner on the PC)', shows: 'BacklogKit shows it in the Run list box.' });
 }
 
 /**
- * BL-58 / BL-62: saves one file of this repo straight to main on GitHub (see saveCheck). Never throws; false = not saved
+ * BL-58 / BL-62: saves one file of this repo to its state branch on GitHub, never to main (see saveCheck; BL-71). Never throws; false = not saved
  * (one line in the log, the run goes on).
  */
 export function saveFile(root: string, file: string, text: string, log: (line: string) => void, say: { what: string; message: string; shows: string }): boolean {
@@ -825,15 +839,16 @@ export function saveFile(root: string, file: string, text: string, log: (line: s
   let why = '';
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      git(root, ['fetch', '-q', 'origin', 'main']);
-      const base = git(root, ['rev-parse', 'origin/main']);
-      withIndex(['read-tree', base]);
-      const blob = withIndex(['hash-object', '-w', '--stdin'], text);
-      withIndex(['update-index', '--add', '--cacheinfo', `100644,${blob},${file}`]);
+      const base = fetchState(root) ? git(root, ['rev-parse', `origin/${STATE_BRANCH}`]) : null; // null: this save makes the branch
+      withIndex(['read-tree', base ?? '--empty']);
+      for (const [path, body] of [[file, text], ['vercel.json', STATE_VERCEL_JSON]] as const) {
+        const blob = withIndex(['hash-object', '-w', '--stdin'], body);
+        withIndex(['update-index', '--add', '--cacheinfo', `100644,${blob},${path}`]);
+      }
       const tree = withIndex(['write-tree']);
-      if (tree === git(root, ['rev-parse', `${base}^{tree}`])) return true; // nothing new
-      const commit = withIndex(['commit-tree', tree, '-p', base, '-m', say.message], '');
-      git(root, ['push', '-q', 'origin', `${commit}:refs/heads/main`]);
+      if (base && tree === git(root, ['rev-parse', `${base}^{tree}`])) return true; // nothing new
+      const commit = withIndex(['commit-tree', tree, ...(base ? ['-p', base] : []), '-m', say.message], '');
+      git(root, ['push', '-q', 'origin', `${commit}:refs/heads/${STATE_BRANCH}`]);
       log(`Saved ${say.what} to GitHub (${file}). ${say.shows}`);
       return true;
     } catch (e) {
@@ -1248,7 +1263,7 @@ async function main() {
   const args = process.argv.slice(2);
   const root = resolve(import.meta.dirname, '..');
   const configPath = args.find((a) => !a.startsWith('--')) ?? join(root, CONFIG_FILE);
-  // --run-list=<folder>: read RUN_LIST.md from that clone's origin/main instead of this one's (the tests use it).
+  // --run-list=<folder>: read RUN_LIST.md from that clone's GitHub instead of this one's (the tests use it).
   const listFrom = args.find((a) => a.startsWith('--run-list='))?.slice('--run-list='.length) || root;
   // BL-59: --install-button / --remove-button set up or take out the site's Start button, then save the check (so the
   // site knows), like --check.
@@ -1310,11 +1325,11 @@ async function main() {
 
   // BL-62: BacklogKit's Run list box shows the run from RUNNER_STATUS.md, saved at four moments (start, a batch starts, a batch ends, the end).
   const status = (text: string) => void saveFile(listFrom, RUNNER_STATUS, text, log, { what: 'the run status', message: 'Runner status (build runner on the PC)', shows: 'BacklogKit shows it in the Run list box.' });
-  // BL-65: before anything else, a run of the run list that finds the last run still "running" on main (this run holds
+  // BL-65: before anything else, a run of the run list that finds the last run still "running" (this run holds
   // the run lock, so no run is alive here): that run was cut off. Its status is saved as "cut off" first.
   let cutOff: CutOff | null = null;
   if (!all && !checkOnly && !args.includes('--dry-run') && list?.entries.length) {
-    const found = findCutOff(gitShow(listFrom, RUNNER_STATUS));
+    const found = findCutOff(gitShow(listFrom, RUNNER_STATUS, STATE_BRANCH));
     if (found) {
       cutOff = found.cut;
       log(cutOffSaid(found.cut));

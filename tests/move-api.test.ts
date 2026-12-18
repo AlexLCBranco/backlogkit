@@ -6,7 +6,7 @@ const TOKEN = 'github_pat_WRITE_SECRET_never_leaks';
 const PASSWORD = 'correct horse battery staple';
 
 type Tree = Record<string, string>;
-function fakeGithub(start: Record<string, Tree>, opts: { archived?: string[]; moveHeadOnce?: string } = {}) {
+function fakeGithub(start: Record<string, Tree>, opts: { archived?: string[]; moveHeadOnce?: string; stateBranch?: Tree } = {}) {
   // BL-49: lose = the branch update answers 200 but GitHub keeps the old head; readOnly = the token cannot write (403).
   const state = { lose: false, readOnly: false };
   let n = 0;
@@ -18,6 +18,12 @@ function fakeGithub(start: Record<string, Tree>, opts: { archived?: string[]; mo
     const sha = newSha();
     commits.set(sha, { tree, parent: null, message: 'init' });
     heads.set(repo, sha);
+  }
+  // BL-71: backlogkit's runner-state branch, with its own history
+  if (opts.stateBranch) {
+    const sha = newSha();
+    commits.set(sha, { tree: opts.stateBranch, parent: null, message: 'state init' });
+    heads.set('backlogkit@runner-state', sha);
   }
   const calls: { method: string; url: string; auth: string }[] = [];
   let moved = false;
@@ -33,6 +39,15 @@ function fakeGithub(start: Record<string, Tree>, opts: { archived?: string[]; mo
     if (!heads.has(repo)) return json({ message: 'Not Found' }, 404);
     const body = init?.body ? JSON.parse(String(init.body)) : null;
     if (rest === '') return json({ default_branch: 'main', archived: !!opts.archived?.includes(repo) });
+    if (rest === '/git/ref/heads/runner-state') {
+      const sha = heads.get(`${repo}@runner-state`);
+      return sha ? json({ object: { sha } }) : json({ message: 'Not Found' }, 404);
+    }
+    if (rest === '/git/refs/heads/runner-state' && method === 'PATCH') {
+      if (body.force || commits.get(body.sha)!.parent !== heads.get(`${repo}@runner-state`)) return json({ message: 'Update is not a fast forward' }, 422);
+      heads.set(`${repo}@runner-state`, body.sha);
+      return json({ object: { sha: body.sha } });
+    }
     if (rest === '/git/ref/heads/main') {
       const sha = heads.get(repo)!;
       if (opts.moveHeadOnce === repo && !moved) {
@@ -83,6 +98,8 @@ function fakeGithub(start: Record<string, Tree>, opts: { archived?: string[]; mo
   return { fetchImpl: fetchImpl as typeof fetch, calls, file, log, state };
 }
 
+/** fakeGithub's name for backlogkit's state branch (BL-71). */
+const STATE = 'backlogkit@runner-state';
 const demo = () => ({ 'FEATURE_BACKLOG.md': BACKLOG, 'BUILT.md': BUILT, 'IDEAS.md': IDEAS });
 const post = (body: object, password: string | null = PASSWORD) =>
   new Request('http://x/api/move', { method: 'POST', headers: { 'content-type': 'application/json', ...(password ? { 'x-owner-password': password } : {}) }, body: JSON.stringify(body) });
@@ -466,39 +483,61 @@ describe('/api/move run-list (BL-55)', () => {
     vi.unstubAllGlobals();
   });
 
-  it('saves RUN_LIST.md here in one commit, answers the list and Undo; Undo puts it back (none before the first save → empty)', async () => {
-    const gh = fakeGithub({ backlogkit: { 'FEATURE_BACKLOG.md': BACKLOG } });
+  it('saves RUN_LIST.md on the state branch, never on main (BL-71), in one commit, answers the list and Undo; Undo puts it back (none before the first save → empty)', async () => {
+    const gh = fakeGithub({ backlogkit: { 'FEATURE_BACKLOG.md': BACKLOG } }, { stateBranch: { 'vercel.json': '{}' } });
     vi.stubGlobal('fetch', gh.fetchImpl);
     const { POST } = await import('../api/move');
     const a = await (await POST(post({ action: 'run-list', lines: ['- gauntlet Batch N: GT-60', '- boardkit BD-9'], note: 'gauntlet · Batch N · GT-60 is on the run list now, number 1.' }))).json();
     expect(a.message).toBe('gauntlet · Batch N · GT-60 is on the run list now, number 1.');
     expect(a.runList).toEqual([{ repo: 'gauntlet', letter: 'N', ids: ['GT-60'] }, { repo: 'boardkit', letter: null, ids: ['BD-9'] }]);
-    expect(gh.file('backlogkit', 'RUN_LIST.md')).toMatch(/\n- gauntlet Batch N: GT-60\n- boardkit BD-9\n$/);
+    expect(a.undo.branch).toBe('runner-state');
+    expect(gh.file(STATE, 'RUN_LIST.md')).toMatch(/\n- gauntlet Batch N: GT-60\n- boardkit BD-9\n$/);
     expect(gh.file('backlogkit', 'FEATURE_BACKLOG.md')).toBe(BACKLOG);
-    expect(gh.log('backlogkit')).toEqual(['Run list: 2 batches (backlogkit)', 'init']);
+    expect(gh.file(STATE, 'vercel.json')).toBe('{}'); // the branch keeps its "no deployments" setting
+    expect(gh.log(STATE)).toEqual(['Run list: 2 batches (backlogkit)', 'state init']);
     const b = await (await POST(post({ action: 'run-list', lines: ['- boardkit BD-9', '- gauntlet Batch N: GT-60'], note: 'Moved.' }))).json();
     const u = await (await POST(post({ action: 'undo', ...b.undo }))).json();
     expect(u.message).toBe('Undone: the run list is back as it was.');
     expect(u.runList.map((e: { ids: string[] }) => e.ids[0])).toEqual(['GT-60', 'BD-9']);
     const first = await (await POST(post({ action: 'undo', ...a.undo }))).json();
     expect(first.runList).toEqual([]);
-    expect(gh.file('backlogkit', 'RUN_LIST.md')).toContain('Nothing picked.');
+    expect(gh.file(STATE, 'RUN_LIST.md')).toContain('Nothing picked.');
+    // main never moved: no save and no Undo made a commit there
+    expect(gh.log('backlogkit')).toEqual(['init']);
+    expect(gh.file('backlogkit', 'RUN_LIST.md')).toBeUndefined();
+  });
+
+  it('BL-71: an Undo after the list changed again is refused; an Undo naming any other branch or repo is refused; no state branch → one plain sentence', async () => {
+    const gh = fakeGithub({ backlogkit: {}, demo: demo() }, { stateBranch: {} });
+    vi.stubGlobal('fetch', gh.fetchImpl);
+    const { POST } = await import('../api/move');
+    const send = async (body: object) => (await (await POST(post(body))).json()) as { error?: string; undo?: object };
+    const a = await send({ action: 'run-list', lines: ['- a A-1'] });
+    await send({ action: 'run-list', lines: ['- a A-2'] });
+    expect((await send({ action: 'undo', ...a.undo })).error).toBe('RUN_LIST.md changed on GitHub since then, so nothing was undone. Reload the page to see it as it is now.');
+    expect((await send({ action: 'undo', ...a.undo, branch: 'main' })).error).toBe('Nothing to undo');
+    expect((await send({ action: 'undo', ...a.undo, repo: 'demo' })).error).toBe('Nothing to undo');
+    expect(gh.log(STATE)).toHaveLength(3);
+    const none = fakeGithub({ backlogkit: {} });
+    vi.stubGlobal('fetch', none.fetchImpl);
+    expect((await send({ action: 'run-list', lines: ['- a A-1'] })).error).toMatch(/^Not saved: the place on GitHub that keeps the run list is missing\. Start the runner once/);
+    expect(none.log('backlogkit')).toEqual(['init']);
   });
 
   it('saving the same list again makes no commit and offers no Undo; a bad line or too many are refused and nothing is written', async () => {
-    const gh = fakeGithub({ backlogkit: { 'RUN_LIST.md': '# Run list\n\n- a Batch A: A-1\n' } });
+    const gh = fakeGithub({ backlogkit: {} }, { stateBranch: { 'RUN_LIST.md': '# Run list\n\n- a Batch A: A-1\n' } });
     vi.stubGlobal('fetch', gh.fetchImpl);
     const { POST } = await import('../api/move');
     const first = await (await POST(post({ action: 'run-list', lines: ['- a Batch A: A-1'] }))).json();
     expect(first.message).toBe('Run list saved.');
     const same = await (await POST(post({ action: 'run-list', lines: ['- a Batch A: A-1'] }))).json();
     expect(same.undo).toBeUndefined();
-    expect(gh.log('backlogkit')).toHaveLength(2);
+    expect(gh.log(STATE)).toHaveLength(2);
     const bad = await POST(post({ action: 'run-list', lines: ['- a Batch A: A-1', 'rm -rf'] }));
     expect(bad.status).toBe(409);
     expect((await bad.json()).error).toBe('Not a run list line: rm -rf');
     const many = await POST(post({ action: 'run-list', lines: Array.from({ length: 101 }, (_, n) => `- a A-${n + 1}`) }));
     expect((await many.json()).error).toBe('The run list can have at most 100 batches');
-    expect(gh.log('backlogkit')).toHaveLength(2);
+    expect(gh.log(STATE)).toHaveLength(2);
   });
 });

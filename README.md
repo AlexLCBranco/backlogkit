@@ -16,18 +16,20 @@ See `FEATURE_BACKLOG.md` for what is being built.
   planned items, by repo) and `ALL_IDEAS.md` (every repo's ideas; the three are the snapshot "Added today" compares with, BL-41), daily and on demand from the `all-built` workflow. Secret `ALL_BUILT_TOKEN` (fine-grained,
   Contents: read) lets it read private repos too.
 - `scripts/build-runner.cmd` (BL-52, BL-55, on the owner's PC): builds exactly the batches on the site's Run list
-  (`RUN_LIST.md` on main, picked in "Will be built next"), in that order, each in a new headless Claude Code session. A
+  (`RUN_LIST.md` on the `runner-state` branch, picked in "Will be built next"), in that order, each in a new headless Claude Code session. A
   batch that does not ship stops that repo's later entries; the usage limit stops everything. Repo folders go in
   `build-runner.config.json` (not committed; copy `build-runner.example.json`); their order decides nothing. Add
   `--dry-run` to only show what it would do, `--all` to build every buildable batch of every repo in the order the site
   shows (`--parallel`: repos side by side). It never builds backlogkit itself. Logs: `build-runner-logs/`.
-  A commit that only changes `RUN_LIST.md` does not redeploy (`vercel.json` ignoreCommand, `scripts/ignore-build.mjs`) or run CI.
+  BL-71: `RUN_LIST.md`, `RUNNER_CHECK.md` and `RUNNER_STATUS.md` live on the `runner-state` branch (`lib/state-branch.mjs`), never on
+  main: Vercel's Git deployments are off for it (`vercel.json`), so a save creates no deployment and uses none of the
+  100 a day. It also runs no CI. Never merge that branch into main; the runner makes it again if it is missing.
   `"model"` / `"effort"` in the config (BL-54, e.g. `"claude-opus-5-5"`, `"medium"`) are checked before any session and passed to every session.
   BL-58: every run and `--dry-run` first checks the PC (each repo in the config and on the Run list: ready, or why not;
-  the model) and saves it as `RUNNER_CHECK.md` straight to main (repo names and fixed reasons only, never a path; the
+  the model) and saves it as `RUNNER_CHECK.md` to that branch (repo names and fixed reasons only, never a path; the
   only thing the runner pushes; a failed push is one line and the run goes on). The site shows it in the Run list box.
   `scripts\build-runner.cmd --check` only does that check and saves it: no build session, a few seconds (plus one tiny
-  "say OK" model check when the config sets a model). A commit that only changes `RUNNER_CHECK.md` does not redeploy or run CI either.
+  "say OK" model check when the config sets a model).
   BL-59: `scripts\build-runner.cmd --install-button` (once) registers the link type `backlogkit-runner:` for this
   Windows user only (HKCU, no admin rights) to run this repo's `build-runner.cmd`; nothing from the link is passed on
   (no `%1`), and nothing runs in the background. The check then tells the site, which shows a "Start the runner"

@@ -8,7 +8,8 @@ import type { RunEntry } from '../lib/run-list.mjs';
 
 export const OWNER_STORAGE_KEY = 'backlogkit.owner';
 
-export interface UndoRef { repo: string; before: string; after: string }
+/** branch: BL-71, only for the run list (not on main). Sent back as it came. */
+export interface UndoRef { repo: string; before: string; after: string; branch?: string }
 export type MoveRequest =
   | { action: 'idea' | 'ready' | 'answer' | 'reason'; repo: string; id: string; from?: 'unassigned'; answer?: string; question?: string; why?: string }
   | { action: 'batch'; repo: string; id: string; batch: string }

@@ -4,6 +4,7 @@
   "installCommand": "npm ci",
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
+  "git": { "deploymentEnabled": { "runner-state": false } },
   "ignoreCommand": "node scripts/ignore-build.mjs",
   "headers": [
     { "source": "/version.json", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }

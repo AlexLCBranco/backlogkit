@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parseRunList } from '../lib/run-list.mjs';
 import { SELF_REFUSAL } from '../src/runList';
-import { RUN_LIST_EMPTY, checkModelPart, dryRunList, fileList, lastLine, pcCheck, runList, runListSummary } from '../scripts/build-runner';
+import { RUN_LIST_EMPTY, checkModelPart, dryRunList, fileList, lastLine, pcCheck, readRunList, runList, runListSummary } from '../scripts/build-runner';
 import { BUTTON_SCHEME, buttonCommand, buttonRegistered, buttonSetUp, installButton, removeButton, runLock, runnerCmd } from '../scripts/build-runner';
 import { END_FILE, agoText, buildingTitle, finalResult, modelUsed, quietLine, stillBuildingLine } from '../scripts/build-runner';
 import { CUT_OFF_TEXT, bootTime, findCutOff, leftOver, lockText, readLock, type CutOff } from '../scripts/build-runner';
@@ -36,6 +36,22 @@ function makeRepo(name: string, backlog: string, built = '# Built\n'): string {
   git(folder, 'commit', '-qm', 'lists');
   git(folder, 'push', '-q', '-u', 'origin', 'main');
   return folder;
+}
+
+/** BL-71: saves files to the kit's runner-state branch on its "GitHub", from another clone (as the site does). Makes the branch the first time. */
+function pushState(files: Record<string, string>, message = 'run list') {
+  const other = join(root, 'kit-other');
+  if (!existsSync(other)) git(root, 'clone', '-q', join(root, 'kit-origin.git'), other);
+  git(other, 'fetch', '-q', 'origin');
+  if (git(other, 'ls-remote', '--heads', 'origin', 'runner-state')) git(other, 'checkout', '-q', '-B', 'runner-state', 'origin/runner-state');
+  else {
+    git(other, 'checkout', '-q', '--orphan', 'runner-state');
+    git(other, 'rm', '-rqf', '.');
+  }
+  for (const [name, text] of Object.entries(files)) writeFileSync(join(other, name), text);
+  git(other, 'add', '-A');
+  git(other, 'commit', '-qm', message);
+  git(other, 'push', '-q', 'origin', 'runner-state');
 }
 
 const item = (id: string, batch: string | null, extra = '') => `### ${id} — Thing ${id}\n**In short:** It does ${id}.\n${batch ? `**Batch:** ${batch}\n` : ''}${extra}\nSpec.\n\n`;
@@ -592,7 +608,7 @@ describe('build runner: the run list (BL-55)', () => {
     expect(sums.map((s) => s.repo)).toEqual(['beta', 'alpha']);
   }, 60_000);
 
-  it('the command reads RUN_LIST.md from main (fetched), and an empty one ends at once', () => {
+  it('the command reads RUN_LIST.md from the state branch (fetched), and an empty one ends at once', () => {
     const kit = makeRepo('kit', backlogOf());
     const a = makeRepo('alpha', three());
     const file = join(root, 'config.json');
@@ -600,33 +616,21 @@ describe('build runner: the run list (BL-55)', () => {
     const cmd = (...flags: string[]) => execFileSync(process.execPath, [resolve('node_modules/tsx/dist/cli.mjs'), resolve('scripts/build-runner.ts'), file, `--run-list=${kit}`, ...flags], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, BACKLOGKIT_RUN_LOCK: join(root, 'run.lock') } });
     expect(cmd()).toContain('The run list is empty. Pick batches in BacklogKit.');
     // pushed from another clone: the runner must fetch, not trust its checkout
-    const other = join(root, 'kit-other');
-    git(root, 'clone', '-q', join(root, 'kit-origin.git'), other);
-    writeFileSync(join(other, 'RUN_LIST.md'), '# Run list\n\n- alpha Batch B: AL-2\n');
-    git(other, 'add', '-A');
-    git(other, 'commit', '-qm', 'run list');
-    git(other, 'push', '-q', 'origin', 'main');
+    pushState({ 'RUN_LIST.md': '# Run list\n\n- alpha Batch B: AL-2\n' });
     const out = cmd('--dry-run');
     expect(out).toContain('1. alpha · Batch B · AL-2: would be built (AL-2). It would be told: Build Batch B.');
     expect(existsSync(stubLog)).toBe(false);
   }, 90_000);
 });
 
-// BL-58: the runner's check of the PC, saved to this repo's main as RUNNER_CHECK.md (throwaway repos, stand-in claude).
+// BL-58: the runner's check of the PC, saved to this repo's state branch (BL-71) as RUNNER_CHECK.md (throwaway repos, stand-in claude).
 describe('build runner: the PC check (BL-58)', () => {
   const tsx = resolve('node_modules/tsx/dist/cli.mjs');
   const cmdIn = (file: string, kit: string, ...flags: string[]) =>
     execFileSync(process.execPath, [tsx, resolve('scripts/build-runner.ts'), file, `--run-list=${kit}`, ...flags], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, BACKLOGKIT_RUN_LOCK: join(root, 'run.lock') } });
-  const onMain = (name: string) => git(root, '--git-dir', join(root, `${name}-origin.git`), 'show', 'main:RUNNER_CHECK.md');
-  const pushList = (text: string) => {
-    const other = join(root, 'kit-other');
-    if (!existsSync(other)) git(root, 'clone', '-q', join(root, 'kit-origin.git'), other);
-    git(other, 'pull', '-q', 'origin', 'main');
-    writeFileSync(join(other, 'RUN_LIST.md'), text);
-    git(other, 'add', '-A');
-    git(other, 'commit', '-qm', 'run list');
-    git(other, 'push', '-q', 'origin', 'main');
-  };
+  const saved = (name: string) => git(root, '--git-dir', join(root, `${name}-origin.git`), 'show', 'runner-state:RUNNER_CHECK.md');
+  const pushList = (text: string) => pushState({ 'RUN_LIST.md': text });
+  const commitsOn = (branch: string) => git(root, '--git-dir', join(root, 'kit-origin.git'), 'rev-list', '--count', branch);
 
   it('one line per repo: ready, no folder in the config, folder missing, not on main, changes not committed; never a path', () => {
     const ready = makeRepo('ready', backlogOf(item('RE-1', 'A')));
@@ -651,7 +655,7 @@ describe('build runner: the PC check (BL-58)', () => {
     expect(checkModelPart({ model: 'opus' }, false).state).toBe('refused');
   });
 
-  it('--check saves the check to main without touching the folder, and starts no session', () => {
+  it('--check saves the check to the state branch without touching the folder, and starts no session', () => {
     const kit = makeRepo('kit', backlogOf());
     const a = makeRepo('alpha', backlogOf(item('AL-1', 'A')));
     pushList('# Run list\n\n- alpha Batch A: AL-1\n');
@@ -663,7 +667,7 @@ describe('build runner: the PC check (BL-58)', () => {
     expect(out).toContain('Saved the PC check to GitHub (RUNNER_CHECK.md).');
     expect(out).toContain('Check done. No session was started.');
     expect(existsSync(stubLog)).toBe(false); // no session (no model set, so not even the model check)
-    expect(onMain('kit')).toMatch(/On the run list: alpha\nStart button: (set up|not set up)\n\n- alpha: ready/);
+    expect(saved('kit')).toMatch(/On the run list: alpha\nStart button: (set up|not set up)\n\n- alpha: ready/);
     expect(git(kit, 'rev-parse', 'HEAD')).toBe(head); // the clone's folder and branch are left alone
     expect(git(kit, 'status', '--porcelain')).toBe('');
     // with a model set: only the model check runs, never a build session
@@ -671,7 +675,7 @@ describe('build runner: the PC check (BL-58)', () => {
     cmdIn(file, kit, '--check');
     const asked = readFileSync(stubLog, 'utf8').trim().split('\n').map((l) => (JSON.parse(l) as { args: string[] }).args.at(-1));
     expect(asked.every((p) => p === '--help' || p === 'Reply with the word OK.')).toBe(true);
-    expect(onMain('kit')).toContain('Model: Opus 5.5 (accepted by Claude Code)');
+    expect(saved('kit')).toContain('Model: Opus 5.5 (accepted by Claude Code)');
   }, 90_000);
 
   it('a run and a dry run save the check too; an empty list still saves it', () => {
@@ -680,14 +684,38 @@ describe('build runner: the PC check (BL-58)', () => {
     const file = join(root, 'config.json');
     writeFileSync(file, JSON.stringify({ repos: [{ folder: a }], claude: [process.execPath, STUB] }));
     expect(cmdIn(file, kit)).toContain('The run list is empty.');
-    expect(onMain('kit')).toMatch(/On the run list: \(empty\)\nStart button: (set up|not set up)\n\n- alpha: ready/);
+    expect(saved('kit')).toMatch(/On the run list: \(empty\)\nStart button: (set up|not set up)\n\n- alpha: ready/);
     pushList('# Run list\n\n- alpha Batch A: AL-1\n');
     writeFileSync(join(a, 'wip.txt'), 'x');
     expect(cmdIn(file, kit, '--dry-run')).toContain('A real run would skip it: alpha: The folder has changes that are not committed.');
-    expect(onMain('kit')).toContain('- alpha: not ready: the folder has changes that are not committed');
+    expect(saved('kit')).toContain('- alpha: not ready: the folder has changes that are not committed');
   }, 90_000);
 
-  it('BL-62: a run saves RUNNER_STATUS.md to main, ended, with each line; the clone is left alone', () => {
+  it('BL-71: no state branch yet → the list reads as empty and the first save makes the branch, with deployments off; main never gets a commit', () => {
+    const kit = makeRepo('kit', backlogOf());
+    const a = makeRepo('alpha', backlogOf(item('AL-1', 'A')));
+    const file = join(root, 'config.json');
+    writeFileSync(file, JSON.stringify({ repos: [{ folder: a }], claude: [process.execPath, STUB] }));
+    const out = cmdIn(file, kit);
+    expect(out).toContain('The run list is empty.');
+    expect(out).toContain('Saved the PC check to GitHub (RUNNER_CHECK.md).');
+    const bare = join(root, 'kit-origin.git');
+    expect(git(root, '--git-dir', bare, 'ls-tree', '--name-only', 'runner-state').split('\n')).toEqual(['RUNNER_CHECK.md', 'vercel.json']);
+    const off = { 'runner-state': false };
+    expect(JSON.parse(git(root, '--git-dir', bare, 'show', 'runner-state:vercel.json')).git.deploymentEnabled).toEqual(off);
+    expect(JSON.parse(readFileSync('vercel.json', 'utf8')).git.deploymentEnabled).toEqual(off); // the same setting on main
+    // a whole run: every save lands on the state branch
+    pushList('# Run list\n\n- alpha Batch A: AL-1\n');
+    process.env.STUB_MODE = 'ship';
+    expect(cmdIn(file, kit)).toContain('1. alpha · Batch A · AL-1: built');
+    expect(Number(commitsOn('runner-state'))).toBeGreaterThan(4);
+    expect(commitsOn('main')).toBe('1');
+    // the branch is deleted on GitHub: the old copy in the clone is not read
+    git(root, '--git-dir', bare, 'update-ref', '-d', 'refs/heads/runner-state');
+    expect(readRunList(kit)).toEqual({ entries: [], bad: [] });
+  }, 90_000);
+
+  it('BL-62: a run saves RUNNER_STATUS.md to the state branch, ended, with each line; the clone is left alone', () => {
     const kit = makeRepo('kit', backlogOf());
     const a = makeRepo('alpha', backlogOf(item('AL-1', 'A')));
     pushList('# Run list\n\n- alpha Batch A: AL-1\n');
@@ -697,7 +725,7 @@ describe('build runner: the PC check (BL-58)', () => {
     const head = git(kit, 'rev-parse', 'HEAD');
     const out = cmdIn(file, kit);
     expect(out).toContain('Saved the run status to GitHub (RUNNER_STATUS.md).');
-    const status = git(root, '--git-dir', join(root, 'kit-origin.git'), 'show', 'main:RUNNER_STATUS.md');
+    const status = git(root, '--git-dir', join(root, 'kit-origin.git'), 'show', 'runner-state:RUNNER_STATUS.md');
     expect(status).toContain('Run: ended\n');
     expect(status).toMatch(/^- alpha Batch A: AL-1 \(guess none, took 0 min\) → built: 1.0.1$/m); // BL-63: no estimate in this plan
     expect(status).not.toContain(root);
@@ -720,7 +748,7 @@ describe('build runner: the PC check (BL-58)', () => {
     // BL-62: every run status save fails too, and the run still builds
     expect(out).toMatch(/Could not save the run status to GitHub \(RUNNER_STATUS\.md\): .* The run goes on\./);
     expect(out).toContain('1. alpha · Batch A · AL-1: built');
-    expect(() => onMain('kit')).toThrow();
+    expect(() => saved('kit')).toThrow();
   }, 90_000);
 });
 
@@ -776,12 +804,7 @@ describe('build runner: the Start button and one run at a time (BL-59)', () => {
   it('a start while a run is going starts no session; a lock from a crashed run does not stop it', () => {
     const kit = makeRepo('kit', backlogOf());
     const a = makeRepo('alpha', backlogOf(item('AL-1', 'A')));
-    const other = join(root, 'kit-other');
-    git(root, 'clone', '-q', join(root, 'kit-origin.git'), other);
-    writeFileSync(join(other, 'RUN_LIST.md'), '# Run list\n\n- alpha Batch A: AL-1\n');
-    git(other, 'add', '-A');
-    git(other, 'commit', '-qm', 'run list');
-    git(other, 'push', '-q', 'origin', 'main');
+    pushState({ 'RUN_LIST.md': '# Run list\n\n- alpha Batch A: AL-1\n' });
     const file = join(root, 'config.json');
     writeFileSync(file, JSON.stringify({ repos: [{ folder: a }], claude: [process.execPath, STUB] }));
     const lockFile = join(root, 'run.lock');
@@ -985,13 +1008,7 @@ describe('build runner: after a cut-off (BL-65)', () => {
         { entry: { repo: 'alpha', letter: 'B', ids: ['AL-2'] }, state: 'waiting', detail: null },
       ],
     };
-    const other = join(root, 'kit-other');
-    git(root, 'clone', '-q', join(root, 'kit-origin.git'), other);
-    writeFileSync(join(other, 'RUN_LIST.md'), '# Run list\n\n- alpha Batch A: AL-1\n- alpha Batch B: AL-2\n');
-    writeFileSync(join(other, 'RUNNER_STATUS.md'), runnerStatusText(seed));
-    git(other, 'add', '-A');
-    git(other, 'commit', '-qm', 'a run that was cut off');
-    git(other, 'push', '-q', 'origin', 'main');
+    pushState({ 'RUN_LIST.md': '# Run list\n\n- alpha Batch A: AL-1\n- alpha Batch B: AL-2\n', 'RUNNER_STATUS.md': runnerStatusText(seed) }, 'a run that was cut off');
     // a cut-off run also leaves its repo lock behind (an empty one of the old kind)
     writeFileSync(lockOf(a), '');
     const file = join(root, 'config.json');
@@ -1002,9 +1019,9 @@ describe('build runner: after a cut-off (BL-65)', () => {
     expect(out).toContain('PC check: alpha: ready'); // its half-done work is not a problem for this run
     expect(out).toMatch(/1\. alpha · Batch A · AL-1: built, continued after a cut-off \(AL-1 v1\.0\.\d+\)/);
     expect(out).toMatch(/2\. alpha · Batch B · AL-2: built \(AL-2 v1\.0\.\d+\)/);
-    // the status on main, oldest first: the seed, then "cut off" before the new run's first report
+    // the status on the state branch, oldest first: the seed, then "cut off" before the new run's first report
     const bare = join(root, 'kit-origin.git');
-    const saves = git(root, '--git-dir', bare, 'log', '--reverse', '--format=%H', 'main', '--', 'RUNNER_STATUS.md').split('\n').map((h) => parseRunnerStatus(git(root, '--git-dir', bare, 'show', `${h}:RUNNER_STATUS.md`))!);
+    const saves = git(root, '--git-dir', bare, 'log', '--reverse', '--format=%H', 'runner-state', '--', 'RUNNER_STATUS.md').split('\n').map((h) => parseRunnerStatus(git(root, '--git-dir', bare, 'show', `${h}:RUNNER_STATUS.md`))!);
     expect(saves[0]!.state).toBe('running');
     expect(saves[1]!.state).toBe('cut off');
     expect(saves[1]!.cutOffAt).toBe('2026-12-17T08:10:00.000Z');

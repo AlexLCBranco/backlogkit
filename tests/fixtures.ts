@@ -84,6 +84,9 @@ export function mockGithub({ repos, files, fails = {}, projectsJson, snapshotAt 
     if (m) {
       const repo = m[1]!;
       const path = m[2]!;
+      // BL-71: the three live files are only on the state branch; anywhere else (main) they are not there.
+      const ref = url.includes('raw.githubusercontent') ? url.split('/')[5] : new URL(url).searchParams.get('ref');
+      if (repo === 'backlogkit' && /^(RUN_LIST|RUNNER_CHECK|RUNNER_STATUS)\.md$/.test(path) && ref !== 'runner-state') return text('Not Found', 404);
       if (repo === 'backlogkit' && path === 'projects.json') {
         if (fails.projects) return text('', fails.projects);
         return projectsJson === undefined ? text('', 404) : text(projectsJson);

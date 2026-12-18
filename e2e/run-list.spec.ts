@@ -19,7 +19,7 @@ async function site(page: Page, start = '', extra: Record<string, Record<string,
     const body = r.request().postDataJSON();
     if (body.action === 'check') return r.fulfill({ json: { ok: true } });
     if (body.action === 'undo') {
-      if (body.after !== `c${history.length}`) return r.fulfill({ status: 409, json: { error: 'changed' } });
+      if (body.after !== `c${history.length}` || body.branch !== 'runner-state') return r.fulfill({ status: 409, json: { error: 'changed' } });
       text = history.pop()!;
       return r.fulfill({ json: { ok: true, message: 'Undone: the run list is back as it was.', updates: [], runList: parseRunList(text).entries } });
     }
@@ -27,7 +27,7 @@ async function site(page: Page, start = '', extra: Record<string, Record<string,
     sent.push({ lines: body.lines, note: body.note });
     history.push(text);
     text = runListText(parseRunList(body.lines.join('\n')).entries);
-    return r.fulfill({ json: { ok: true, message: body.note, updates: [], runList: parseRunList(text).entries, undo: { repo: 'backlogkit', before: `c${history.length - 1}`, after: `c${history.length}` } } });
+    return r.fulfill({ json: { ok: true, message: body.note, updates: [], runList: parseRunList(text).entries, undo: { repo: 'backlogkit', before: `c${history.length - 1}`, after: `c${history.length}`, branch: 'runner-state' } } });
   });
   return { sent, text: () => text };
 }

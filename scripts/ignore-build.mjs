@@ -1,5 +1,8 @@
 // BL-55: Vercel's "Ignored Build Step" (vercel.json ignoreCommand). A push whose only change is RUN_LIST.md (the run
 // list the site saves) must not redeploy the site: the page reads the list live through /api/projects.
+// BL-71: these files now live on the runner-state branch, where Vercel creates no deployment at all (a build skipped here
+// still counts against the 100 a day). This stays as a net for an old copy of the site or the runner saving to main.
+// Vercel clones only the newest 10 commits: with more of them since the last deploy, git can't tell, so it builds.
 // Exit 0 = Vercel skips this build; exit 1 = it builds. Anything unclear (no earlier commit to compare with) builds.
 // Compares with the last deployed commit (VERCEL_GIT_PREVIOUS_SHA), else the parent commit.
 import { execFileSync } from 'node:child_process'

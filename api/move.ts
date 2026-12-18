@@ -13,7 +13,7 @@
 //   { action: "batch-fix", repo, batch, fix }             → Batch <letter> split in two ("split") or put in one place
 //                                                           ("together") (BL-29)
 //   { action: "unplan", repo, id: "XX-n" }              → an item in the plan and in BUILT.md cut from the plan (BL-37)
-//   { action: "run-list", lines, note? }                  → RUN_LIST.md here: these lines (lib/run-list.mjs) (BL-55)
+//   { action: "run-list", lines, note? }                  → RUN_LIST.md here, on the state branch (BL-71): these lines (lib/run-list.mjs) (BL-55)
 //   { action: "undo", repo, before, after }               → FEATURE_BACKLOG.md back as it was at commit `before`, only
 //                                                           when it is still exactly as the move at `after` left it
 // Batch moves answer `undo` ({ repo, before, after }): what the page sends back when the owner presses Undo.
@@ -28,6 +28,7 @@ import { ID_RE, MoveError, answerBlocked, cutIdea, cutPlanned, fixBatch, heldToR
 import { counts, parseBacklog, parseIdeas } from '../lib/lists.mjs';
 import { movesEnabled } from '../lib/moves-env.mjs';
 import { RUN_LIST, RUN_LIST_MAX, parseRunList, parseRunListLine, runListText, type RunEntry } from '../lib/run-list.mjs';
+import { STATE_BRANCH } from '../lib/state-branch.mjs';
 
 const REPO_RE = /^[A-Za-z0-9._-]{1,100}$/;
 const TRIES = 3;
@@ -60,13 +61,15 @@ export interface MoveRequest {
   fix?: 'split' | 'together';
   before?: string;
   after?: string;
+  /** undo of a run-list save: the state branch (BL-71). */
+  branch?: string;
   /** run-list (BL-55): the whole new list, one RUN_LIST.md line each, in order. */
   lines?: string[];
   /** run-list: the one plain sentence the page shows once it is saved. */
   note?: string;
 }
-/** What Undo sends back: the commit before the move and the move's own commit. */
-export interface UndoRef { repo: string; before: string; after: string }
+/** What Undo sends back: the commit before the move and the move's own commit. branch: BL-71, only for the run list (the state branch). */
+export interface UndoRef { repo: string; before: string; after: string; branch?: string }
 const SHA_RE = /^[0-9A-Za-z]{1,64}$/;
 export const MAX_ANSWER = 2000;
 export interface RepoUpdate { repo: string; planned?: ReturnType<typeof parseBacklog>; ideas?: ReturnType<typeof parseIdeas>; counts?: ReturnType<typeof counts> }
@@ -133,16 +136,17 @@ async function runMove(req: MoveRequest, { token, fetchImpl = fetch, now = () =>
   if (action === 'undo') {
     const { before, after } = req;
     if (!before || !after || !SHA_RE.test(before) || !SHA_RE.test(after)) throw new MoveError('Nothing to undo');
+    if (req.branch !== undefined) {
+      if (req.branch !== STATE_BRANCH || repo !== SELF) throw new MoveError('Nothing to undo');
+      return undoRunList(before, after, gh);
+    }
     // The files a move can change (BL-32: a reason edits IDEAS.md, or UNASSIGNED_IDEAS.md here). Each one the move
     // changed goes back, but only while it is still as the move left it.
-    // BL-55: and RUN_LIST.md here (a run-list save; before the first save there was none: it goes back to empty).
-    const paths = [FILES.backlog, FILES.ideas, ...(repo === SELF ? [UNASSIGNED, RUN_LIST] : [])];
+    const paths = [FILES.backlog, FILES.ideas, ...(repo === SELF ? [UNASSIGNED] : [])];
     return withRetry(async () => {
       const head = await gh.head(repo);
       const read = (sha: string) => Promise.all(paths.map((p) => gh.file(repo, p, sha)));
       const [now, left, old] = await Promise.all([read(head.sha), read(after), read(before)]);
-      const runAt = paths.indexOf(RUN_LIST);
-      if (runAt >= 0 && old[runAt] === null && left[runAt] !== null) old[runAt] = runListText([]);
       let changed = paths.map((_, n) => n).filter((n) => left[n] !== old[n]);
       if (!changed.length) changed = [0]; // nothing differs: the backlog, as before BL-32
       for (const n of changed) {
@@ -154,11 +158,10 @@ async function runMove(req: MoveRequest, { token, fetchImpl = fetch, now = () =>
       const after_ = paths.map((_, n) => (changed.includes(n) ? old[n]! : now[n]!));
       const answer: MoveAnswer = {
         ok: true,
-        message: changed.includes(0) ? 'Undone: the backlog is back as it was.' : runAt >= 0 && changed.includes(runAt) ? 'Undone: the run list is back as it was.' : 'Undone: the idea is back as it was.',
+        message: changed.includes(0) ? 'Undone: the backlog is back as it was.' : 'Undone: the idea is back as it was.',
         updates: [projectUpdate(repo, after_[0] ?? null, after_[1] ?? null)],
       };
       if (repo === SELF && changed.includes(2)) answer.unassigned = parseIdeas(after_[2] ?? '');
-      if (runAt >= 0 && changed.includes(runAt)) answer.runList = parseRunList(after_[runAt]).entries;
       return answer;
     });
   }
@@ -315,7 +318,30 @@ async function runMove(req: MoveRequest, { token, fetchImpl = fetch, now = () =>
 
 export const MAX_NOTE = 300;
 
-/** BL-55: the run list, saved as RUN_LIST.md on this repo's main. The page sends the whole new list (already cleaned). */
+/** BL-71: the state branch's head. Vercel creates no deployment for a commit there. */
+async function stateHead(gh: ReturnType<typeof makeWriter>): Promise<Head> {
+  try {
+    return await gh.head(SELF, STATE_BRANCH);
+  } catch (e) {
+    if (e instanceof WriteError && e.status === 404) throw new MoveError('Not saved: the place on GitHub that keeps the run list is missing. Start the runner once: it makes it again. Then try again.');
+    throw e;
+  }
+}
+
+/** Puts RUN_LIST.md back as it was before a save (before the first save there was none: it goes back to empty). */
+async function undoRunList(before: string, after: string, gh: ReturnType<typeof makeWriter>): Promise<MoveAnswer> {
+  return withRetry(async () => {
+    const head = await stateHead(gh);
+    const [now, left, old] = await Promise.all([head.sha, after, before].map((sha) => gh.file(SELF, RUN_LIST, sha)));
+    if (left === null) throw new MoveError('Nothing to undo');
+    if (now !== left) throw new MoveError(`${RUN_LIST} changed on GitHub since then, so nothing was undone. Reload the page to see it as it is now.`);
+    const text = old ?? runListText([]);
+    if (text !== now) await gh.commit(SELF, head, { [RUN_LIST]: text }, 'backlogkit: undo');
+    return { ok: true, message: 'Undone: the run list is back as it was.', updates: [], runList: parseRunList(text).entries };
+  });
+}
+
+/** BL-55: the run list, saved as RUN_LIST.md on this repo's state branch (BL-71). The page sends the whole new list (already cleaned). */
 async function saveRunList(req: MoveRequest, gh: ReturnType<typeof makeWriter>): Promise<MoveAnswer> {
   if (!Array.isArray(req.lines)) throw new MoveError('No run list given');
   if (req.lines.length > RUN_LIST_MAX) throw new MoveError(`The run list can have at most ${RUN_LIST_MAX} batches`);
@@ -324,12 +350,12 @@ async function saveRunList(req: MoveRequest, gh: ReturnType<typeof makeWriter>):
   const text = runListText(parseRunList(req.lines.join('\n')).entries); // an entry twice is kept once
   const note = typeof req.note === 'string' && req.note.trim() ? req.note.trim().slice(0, MAX_NOTE) : 'Run list saved.';
   return withRetry(async () => {
-    const head = await gh.head(SELF);
+    const head = await stateHead(gh);
     const old = await gh.file(SELF, RUN_LIST, head.sha);
     const list = parseRunList(text).entries;
     if (old === text) return { ok: true, message: note, updates: [], runList: list };
     const after = await gh.commit(SELF, head, { [RUN_LIST]: text }, `Run list: ${list.length} ${list.length === 1 ? 'batch' : 'batches'} (backlogkit)`);
-    return { ok: true, message: note, updates: [], runList: list, undo: { repo: SELF, before: head.sha, after } };
+    return { ok: true, message: note, updates: [], runList: list, undo: { repo: SELF, before: head.sha, after, branch: STATE_BRANCH } };
   });
 }
 

@@ -9,21 +9,6 @@ results in one line). Everything automatable is tested automatically; no manual 
 
 ## Ready
 
-### BL-71 — The build runner's status saves stop using up Vercel's deployments
-**In short:** Nothing changes on screen: the runner keeps saving its status and the site keeps showing it, but those saves no longer count against Vercel's 100 deployments a day, so your other sites can deploy again.
-**Batch:** B
-Owner, 2026-12-18: Hoop Rotations' data was fixed on GitHub but the live site stayed on the old copy; Vercel answered "Deployment rate limited — retry in 24 hours". Asked to have the fix written here ("yeah do that").
-
-What was checked on Vercel on 2026-12-18 (team deployments list, last 24 hours): 114 deployments, the Hobby plan allows 100 a day across all projects. 78 were backlogkit; 61 of those were commits "Runner status (build runner on the PC)" (53 Canceled, 8 Ready), 2 "Runner check", 1 "Run list". The Canceled ones are BL-55's ignored build step doing its job (`scripts/ignore-build.mjs`): the build is skipped, but Vercel still creates the deployment and counts it. So every save of `RUN_LIST.md`, `RUNNER_CHECK.md` or `RUNNER_STATUS.md` to `main` costs one of the 100, and a long run (a save every 10 to 20 min) takes most of the day's allowance by itself.
-
-What must be true after this item: a save of any of the three live files creates no deployment at all on Vercel (not a canceled one: none). The site still reads the three files live and shows the same things as today.
-
-Suggested way (check it before building on it; if it does not hold, stop and say so, do not swap in another way silently): keep the three live files on their own branch (for example `runner-state`) instead of `main`; the runner and the site's save write there and `/api` reads them from there (`lib/github.mjs` already takes a `ref`); turn Vercel's Git deployments off for that branch in `vercel.json` (`git.deploymentEnabled`, per branch). Move today's three files there once, so nothing on screen goes blank, and remove them from `main`. The runner on the PC needs the new code before its next run: say so in the report.
-Also look at why 8 "Runner status" commits were built (Ready) instead of skipped, and say what it was in the report.
-
-**Tests:** unit: the runner's and the site's saves of the three files go to the state branch and never to `main`; the reads come from it; a missing branch or file reads as "no file" as today. The existing Run list box and Runner page tests still pass. Cannot be automated (one check by the owner or in Claude chat, after the first real run): Vercel's Deployments list shows no new backlogkit entry for a status save.
-**Estimate:** build ~45–60 min · suite ~5 min
-
 ### BL-70 — Answer box: Enter sends, and the button says "Send"
 **In short:** In "Your turn", pressing Enter in an answer box sends the answer, and the button is called "Send" instead of "Save".
 **Batch:** A

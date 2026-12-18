@@ -2,6 +2,25 @@
 
 Claude Code's end-of-run reports, newest first (rules: CLAUDE.md, "Feature backlog, built list and ideas").
 
+## 2026-12-18 — Batch B: BL-71
+
+**Built** (v1.66.1): the runner's and the site's saves of the Run list, the PC check and the run status no longer create
+Vercel deployments. Nothing changes on screen.
+- The three files moved from `main` to their own branch, `runner-state`, where Vercel's deployments are turned off.
+- Checked before building on it: Vercel's docs don't say whether a turned-off branch creates no deployment at all, so
+  the branch was pushed for real. Vercel put no status on that push and lists no deployment for it; every push to
+  main gets a status, also the ones it refuses.
+- Why 8 "Runner status" commits were built instead of skipped: Vercel clones only the newest 10 commits. After about 10
+  status saves in a row the last deployed commit is no longer in that copy, so the skip script can't compare and builds
+  to be safe (the one at 05:20 came after a plan change that was not deployed yet, so that build was right). Status saves
+  no longer reach that script. Plan saves to main can still hit it.
+- If the branch is ever deleted, the runner makes it again at its next start; the site says so in one sentence.
+- The runner on the PC runs from this repo's folder, which has the new code.
+
+**Tests:** full local suite: 550 unit + 127 Playwright passed (6.7 min).
+**Not tested automatically:** after the first real run, Vercel's Deployments list shows no new backlogkit entry for a
+status save (needs a real run).
+
 ## 2026-12-18 — Batch S: BL-68, BL-69
 
 **Built** (v1.65.0, v1.66.0): resting the mouse on a batch's line shows what its items are.
