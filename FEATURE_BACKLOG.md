@@ -19,7 +19,8 @@ Enter in the answer box does what the button does; Shift+Enter makes a new line;
 ### BL-72 — Backlog saves stop using up Vercel's deployments (backlogkit first)
 **In short:** Nothing changes on screen: saving a backlog item, an idea or a built line to this repo no longer counts against Vercel's 100 deployments a day; the site still deploys whenever its code changes.
 **Batch:** C
-Blocked: waits for backlogkit BL-71
+**Unblocked (2026-12-18):** backlogkit BL-71 shipped (v1.66.1)
+
 Owner, 2026-12-18: three bettracker pushes that only added backlog items each cost a deployment ("those bettracker ones went through? they were just for the backlog"). Asked for it to be looked into and written here if it held.
 
 What Claude chat measured (Vercel's deployment list, the 24 hours to 2026-12-18 18:02 São Paulo time): 95 deployments; 44 were runner saves (BL-71), 22 were commits starting "Backlog:" (bettracker 13, backlogkit 3, calendarkit 2, footykit 2, gauntlet 1, statmuse-builder 1), 29 were everything else. All 22 backlog saves were built in full (state Ready, target production). With BL-71 live, backlog saves would be 22 of about 51.
