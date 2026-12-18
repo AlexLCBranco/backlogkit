@@ -4,14 +4,20 @@ What the build runner on the PC last reported. The runner writes this file (when
 every 10 min while a batch builds, when a batch ends, when the run ends); BacklogKit shows it in the Run list box.
 Names, IDs, versions and times only.
 
-Run: ended
-Started: 2026-12-18T05:55:11.908Z
-Updated: 2026-12-18T07:10:42.105Z
-Ended: 2026-12-18T07:10:42.105Z
+Run: running
+Started: 2026-12-18T08:10:33.689Z
+Updated: 2026-12-18T08:10:33.689Z
+Ended: -
 Session time limit: 180 min
 Saved every: 10 min while a batch builds
-Last sign of life: 2026-12-18T07:05:13.766Z
 
-- statmuse-builder Batch D: SM-32 (guess 18 min, took 25 min) → built: 0.48.0
-- statmuse-builder Batch E: SM-34 (guess 40 min, took 14 min) → built: 0.49.0
-- footykit Batch O: FK-138, FK-139 (guess 109 min, took 36 min) → built: 0.148.0
+- bettracker Batch A: BT-124, BT-125, BT-126 (guess none) → waiting
+- footykit Batch A: FK-140 (guess none) → waiting
+- selfchat Batch A: SC-49, SC-50 (guess none) → waiting
+- calendarkit Batch A: CK-114 (guess none) → waiting
+- calendarkit Batch B: CK-115 (guess none) → waiting
+- gauntlet Batch A: GT-68, GT-69, GT-70 (guess none) → waiting
+- gauntlet Batch B: GT-71 (guess none) → waiting
+- gauntlet Batch C: GT-72, GT-73 (guess none) → waiting
+- gauntlet Batch D: GT-74 (guess none) → waiting
+- gauntlet Batch E: GT-75 (guess none) → waiting
