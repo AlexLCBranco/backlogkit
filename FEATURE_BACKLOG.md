@@ -9,6 +9,22 @@ results in one line). Everything automatable is tested automatically; no manual 
 
 ## Ready
 
+### BL-68 — Run list: hover a line to see what its items are
+**In short:** Resting the mouse on a Run list line shows a small box with each item of that batch: its ID, its title and its one plain sentence.
+**Batch:** S
+
+From the owner, 2026-12-18 (with a screenshot of the Run list: "1. gauntlet · Batch R · GT-66 ▶ building now", "2. bettracker · Batch A · BT-115, BT-116" …): "i want hover on these items to show what their description". Today a line shows only repo, batch letter and IDs, so he can't tell what a batch is without leaving the box.
+
+What to build (`src/RunListBox.tsx`, the Run list lines):
+- Hovering the text of a line (repo · Batch X · IDs) shows a box right by the line with one entry per item of that batch, in build order: `BT-115 — <title>` and under it that item's `**In short:**` sentence, both read from that repo's `FEATURE_BACKLOG.md` as the site already loads it. No extra request to GitHub or Vercel for this.
+- Every line has it: waiting lines, the "building now" line, and lines marked built, stopped or skipped.
+- An item with no `**In short:**` line shows its title and a dash. An ID that is no longer in that repo's backlog shows `<ID> — built already` when it is in that repo's `BUILT.md` (with its title from there), else `<ID> — not in the plan any more`. Never invent text.
+- The box is the site's own (not the browser's `title` tooltip, which is slow and cuts long text): it opens at once, stays inside the window, closes when the mouse leaves, and also opens when the line gets keyboard focus. The arrows and Remove keep their own hover hints and do not open it.
+- Nothing else about the line changes: same height, the top batch box still fits on a 1366×768 screen with a full Run list.
+
+Tests (automatic): hover a line → the box lists every ID of the batch with title and In short; an item without In short shows a dash; a shipped ID shows "built already", an unknown one "not in the plan any more"; the building-now line shows it too; hovering Remove or an arrow does not open it; leaving closes it; the box stays inside a 1366×768 window on the last line; no new network request on hover.
+**Estimate:** build ~15–25 min · suite ~5 min
+
 ## Held (needs the owner's "go"; never built from "build the backlog")
 
 ### BL-56 — BacklogKit shows what the build runner's last run did
