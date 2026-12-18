@@ -2,9 +2,11 @@
 
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 New entries name their backlog ID (see CLAUDE.md, "Feature backlog, built list and ideas").
-Suite time: last ~6.5 min (2026-12-17) · longest ~6.5 min (2026-12-17)
+Suite time: last ~6.6 min (2026-12-17) · longest ~6.6 min (2026-12-17)
 
 ## 2026-12-17
+- BL-67 — Runner page: a batch that stopped no longer reads as "the runner stopped" (v1.64.0) (took 15 min, suite 6.6 min)
+  A stopped batch now says "This batch stopped · the runner went on to the next one" (or "· the run ended here"), lists "Not built: FK-134. Built: FK-135.", shows the question waiting on you with an "Answer it" link (or "No question found. Read the report"), keeps the session's last words in a closed fold as plain text ending "… (cut short)" when cut, and a line under the count says "1 batch stopped and needs you: footykit Batch M".
 - BL-66 — Build runner: you can always tell whether it is working, stuck or gone (v1.63.0) (took 26 min, suite 6.5 min)
   While a batch builds, the runner’s window says every 5 min “Still building <repo> · Batch X (IDs): N min so far. Claude’s last step: … ago.”, its title shows “Runner: <repo> · Batch X · N min” (then “Runner: finished” or “Runner: stopped”), it warns once after 15 min with no step from Claude (never stops it for that), and the Run list box and the Runner page show “Building <repo> · Batch X · N min so far · last sign of life N min ago” from a status saved every 10 min, with “No word from the runner” after 25 min instead of 190.
 - BL-65 — Build runner: after a power cut, starting it again goes on where it stopped (v1.62.0) (took 20 min, suite 4.9 min)

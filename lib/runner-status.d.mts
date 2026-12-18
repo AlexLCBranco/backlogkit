@@ -8,6 +8,8 @@ export const CONTINUED: string
 /** BL-66: 10 */
 export const SAVE_EVERY_MINUTES: number
 export const LINE_STATES: LineState[]
+/** BL-67: 200; a reason cut to fit ends with "…". */
+export const MAX_WHY: number
 export interface StatusLine {
   entry: RunEntry
   state: LineState
@@ -19,6 +21,10 @@ export interface StatusLine {
   took?: number | null
   /** BL-65: built again by the run after a cut-off. */
   continued?: boolean
+  /** BL-67: a batch stopped after its session: its IDs the runner did not find in BUILT.md; missing = not checked (an old file). */
+  notBuilt?: string[]
+  /** BL-67: the same check: its IDs that are in BUILT.md. */
+  builtIds?: string[]
 }
 export interface RunnerStatus {
   state: 'running' | 'ended' | 'cut off'

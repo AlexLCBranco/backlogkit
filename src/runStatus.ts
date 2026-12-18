@@ -4,6 +4,7 @@
 import { CONTINUED, type RunnerStatus, type StatusLine } from '../lib/runner-status.mjs';
 import { runEntryKey, type RunEntry } from '../lib/run-list.mjs';
 import type { Data } from './types';
+import { builtSentence, LAST_WORDS, lastWords, stopSentence } from './runnerStop';
 
 export type { RunnerStatus, StatusLine } from '../lib/runner-status.mjs';
 
@@ -126,7 +127,12 @@ export function lineMark(s: RunnerStatus, e: RunEntry, now = new Date()): LineMa
   const cont = l.continued ? `, ${CONTINUED}` : '';
   if (l.state === 'built') return { mark: '✓', text: `built${l.detail ? ` (v${l.detail})` : ''}${cont}`, title: 'Built in the last run', done: true, building: false };
   if (l.state === 'building') return { mark: '▶', text: `building now${l.detail ? ` (since ${when(l.detail, now)})` : ''}${cont}`, title: 'The runner is building this one', done: false, building: true };
-  if (l.state === 'stopped') return { mark: '■', text: `stopped${cont}`, title: l.detail ? `The session's last line: ${l.detail}` : 'Stopped', done: true, building: false };
+  if (l.state === 'stopped') {
+    // BL-67: never a bare "stopped": whether the runner went on, and which IDs were not built.
+    const said = lastWords(l.detail);
+    const built = builtSentence(l);
+    return { mark: '■', text: `${stopSentence(s, l)}${cont}`, title: [built, said && `${LAST_WORDS}: ${said.text}`].filter(Boolean).join(' ') || 'This batch stopped', done: true, building: false };
+  }
   if (l.state === 'cut off') return { mark: '✗', text: 'cut off', title: 'The run was cut off while this was being built (the PC went off or the runner was closed). Start the runner to go on: it builds this again first.', done: false, building: false };
   if (l.state === 'skipped') return { mark: '–', text: 'skipped', title: l.detail ? `Skipped: ${l.detail}` : 'Skipped', done: true, building: false };
   return null;

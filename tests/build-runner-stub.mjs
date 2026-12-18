@@ -66,7 +66,9 @@ let backlog = readFileSync('FEATURE_BACKLOG.md', 'utf8').replace(/\r\n/g, '\n') 
 let built = readFileSync('BUILT.md', 'utf8').replace(/\r\n/g, '\n')
 const version = `1.0.${(built.match(/^- /gm) ?? []).length + 1}`
 const lines = []
-for (const id of ids) {
+// BL-67: STUB_LEAVE=AL-2: ships the batch's other IDs but leaves these in the backlog (half a batch).
+const leave = (process.env.STUB_LEAVE ?? '').split(',').filter(Boolean)
+for (const id of ids.filter((i) => !leave.includes(i))) {
   const at = backlog.indexOf(`### ${id} — `)
   // the item ends where the next item or the next section starts (never cut a '## ' heading)
   const ends = ['\n### ', '\n## '].map((h) => backlog.indexOf(h, at + 1)).filter((i) => i >= 0)

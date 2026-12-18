@@ -93,8 +93,8 @@ test.describe('The runner’s run in the Run list box (BL-62)', () => {
     await site(page, () => ({ 'RUNNER_STATUS.md': text }));
     await page.goto('/');
     await expect(box(page).getByTestId('run-status')).toContainText(`Last run ended ${hm(s.endedAt!)}: 1 built, 1 stopped (alpha Batch B), 1 not reached.`);
-    await expect(row(page, 1).getByTestId('run-mark')).toHaveText('■ stopped');
-    await expect(row(page, 1).getByTestId('run-mark')).toHaveAttribute('title', "The session's last line: Tests failed in the e2e suite.");
+    await expect(row(page, 1).getByTestId('run-mark')).toHaveText('■ This batch stopped · the run ended here');
+    await expect(row(page, 1).getByTestId('run-mark')).toHaveAttribute('title', "The session's last words: Tests failed in the e2e suite.");
     await expect(box(page).getByTestId('run-now')).toBeVisible(); // not running: the usual sentence
     await box(page).getByTestId('run-hide').click();
     await expect(box(page).getByTestId('run-status')).toHaveCount(0);

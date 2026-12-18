@@ -95,7 +95,7 @@ describe('what the Run list box says (src/runStatus.ts)', () => {
     const s = status({ lines: [...status().lines, { entry: e('rk', 'M', 'RK-1'), state: 'stopped', detail: 'Tests failed.' }] });
     expect(lineMark(s, e('bettracker', 'L', 'BT-1', 'BT-2'), now)).toMatchObject({ mark: '✓', text: 'built (v2.4.0)', done: true });
     expect(lineMark(s, e('footykit', 'J', 'FK-76'), now)).toMatchObject({ mark: '▶', text: 'building now (since 00:31)', building: true });
-    expect(lineMark(s, e('rk', 'M', 'RK-1'), now)).toMatchObject({ mark: '■', title: "The session's last line: Tests failed.", done: true });
+    expect(lineMark(s, e('rk', 'M', 'RK-1'), now)).toMatchObject({ mark: '■', text: 'This batch stopped · the run ended here', title: "The session's last words: Tests failed.", done: true });
     expect(lineMark(s, e('selfchat', 'A', 'SC-1'), now)).toMatchObject({ mark: '–', text: 'skipped', title: 'Skipped: already built (v1.0.0).' });
     expect(lineMark(s, e('boardkit', null, 'BD-9'), now)).toBeNull();
     expect(lineMark(s, e('other', 'A', 'O-1'), now)).toBeNull();

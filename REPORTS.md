@@ -2,6 +2,22 @@
 
 Claude Code's end-of-run reports, newest first (rules: CLAUDE.md, "Feature backlog, built list and ideas").
 
+## 2026-12-17 — Batch R: BL-67
+
+**Built** (v1.64.0): BL-67. A batch that stopped no longer reads as "the runner stopped":
+- The Runner page row and the Run list box mark say "This batch stopped · the runner went on to the next one", or
+  "This batch stopped · the run ended here" when nothing came after it. The top line keeps meaning the whole run.
+- The runner now writes its BUILT.md check into the batch's status line ("[not built: FK-134; built: FK-135]"), and
+  the row says "Not built: FK-134. Built: FK-135." An old status file (like tonight's) shows no such sentence.
+- For each ID not built: its Blocked question with "Answer it ›" (opens Home at its card under Answer these), or
+  "No question found. Read the report ›" linking to that repo's REPORTS.md.
+- The session's last words sit in a closed fold, as plain text (no **), ending "… (cut short)" when cut.
+- Under the count: "1 batch stopped and needs you: footykit Batch M", linking to its row.
+
+**Tests:** all automated (unit, runner with a stand-in claude shipping half a batch, Playwright). Full local suite:
+545 unit + 121 Playwright passed (6.6 min).
+**Not tested automatically:** nothing.
+
 ## 2026-12-17 — Batch Q: BL-66
 
 **Built** (v1.63.0): BL-66. You can always tell whether the build runner is working, stuck or gone:

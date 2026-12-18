@@ -4,11 +4,13 @@
 // guess. News comes from the App's once-a-minute ask while the runner works (no request of its own). Maths: runProgress.ts.
 import { useEffect, useState } from 'react';
 import type { Data } from './types';
-import { cutOffSentence, endedSentence, lifeNote, lifeSentence, runningSentence, staleSentence, when } from './runStatus';
+import { cutOffSentence, endedSentence, lifeNote, lifeSentence, lineName, runningSentence, staleSentence, when } from './runStatus';
 import { runProgress, type ProgressRow } from './runProgress';
 import { StartButton } from './RunListBox';
 import { CopyButton } from './CopyButton';
 import { INSTALL_COMMAND, START_HOW } from './pcCheck';
+import type { StatusLine } from '../lib/runner-status.mjs';
+import { builtSentence, goToCard, LAST_WORDS, lastWords, NO_QUESTION, runnerRowId, stopNeeds, WAITING_ANSWER } from './runnerStop';
 
 export const RUNNER_NEVER = 'The runner has not run yet.';
 export const RUNNER_HOW = 'The runner tells this page only when a batch starts and when it ends. In between, the bars move by the clock and the time guesses, not by what the chat is really doing.';
@@ -38,14 +40,60 @@ function Bar({ fill, kind, testId, label }: { fill: number; kind: string; testId
   );
 }
 
-function Row({ r }: { r: ProgressRow }) {
+/** BL-67: under a stopped row: which IDs were not built, what waits on the owner, and the session's last words (folded). */
+function StopDetails({ line, data }: { line: StatusLine; data: Data }) {
+  const built = builtSentence(line);
+  const needs = stopNeeds(data, line);
+  const said = lastWords(line.detail);
+  if (!built && !said) return null;
+  return (
+    <div className="runner-stop" data-testid="runner-stop">
+      {built && <p className="runner-stop-built" data-testid="runner-stop-built">{built}</p>}
+      {needs.map((n) => (
+        <p key={n.id} className="runner-stop-need" data-testid="runner-stop-need" data-id={n.id}>
+          <span className="id">{n.id}</span>{' '}
+          {n.question ? (
+            <>
+              <b>{WAITING_ANSWER}</b> <span className="runner-stop-q" data-testid="runner-stop-question">{n.question}</span>{' '}
+              <a
+                href="#/"
+                data-testid="runner-stop-answer"
+                onClick={(ev) => {
+                  ev.preventDefault();
+                  goToCard(n.card!);
+                }}
+              >
+                Answer it ›
+              </a>
+            </>
+          ) : n.report ? (
+            <a href={n.report} target="_blank" rel="noreferrer" data-testid="runner-stop-report">
+              {NO_QUESTION} ›
+            </a>
+          ) : (
+            <span data-testid="runner-stop-report">{NO_QUESTION} (REPORTS.md in {line.entry.repo}).</span>
+          )}
+        </p>
+      ))}
+      {said && (
+        <details className="runner-stop-words" data-testid="runner-stop-words">
+          <summary>{LAST_WORDS}</summary>
+          <p data-testid="runner-stop-words-text">{said.text}</p>
+        </details>
+      )}
+    </div>
+  );
+}
+
+function Row({ r, n, line, data }: { r: ProgressRow; n: number; line: StatusLine | undefined; data: Data }) {
   const kind = r.over ? 'over' : r.kind.replace(' ', '-');
   return (
-    <li className={`runner-row runner-row-${kind}`} data-testid="runner-row" data-kind={r.kind} data-over={r.over || undefined}>
+    <li id={runnerRowId(n)} className={`runner-row runner-row-${kind}`} data-testid="runner-row" data-kind={r.kind} data-over={r.over || undefined}>
       <span className="runner-mark" aria-hidden>{r.mark}</span>
       <span className="runner-name" data-testid="runner-row-name">{r.name}</span>
       <Bar fill={r.fill} kind={kind} testId="runner-row-bar" label={r.name} />
       <span className="runner-words" data-testid="runner-row-words">{r.words}</span>
+      {r.kind === 'stopped' && line && <StopDetails line={line} data={data} />}
     </li>
   );
 }
@@ -89,12 +137,33 @@ export function RunnerPage({ data, now: fixed }: { data: Data; now?: Date }) {
       <div className="runner-whole">
         <Bar fill={p.fill} kind={(p.phase === 'ended' || p.phase === 'cut off') && p.stoppedText ? 'stopped' : 'whole'} testId="runner-bar" label="The whole run" />
         <p className="runner-bar-text" data-testid="runner-bar-text">{p.barText}</p>
+        {/* BL-67: a stopped batch is not counted as done; this names each one, with a link to its row. */}
+        {p.needsYou && (
+          <p className="runner-needs-you" data-testid="runner-needs-you">
+            {p.needsYou.split(': ')[0]}:{' '}
+            {status.lines.map((l, n) => ({ l, n })).filter(({ l }) => l.state === 'stopped').map(({ l, n }, k) => (
+              <span key={n}>
+                {k > 0 && ', '}
+                <a
+                  href={`#${runnerRowId(n)}`}
+                  data-testid="runner-needs-you-link"
+                  onClick={(ev) => {
+                    ev.preventDefault();
+                    document.getElementById(runnerRowId(n))?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                  }}
+                >
+                  {lineName(l.entry)}
+                </a>
+              </span>
+            ))}
+          </p>
+        )}
         {p.leftText && <p className="runner-left" data-testid="runner-left">{p.leftText}</p>}
         {p.stoppedText && <p className="runner-stopped" data-testid="runner-stopped">{p.stoppedText}</p>}
       </div>
       <ol className="runner-rows" data-testid="runner-rows">
         {p.rows.map((r, n) => (
-          <Row key={n} r={r} />
+          <Row key={n} r={r} n={n} line={status.lines[n]} data={data} />
         ))}
       </ol>
       <p className="muted runner-how" data-testid="runner-how">

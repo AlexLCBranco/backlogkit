@@ -146,8 +146,47 @@ test.describe('The Runner page (BL-63)', () => {
     await expect(page.getByTestId('runner-bar-text')).toHaveText('1 of 3 batches done · about 31%'); // 45 / 145
     await expect(page.getByTestId('runner-stopped')).toHaveText('The run stopped at alpha Batch B.');
     await expect(page.getByTestId('runner-left')).toHaveCount(0);
-    await expect(words(page).nth(1)).toHaveText("stopped · took 20 min (guess was 60). The session's last line: Tests failed in the e2e suite.");
+    await expect(words(page).nth(1)).toHaveText('This batch stopped · the run ended here · took 20 min (guess was 60)');
+    // BL-67: the last words are in a fold, closed by default; an old file names no built / not built IDs
+    const stop = page.getByTestId('runner-row').nth(1).getByTestId('runner-stop');
+    await expect(stop.getByTestId('runner-stop-words-text')).toBeHidden();
+    await stop.getByText("The session's last words").click();
+    await expect(stop.getByTestId('runner-stop-words-text')).toHaveText('Tests failed in the e2e suite.');
+    await expect(stop.getByTestId('runner-stop-built')).toHaveCount(0);
     await expect(words(page).nth(2)).toHaveText('not reached: alpha stopped at alpha · Batch B · AL-4.');
+  });
+
+  test('BL-67: a batch that stopped while the run goes on: went on, not built IDs, the question or the report, the fold, needs you', async ({ page }) => {
+    const cut = 'Playwright run locally (271) passed. **Needs your attention:** - GitHub' + "'s ".padEnd(200, 'x');
+    const stopped: StatusLine = { ...line('B', ['AL-3', 'AL-4'], 'stopped', cut, null, 17), notBuilt: ['AL-3', 'AL-4'], builtIds: [] };
+    const s = running({ lines: [line('A', ['AL-1', 'AL-2'], 'built', '1.4.0', 45, 37), stopped, line(null, ['AL-5'], 'building', iso('02:00'), 40)] });
+    await site(page, () => ({ 'RUNNER_STATUS.md': runnerStatusText(s), 'RUNNER_CHECK.md': check }));
+    await page.goto('/#/run');
+    const row = page.getByTestId('runner-row').nth(1);
+    await expect(row.getByTestId('runner-row-words')).toHaveText('This batch stopped · the runner went on to the next one · took 17 min (no guess)');
+    await expect(row.getByTestId('runner-stop-built')).toHaveText('Not built: AL-3, AL-4.');
+    // AL-3 asks a question (its Blocked line in alpha's FEATURE_BACKLOG.md); AL-4 asks nothing: read the report
+    const needs = row.getByTestId('runner-stop-need');
+    await expect(needs.nth(0)).toContainText('Waiting on your answer: which colour should it be?');
+    await expect(needs.nth(1)).toContainText('No question found. Read the report');
+    await expect(needs.nth(1).getByTestId('runner-stop-report')).toHaveAttribute('href', /\/alpha\/blob\/main\/REPORTS\.md$/);
+    // the last words: folded, plain text, cut short
+    await row.getByText("The session's last words").click();
+    const said = row.getByTestId('runner-stop-words-text');
+    await expect(said).toContainText('Needs your attention:');
+    await expect(said).not.toContainText('**');
+    await expect(said).toHaveText(/… \(cut short\)$/);
+    // the count line: a stopped batch is not done, and one sentence names it with a link to its row
+    await expect(page.getByTestId('runner-bar-text')).toContainText('1 of 3 batches done');
+    await expect(page.getByTestId('runner-needs-you')).toHaveText('1 batch stopped and needs you: alpha Batch B');
+    await page.getByTestId('runner-needs-you-link').click();
+    await expect(row).toBeInViewport();
+    // the Answer link opens the home page at that item's card under Your turn › Answer these
+    await needs.nth(0).getByTestId('runner-stop-answer').click();
+    await expect(page).toHaveURL(/#\/$/);
+    await expect(page.locator('#stuck-alpha-AL-3')).toBeInViewport();
+    // the Run list box mark says the same, never a bare stopped
+    await expect(page.getByTestId('run-list').getByTestId('run-mark').filter({ hasText: '■' })).toHaveText('■ This batch stopped · the runner went on to the next one');
   });
 
   test('ended, all built: 100%', async ({ page }) => {

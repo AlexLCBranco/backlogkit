@@ -102,7 +102,8 @@ describe('the Runner page maths', () => {
     expect(p.barText).toBe('1 of 3 batches done · about 45%');
     expect(p.leftText).toBeNull();
     expect(p.stoppedText).toBe('The run stopped at calendarkit Batch K.');
-    expect(p.rows[1]).toMatchObject({ mark: '■', fill: 0, words: "stopped · took 41 min (guess was 30). The session's last line: Tests failed in the parser." });
+    expect(p.rows[1]).toMatchObject({ mark: '■', fill: 0, words: 'This batch stopped · the run ended here · took 41 min (guess was 30)' });
+    expect(p.needsYou).toBe('1 batch stopped and needs you: calendarkit Batch K');
     expect(p.rows[2]!.words).toBe('not reached: calendarkit stopped at …');
   });
 

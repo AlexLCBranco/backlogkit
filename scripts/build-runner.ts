@@ -453,7 +453,9 @@ function readAll(repos: Repo[]): Map<string, ListTexts> {
   return lists;
 }
 
-type Shipped = { ok: true; batch: BuiltBatch } | { ok: false; why: string };
+/** BL-67: after a session, each ID of the batch checked against BUILT.md (left out when no session ran). */
+type Checked = { notBuilt: string[]; builtIds: string[] };
+type Shipped = { ok: true; batch: BuiltBatch } | { ok: false; why: string; check?: Checked };
 
 /** One batch in one new session, then checks on main that every one of its IDs shipped. */
 async function buildBatch(o: RunOptions, r: Repo, top: TopBatch, session: string, sessions: SessionModel[], state: { limit: boolean }, beat?: (lastStep: Date) => void): Promise<Shipped> {
@@ -510,12 +512,13 @@ async function buildBatch(o: RunOptions, r: Repo, top: TopBatch, session: string
   const missing = ids.filter((i) => !after.has(i));
   const batch: BuiltBatch = { letter: top.letter, items: ids.map((id) => ({ id, version: after.get(id) ?? null })) };
   if (!missing.length) log(`${r.repo}: ${batchText(top)} shipped.`);
+  const check: Checked = { notBuilt: missing, builtIds: ids.filter((i) => after.has(i)) };
   if (saysLimit(words)) {
     state.limit = true;
-    return { ok: false, why: 'Stopped: Claude Code says the usage limit is reached. Everything stops. Start the runner again once the limit resets.' };
+    return { ok: false, check, why: 'Stopped: Claude Code says the usage limit is reached. Everything stops. Start the runner again once the limit resets.' };
   }
-  if (res.timedOut) return { ok: false, why: `Stopped: the session for ${batchText(top)} ran longer than ${Math.round(timeoutMs / 60_000)} min, so it was stopped.` };
-  if (missing.length) return { ok: false, why: `Stopped: ${idText(missing)} ${missing.length === 1 ? 'was' : 'were'} not in BUILT.md after the session; it said: ${lastWords(words)}` };
+  if (res.timedOut) return { ok: false, check, why: `Stopped: the session for ${batchText(top)} ran longer than ${Math.round(timeoutMs / 60_000)} min, so it was stopped.` };
+  if (missing.length) return { ok: false, check, why: `Stopped: ${idText(missing)} ${missing.length === 1 ? 'was' : 'were'} not in BUILT.md after the session; it said: ${lastWords(words)}` };
   return { ok: true, batch };
 }
 
@@ -1011,6 +1014,7 @@ export async function runList(o: RunOptions & { list: RunList }): Promise<RunLis
       if (res.ok) done('built', versionsText(res.batch), res.batch);
       else {
         stopped.set(r.repo, name);
+        if (res.check) Object.assign(status.lines[n]!, res.check); // BL-67: which IDs are in BUILT.md, which are not
         done('stopped', res.why);
       }
     }

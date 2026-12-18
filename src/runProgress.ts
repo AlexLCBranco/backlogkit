@@ -3,6 +3,7 @@
 // really doing. Every number that is a guess says "about" or "a guess". Pure functions (the page passes the clock).
 import { CONTINUED, type RunnerStatus, type StatusLine } from '../lib/runner-status.mjs';
 import { lineName, runPhase, when, type RunPhase } from './runStatus';
+import { needsYouSentence, stopSentence } from './runnerStop';
 
 /** A batch being built fills at most this much of its share until the runner reports it done. */
 export const BUILDING_CAP = 0.95;
@@ -39,6 +40,8 @@ export interface Progress {
   leftText: string | null;
   /** An ended run that did not finish: where it stopped. BL-65: a cut-off run: where it was cut off. */
   stoppedText: string | null;
+  /** BL-67: "1 batch stopped and needs you: footykit Batch M" (stopped batches are not counted as done), or null. */
+  needsYou: string | null;
   rows: ProgressRow[];
 }
 
@@ -52,13 +55,13 @@ const MARKS: Partial<Record<RowKind, string>> = { built: '✓', building: '▶',
 /** "calendarkit Batch S · CK-101", or "boardkit BD-9". */
 export const rowName = (l: StatusLine) => (l.entry.letter ? `${lineName(l.entry)} · ${l.entry.ids.join(', ')}` : lineName(l.entry));
 
-function rowWords(l: StatusLine, now: Date, minutes: boolean): { words: string; fill: number; over: boolean } {
-  const w = rowWordsOf(l, now, minutes);
+function rowWords(s: RunnerStatus, l: StatusLine, now: Date, minutes: boolean): { words: string; fill: number; over: boolean } {
+  const w = rowWordsOf(s, l, now, minutes);
   // BL-65: a line built again after a cut-off says so.
   return l.continued ? { ...w, words: `${w.words} · ${CONTINUED}` } : w;
 }
 
-function rowWordsOf(l: StatusLine, now: Date, minutes: boolean): { words: string; fill: number; over: boolean } {
+function rowWordsOf(s: RunnerStatus, l: StatusLine, now: Date, minutes: boolean): { words: string; fill: number; over: boolean } {
   const g = l.guess ?? null;
   const guessWas = minutes ? (g === null ? ' (no guess)' : ` (guess was ${g})`) : '';
   const took = typeof l.took === 'number' ? ` · took ${l.took} min${guessWas}` : '';
@@ -68,7 +71,8 @@ function rowWordsOf(l: StatusLine, now: Date, minutes: boolean): { words: string
     case 'skipped':
       return { words: `skipped${l.detail ? `: ${l.detail}` : ''}`, fill: 1, over: false };
     case 'stopped':
-      return { words: `stopped${took}${l.detail ? `. The session's last line: ${l.detail}` : ''}`, fill: 0, over: false };
+      // BL-67: never a bare "stopped"; the session's last words are in a fold on the row (RunnerPage).
+      return { words: `${stopSentence(s, l)}${took}`, fill: 0, over: false };
     case 'cut off':
       return { words: `cut off${l.detail ? ` (building since ${when(l.detail, now)})` : ''}. Start the runner to go on: it builds this again first.`, fill: 0, over: false };
     case 'not reached':
@@ -94,7 +98,7 @@ function rowWordsOf(l: StatusLine, now: Date, minutes: boolean): { words: string
 export function runProgress(s: RunnerStatus, now = new Date()): Progress {
   const phase = runPhase(s, now);
   const minutes = s.lines.some((l) => l.guess !== undefined);
-  const rows: ProgressRow[] = s.lines.map((l) => ({ kind: l.state, name: rowName(l), mark: MARKS[l.state] ?? '', ...rowWords(l, now, minutes) }));
+  const rows: ProgressRow[] = s.lines.map((l) => ({ kind: l.state, name: rowName(l), mark: MARKS[l.state] ?? '', ...rowWords(s, l, now, minutes) }));
   const total = s.lines.length;
   const done = s.lines.filter((l) => fillsForSure(l.state)).length;
   // Each batch's share of the whole bar: its guess (a batch with none counts as the average guess); count mode: equal.
@@ -132,5 +136,5 @@ export function runProgress(s: RunnerStatus, now = new Date()): Progress {
     const at = s.lines.find((l) => l.state === 'stopped') ?? s.lines.find((l) => l.state === 'not reached');
     if (at) stoppedText = at.state === 'stopped' ? `The run stopped at ${lineName(at.entry)}.` : `The run ended before ${lineName(at.entry)}.`;
   }
-  return { phase, mode: minutes ? 'minutes' : 'count', done, total, fill, percent, barText, leftText, stoppedText, rows };
+  return { phase, mode: minutes ? 'minutes' : 'count', done, total, fill, percent, barText, leftText, stoppedText, needsYou: needsYouSentence(s), rows };
 }

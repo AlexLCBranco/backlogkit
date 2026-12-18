@@ -476,6 +476,24 @@ describe('build runner: the run list (BL-55)', () => {
     }
   }, 90_000);
 
+  it('BL-67: a batch stopped after its session: its status line says which IDs are in BUILT.md and which are not', async () => {
+    const a = makeRepo('alpha', backlogOf(item('AL-1', 'A'), item('AL-2', 'A'), item('AL-3', 'B')));
+    process.env.STUB_MODE = 'ship';
+    process.env.STUB_LEAVE = 'AL-2';
+    const texts: string[] = [];
+    const config: RunnerConfig = { repos: [{ folder: a }], claude: [process.execPath, STUB] };
+    try {
+      await runList({ config, runClaude: claudeRunner(config, () => {}), log: () => {}, list: parseRunList('- alpha Batch A: AL-1, AL-2\n- alpha Batch B: AL-3\n'), status: (t) => texts.push(t) });
+    } finally {
+      delete process.env.STUB_LEAVE;
+    }
+    expect(texts.at(-1)).toMatch(/^- alpha Batch A: AL-1, AL-2 \(guess none, took \d+ min\) \[not built: AL-2; built: AL-1\] → stopped: /m);
+    const last = parseRunnerStatus(texts.at(-1)!)!;
+    expect(last.lines[0]).toMatchObject({ state: 'stopped', notBuilt: ['AL-2'], builtIds: ['AL-1'] });
+    expect(last.lines[1]).toMatchObject({ state: 'not reached' });
+    expect(last.lines[1]!.notBuilt).toBeUndefined();
+  }, 90_000);
+
   it('BL-63: every line carries its guess (read when the run starts) and, once finished, the minutes it took', async () => {
     const est = (b: string, s: string) => `**Estimate:** build ${b} · suite ${s}\n`;
     const a = makeRepo('alpha', backlogOf(item('AL-1', 'A', est('~10–20 min', '~5 min')), item('AL-2', 'A', est('~8 min', '~3 min')), item('AL-3', 'B')), '# Built\n\n## 2026-12-14\n- AL-9 — Old thing (v0.9.0)\n');

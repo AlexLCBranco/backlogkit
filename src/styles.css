@@ -590,6 +590,14 @@ button.run-add.is-on { color: var(--ok); }
 .runner-row { display: grid; grid-template-columns: 18px minmax(160px, 260px) minmax(80px, 160px) 1fr; gap: 10px; align-items: center; padding: 8px 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
 .runner-row .runner-words { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
 .runner-row-over .runner-words, .runner-row-stopped .runner-words, .runner-row-cut-off .runner-words { color: var(--warn); }
+/* BL-67: under a stopped row: not built IDs, what waits on you, the last words (folded) */
+.runner-stop { grid-column: 2 / -1; display: grid; gap: 4px; font-size: 13px; }
+.runner-stop p { margin: 0; }
+.runner-stop-built { color: var(--text); }
+.runner-stop-q { color: var(--text); font-style: italic; }
+.runner-stop-words summary { cursor: pointer; color: var(--muted); }
+.runner-stop-words p { color: var(--muted); margin-top: 4px; overflow-wrap: anywhere; }
+.runner-needs-you { margin: 2px 0; color: var(--warn); }
 .runner-row-built .runner-mark { color: var(--ok); }
 .runner-row-building .runner-mark { color: var(--accent); }
 .runner-row-stopped .runner-mark, .runner-row-over .runner-mark, .runner-row-cut-off .runner-mark { color: var(--warn); }
@@ -598,5 +606,5 @@ button.run-add.is-on { color: var(--ok); }
 .run-see-bars { color: var(--link); white-space: nowrap; }
 @media (max-width: 640px) {
   .runner-row { grid-template-columns: 18px 1fr; }
-  .runner-row .runner-bar, .runner-row .runner-words { grid-column: 1 / -1; }
+  .runner-row .runner-bar, .runner-row .runner-words, .runner-row .runner-stop { grid-column: 1 / -1; }
 }
