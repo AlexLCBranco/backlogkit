@@ -2,9 +2,11 @@
 
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 New entries name their backlog ID (see CLAUDE.md, "Feature backlog, built list and ideas").
-Suite time: last ~6.8 min (2026-12-17) · longest ~6.8 min (2026-12-17)
+Suite time: last ~6.6 min (2026-12-17) · longest ~6.8 min (2026-12-17)
 
 ## 2026-12-17
+- Phone header: the place tabs can never push the page wider, whatever the font (v1.64.2) (took 20 min, suite 6.6 min)
+  Nothing looks different on your phone; with the wider fonts GitHub's test machine uses, the tabs now squeeze into their row instead of making the page scroll sideways.
 - Phone header: the eight place tabs fit 390 px with wider fonts too (v1.64.1) (took 22 min, suite 6.8 min)
   On a phone, "Build order" and "Going public" now take two lines and the tab labels are a little smaller, so the page never scrolls sideways (it did by 12 px with the fonts GitHub's test machine uses, which failed every check since the Runner tab came).
 - BL-67 — Runner page: a batch that stopped no longer reads as "the runner stopped" (v1.64.0) (took 15 min, suite 6.6 min)

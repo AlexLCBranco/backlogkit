@@ -218,11 +218,11 @@ test.describe('shared layout (BL-19)', () => {
     expect(new Set(tops.slice(3)).size).toBe(1);
     expect(tops[3]!).toBeGreaterThan(tops[0]!);
     // CI's fonts are wider than Windows' ones: stand in for them with wider letters on every page. 0.6 px was too mild:
-    // CI overflowed by 12 px once the Runner tab came (BL-63) while this passed; 2 px catches that.
+    // CI overflowed by 12 px once the Runner tab came (BL-63) while this passed, and by 33 px at 2 px; 3 px here catches that.
     for (const hash of PAGES) {
       await page.goto('/' + hash);
       await ready(page);
-      await page.addStyleTag({ content: '* { letter-spacing: 2px !important; }' });
+      await page.addStyleTag({ content: '* { letter-spacing: 3px !important; }' });
       const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       expect(wide, hash).toBeLessThanOrEqual(0);
     }
