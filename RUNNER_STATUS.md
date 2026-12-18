@@ -4,10 +4,10 @@ What the build runner on the PC last reported. The runner writes this file (when
 every 10 min while a batch builds, when a batch ends, when the run ends); BacklogKit shows it in the Run list box.
 Names, IDs, versions and times only.
 
-Run: running
+Run: ended
 Started: 2026-12-18T05:55:11.908Z
-Updated: 2026-12-18T07:10:38.727Z
-Ended: -
+Updated: 2026-12-18T07:10:42.105Z
+Ended: 2026-12-18T07:10:42.105Z
 Session time limit: 180 min
 Saved every: 10 min while a batch builds
 Last sign of life: 2026-12-18T07:05:13.766Z
