@@ -6,7 +6,7 @@ Names, IDs, versions and times only.
 
 Run: running
 Started: 2026-12-18T08:10:33.689Z
-Updated: 2026-12-18T13:49:23.135Z
+Updated: 2026-12-18T13:56:46.592Z
 Ended: -
 Session time limit: 180 min
 Saved every: 10 min while a batch builds
@@ -17,7 +17,7 @@ Last sign of life: 2026-12-18T13:49:22.923Z
 - selfchat Batch A: SC-49, SC-50 (guess none, took 26 min) → built: 3.22.0
 - calendarkit Batch A: CK-114 (guess none, took 47 min) → built: 1.165.0
 - calendarkit Batch B: CK-115 (guess none, took 139 min) → built: 1.166.0
-- gauntlet Batch A: GT-68, GT-69, GT-70 (guess none) → building: 2026-12-18T12:19:15.842Z
+- gauntlet Batch A: GT-68, GT-69, GT-70 (guess none, took 98 min) [not built: GT-69; built: GT-68, GT-70] → stopped: …the box shows. It stays up, so it doesn't flash. - **Test limit hit:** part 4 of the full run and one slate.e2e.ts run went over the 10-minute limit. The cause was the long realdata tests and the sl…
 - gauntlet Batch B: GT-71 (guess none) → waiting
 - gauntlet Batch C: GT-72, GT-73 (guess none) → waiting
 - gauntlet Batch D: GT-74 (guess none) → waiting
