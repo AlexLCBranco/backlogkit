@@ -9,6 +9,13 @@ results in one line). Everything automatable is tested automatically; no manual 
 
 ## Ready
 
+### BL-70 — Answer box: Enter sends, and the button says "Send"
+**In short:** In "Your turn", pressing Enter in an answer box sends the answer, and the button is called "Send" instead of "Save".
+**Batch:** A
+Owner, 2026-12-18 (screenshot of an "Answer these" item with "yes" typed and the buttons Save and Cancel): "pressing enter here should auto hit send yeah also change save to send it makes more sense".
+Enter in the answer box does what the button does; Shift+Enter makes a new line; Enter on an empty box shows "Type an answer first." as the button does; while it is sending, a second Enter does nothing. The button's word becomes "Send" everywhere this form is used (Answer and Unstick). Esc still cancels if it does today.
+**Tests:** e2e: Enter sends once; Shift+Enter adds a line; empty Enter shows the message; the button reads "Send".
+
 ## Held (needs the owner's "go"; never built from "build the backlog")
 
 ### BL-56 — BacklogKit shows what the build runner's last run did
