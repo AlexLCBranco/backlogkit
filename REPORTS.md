@@ -18,8 +18,10 @@ Vercel deployments. Nothing changes on screen.
 - The runner on the PC runs from this repo's folder, which has the new code.
 
 **Tests:** full local suite: 550 unit + 127 Playwright passed (6.7 min).
-**Not tested automatically:** after the first real run, Vercel's Deployments list shows no new backlogkit entry for a
-status save (needs a real run).
+**Checked on the real thing after it went live:** the runner's PC check saved to `runner-state`; Vercel made no deployment
+for it, while the code push minutes before got one. The old copies were then taken off main, in a second push, so the
+site never went blank while the new version was on its way.
+**Not tested automatically:** a whole real run (it saves the same way as the PC check).
 
 ## 2026-12-18 — Batch S: BL-68, BL-69
 
