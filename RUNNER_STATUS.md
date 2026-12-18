@@ -4,10 +4,10 @@ What the build runner on the PC last reported. The runner writes this file (when
 every 10 min while a batch builds, when a batch ends, when the run ends); BacklogKit shows it in the Run list box.
 Names, IDs, versions and times only.
 
-Run: running
+Run: ended
 Started: 2026-12-18T08:10:33.689Z
-Updated: 2026-12-18T13:56:46.592Z
-Ended: -
+Updated: 2026-12-18T13:56:50.120Z
+Ended: 2026-12-18T13:56:50.120Z
 Session time limit: 180 min
 Saved every: 10 min while a batch builds
 Last sign of life: 2026-12-18T13:49:22.923Z
@@ -18,7 +18,7 @@ Last sign of life: 2026-12-18T13:49:22.923Z
 - calendarkit Batch A: CK-114 (guess none, took 47 min) → built: 1.165.0
 - calendarkit Batch B: CK-115 (guess none, took 139 min) → built: 1.166.0
 - gauntlet Batch A: GT-68, GT-69, GT-70 (guess none, took 98 min) [not built: GT-69; built: GT-68, GT-70] → stopped: …the box shows. It stays up, so it doesn't flash. - **Test limit hit:** part 4 of the full run and one slate.e2e.ts run went over the 10-minute limit. The cause was the long realdata tests and the sl…
-- gauntlet Batch B: GT-71 (guess none) → waiting
-- gauntlet Batch C: GT-72, GT-73 (guess none) → waiting
-- gauntlet Batch D: GT-74 (guess none) → waiting
-- gauntlet Batch E: GT-75 (guess none) → waiting
+- gauntlet Batch B: GT-71 (guess none) → not reached: gauntlet stopped at gauntlet · Batch A · GT-68, GT-69, GT-70.
+- gauntlet Batch C: GT-72, GT-73 (guess none) → not reached: gauntlet stopped at gauntlet · Batch A · GT-68, GT-69, GT-70.
+- gauntlet Batch D: GT-74 (guess none) → not reached: gauntlet stopped at gauntlet · Batch A · GT-68, GT-69, GT-70.
+- gauntlet Batch E: GT-75 (guess none) → not reached: gauntlet stopped at gauntlet · Batch A · GT-68, GT-69, GT-70.
