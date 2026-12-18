@@ -2,9 +2,11 @@
 
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 New entries name their backlog ID (see CLAUDE.md, "Feature backlog, built list and ideas").
-Suite time: last ~6.6 min (2026-12-17) · longest ~6.6 min (2026-12-17)
+Suite time: last ~6.8 min (2026-12-17) · longest ~6.8 min (2026-12-17)
 
 ## 2026-12-17
+- Phone header: the eight place tabs fit 390 px with wider fonts too (v1.64.1) (took 22 min, suite 6.8 min)
+  On a phone, "Build order" and "Going public" now take two lines and the tab labels are a little smaller, so the page never scrolls sideways (it did by 12 px with the fonts GitHub's test machine uses, which failed every check since the Runner tab came).
 - BL-67 — Runner page: a batch that stopped no longer reads as "the runner stopped" (v1.64.0) (took 15 min, suite 6.6 min)
   A stopped batch now says "This batch stopped · the runner went on to the next one" (or "· the run ended here"), lists "Not built: FK-134. Built: FK-135.", shows the question waiting on you with an "Answer it" link (or "No question found. Read the report"), keeps the session's last words in a closed fold as plain text ending "… (cut short)" when cut, and a line under the count says "1 batch stopped and needs you: footykit Batch M".
 - BL-66 — Build runner: you can always tell whether it is working, stuck or gone (v1.63.0) (took 26 min, suite 6.5 min)

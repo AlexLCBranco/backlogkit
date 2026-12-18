@@ -118,6 +118,8 @@
   .nv-crumbs { order: 3; flex: 1 1 100%; height: 28px; }
   .nv-where { height: 52px; gap: 0; }
   .nv-where-tab { flex: 1 1 0; flex-direction: column; justify-content: center; gap: 2px; padding: 0 2px; font-size: 11px; }
+  /* two-word places (Build order, Going public) take two lines, so eight places fit 390 px even with wider fonts */
+  .nv-where-label { text-align: center; line-height: 1.15; }
   /* the breadcrumb's last two parts */
   .nv-crumb:not(:nth-last-child(-n + 2)) { display: none; }
   .nv-crumb:nth-last-child(2) .nv-crumb-sep { display: none; }
@@ -130,4 +132,9 @@
   .nv-prows .nv-prow { max-width: 100%; }
   .nv-prows .nv-tabs { flex: 0 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; }
   .nv-prows .nv-tab { flex: none; }
+}
+
+/* the narrowest phones: eight places in 390 px, long words (Graveyard) included */
+@media (max-width: 420px) {
+  .nv-where-tab { font-size: 10px; padding: 0 1px; }
 }
