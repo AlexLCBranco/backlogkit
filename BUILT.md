@@ -2,10 +2,12 @@
 
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 New entries name their backlog ID (see CLAUDE.md, "Feature backlog, built list and ideas").
-Suite time: last ~6.6 min (2026-12-17) · longest ~6.8 min (2026-12-17)
+Suite time: last ~6.3 min (2026-12-18) · longest ~6.8 min (2026-12-17)
 
 ## 2026-12-18
-- BL-68 — Run list: hover a line to see what its items are (v1.65.0) (took 3 min, suite 6.6 min)
+- BL-69 — Runner page: hover a line to see what its items are (v1.66.0) (took 1 min, suite 6.3 min)
+  Resting the mouse on a batch's name on the Runner page opens the same small box as on the Run list, on every line: built, building, waiting, stopped or skipped.
+- BL-68 — Run list: hover a line to see what its items are (v1.65.0) (took 3 min, suite 6.3 min)
   Resting the mouse on a Run list line opens a small box right by it with each item's ID, title and one plain sentence (a dash when it has none), or “built already” / “not in the plan any more”; it also opens with the keyboard.
 
 ## 2026-12-17

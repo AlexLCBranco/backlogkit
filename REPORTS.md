@@ -2,6 +2,21 @@
 
 Claude Code's end-of-run reports, newest first (rules: CLAUDE.md, "Feature backlog, built list and ideas").
 
+## 2026-12-18 — Batch S: BL-68, BL-69
+
+**Built** (v1.65.0, v1.66.0): resting the mouse on a batch's line shows what its items are.
+- BL-68, Run list: a small box right by the line lists each item: "AL-1 — title" and its plain sentence, or a dash when
+  it has none. A shipped one says "built already" with its title, one in no list says "not in the plan any more".
+  It also opens with the keyboard, closes when the mouse leaves, and asks GitHub and Vercel for nothing.
+- BL-69, Runner page: the same box on every line (built, building, waiting, stopped, skipped).
+- Shown: the IDs the line names. A stuck item of the batch that the line leaves out is not in the box either.
+- Added beyond the spec: if a project's lists could not be read, the box says "can't read <repo>'s lists right now",
+  so it never wrongly says "not in the plan any more". Esc also closes the box.
+
+**Tests:** all automated. Full local suite: 547 unit + 127 Playwright passed (6.3 min). The first unit run was cut off by
+a time limit set too short (280 s); the second, with 10 minutes, passed.
+**Not tested automatically:** nothing.
+
 ## 2026-12-17 — Batch R: BL-67
 
 **Built** (v1.64.0): BL-67. A batch that stopped no longer reads as "the runner stopped":

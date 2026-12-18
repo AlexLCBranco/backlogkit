@@ -8,6 +8,7 @@ import { cutOffSentence, endedSentence, lifeNote, lifeSentence, lineName, runnin
 import { runProgress, type ProgressRow } from './runProgress';
 import { StartButton } from './RunListBox';
 import { CopyButton } from './CopyButton';
+import { ItemsHover } from './ItemsHover';
 import { INSTALL_COMMAND, START_HOW } from './pcCheck';
 import type { StatusLine } from '../lib/runner-status.mjs';
 import { builtSentence, goToCard, LAST_WORDS, lastWords, NO_QUESTION, runnerRowId, stopNeeds, WAITING_ANSWER } from './runnerStop';
@@ -90,7 +91,16 @@ function Row({ r, n, line, data }: { r: ProgressRow; n: number; line: StatusLine
   return (
     <li id={runnerRowId(n)} className={`runner-row runner-row-${kind}`} data-testid="runner-row" data-kind={r.kind} data-over={r.over || undefined}>
       <span className="runner-mark" aria-hidden>{r.mark}</span>
-      <span className="runner-name" data-testid="runner-row-name">{r.name}</span>
+      <span className="runner-name" data-testid="runner-row-name">
+        {/* BL-69: the Run list's box with what the line's items are (BL-68). */}
+        {line ? (
+          <ItemsHover data={data} repo={line.entry.repo} ids={line.entry.ids} testId="runner-row-label">
+            {r.name}
+          </ItemsHover>
+        ) : (
+          r.name
+        )}
+      </span>
       <Bar fill={r.fill} kind={kind} testId="runner-row-bar" label={r.name} />
       <span className="runner-words" data-testid="runner-row-words">{r.words}</span>
       {r.kind === 'stopped' && line && <StopDetails line={line} data={data} />}

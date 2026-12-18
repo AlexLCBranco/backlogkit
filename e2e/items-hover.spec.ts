@@ -1,4 +1,4 @@
-// BL-68: resting the mouse on a Run list line shows what its items are. Against the built site, GitHub mocked.
+// BL-68 / BL-69: resting the mouse on a Run list line, or a Runner page line, shows what its items are. Against the built site, GitHub mocked.
 import { expect, test, type Page } from '@playwright/test';
 import { batchData } from '../tests/batch-fixtures';
 import { runnerStatusText, type RunnerStatus } from '../lib/runner-status.mjs';
@@ -35,10 +35,10 @@ const status: RunnerStatus = {
 };
 
 /** The site, owner unlocked, the runner at work; every request is kept. */
-async function site(page: Page, path = '/') {
+async function site(page: Page, path = '/', run = status) {
   const asked: string[] = [];
   await page.addInitScript(() => localStorage.setItem('backlogkit.owner', 'pw-e2e'));
-  await page.route('**/api/projects', async (r) => r.fulfill({ json: { ...(await batchData({ ...FILES, backlogkit: { 'RUN_LIST.md': LIST, 'RUNNER_STATUS.md': runnerStatusText(status) } } as Record<string, Record<string, string>>)), canMove: true } }));
+  await page.route('**/api/projects', async (r) => r.fulfill({ json: { ...(await batchData({ ...FILES, backlogkit: { 'RUN_LIST.md': LIST, 'RUNNER_STATUS.md': runnerStatusText(run) } } as Record<string, Record<string, string>>)), canMove: true } }));
   page.on('request', (r) => asked.push(r.url()));
   await page.goto(path);
   return asked;
@@ -126,5 +126,54 @@ test.describe('Hover a Run list line (BL-68)', () => {
     const b = await insideWindow(page);
     const now = (await label(page, 4).boundingBox())!;
     expect(b.y + b.height).toBeLessThanOrEqual(now.y);
+  });
+});
+
+test.describe('Hover a Runner page line (BL-69)', () => {
+  test.skip(live, 'local only');
+  const row = (page: Page, n: number) => page.getByTestId('runner-row').nth(n);
+  const label = (page: Page, n: number) => row(page, n).getByTestId('runner-row-label');
+
+  test('built, building, skipped and waiting lines show the same box; the bar and the words do not; leaving closes it; no request', async ({ page }) => {
+    const asked = await site(page, '/#/run');
+    await expect(page.getByTestId('runner-row')).toHaveCount(4);
+    const before = asked.length;
+    await label(page, 0).hover();
+    await expect(heads(page)).toHaveText(['AL-3 — built already']);
+    await expect(texts(page)).toHaveText(['Done thing']);
+    await row(page, 0).getByTestId('runner-row-bar').hover();
+    await expect(box(page)).toHaveCount(0);
+    await label(page, 1).hover();
+    await expect(heads(page)).toHaveText(['AL-1 — First of A', 'AL-2 — Second of A']);
+    await expect(texts(page)).toHaveText(['First in plain words.', '—']);
+    await row(page, 1).getByTestId('runner-row-words').hover();
+    await expect(box(page)).toHaveCount(0);
+    await label(page, 2).hover();
+    await expect(heads(page)).toHaveText(['AL-99 — not in the plan any more']);
+    await label(page, 3).hover();
+    await expect(heads(page)).toHaveText([5, 6, 7, 8].map((n) => `AL-${n} — Long one ${n}`));
+    await expect(texts(page)).toHaveText([long, long, long, long]);
+    await page.mouse.move(1, 1);
+    await expect(box(page)).toHaveCount(0);
+    expect(asked.slice(before)).toEqual([]);
+  });
+
+  test('a stopped line shows it too', async ({ page }) => {
+    await site(page, '/#/run', { ...status, state: 'ended', endedAt: ago(1), lines: [{ entry: e('A', 'AL-1', 'AL-2'), state: 'stopped', detail: 'It stopped.' }] });
+    await label(page, 0).hover();
+    await expect(heads(page)).toHaveText(['AL-1 — First of A', 'AL-2 — Second of A']);
+  });
+
+  test('1366×768: the last line’s box is inside the window', async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await site(page, '/#/run');
+    await label(page, 3).hover();
+    await expect(heads(page)).toHaveCount(4);
+    await insideWindow(page);
+    await page.mouse.move(1, 1);
+    const l = (await label(page, 3).boundingBox())!;
+    await page.setViewportSize({ width: 1366, height: Math.ceil(l.y + l.height + 12) });
+    await label(page, 3).hover();
+    await insideWindow(page);
   });
 });
