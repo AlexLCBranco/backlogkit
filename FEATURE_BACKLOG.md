@@ -9,6 +9,17 @@ results in one line). Everything automatable is tested automatically; no manual 
 
 ## Ready
 
+### BL-73 — Run list: an "i" button opens a batch's items, and the box covers no other line
+**In short:** Each line of the Run list (and of the Runner page) gets a small "i" button that opens what its items are, in a box that pushes the lines below down instead of lying on top of them; hovering no longer opens anything.
+**Batch:** A
+Owner, 2026-12-19, on the Run list: "maybe the i button makes more sense than hover and not placing the pop up over the other items maybe if u find a way". Today `ItemsHover` (BL-68/BL-69) opens on hover and draws its box on the page's body under the line, so it covers the next lines.
+- Replace it in both places it is used (src/RunListBox.tsx, src/RunnerPage.tsx): the line's text is plain text again, and an "i" button sits right after it (before the status text), with the accessible name "What is in this batch".
+- A click opens the same content (itemInfo.ts) as a panel inside the list, directly under its line, full width of the line: the lines below move down, nothing is covered. One panel open at a time; a second click, Escape or opening another closes it. Hover does nothing. Keyboard: Enter/Space on the button; focus stays on the button.
+- Dragging or moving a line with ▲▼ closes the panel. The open panel survives the page's own data refresh.
+- Remove the fixed-place box code and CSS that nothing uses any more.
+**Tests:** e2e: hovering a line opens nothing; the "i" opens the panel under its line and the next line's top is below the panel's bottom (no overlap); opening another closes the first; Escape closes; the same on the Runner page. Unit tests of itemInfo stay as they are.
+**Estimate:** build ~20 min · suite ~8 min
+
 ## Held (needs the owner's "go"; never built from "build the backlog")
 
 ### BL-56 — BacklogKit shows what the build runner's last run did
