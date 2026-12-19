@@ -12,6 +12,9 @@ Claude Code's end-of-run reports, newest first (rules: CLAUDE.md, "Feature backl
 - New lines are for typing only: the saved answer is put on one line in the repo's list, as before.
 
 **Tests:** full local suite: 550 unit + 128 Playwright passed, 3 skipped (the live-site ones) (6.8 min). The new test fails on the old code.
+**GitHub's check failed on the first push**, not because of BL-70: 5 older Run list tests used the real clock, and the
+push landed just after midnight on GitHub's machine, so "23:59" was rightly "yesterday 23:59". Those tests now use a fixed
+clock; the old ones were seen failing at that hour and the new ones passing.
 **To test by hand:** nothing.
 **Still waiting:** Batch C (BL-72).
 

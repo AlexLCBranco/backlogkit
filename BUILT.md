@@ -14,6 +14,9 @@ Suite time: last ~6.8 min (2026-12-18) · longest ~6.8 min (2026-12-17)
 - BL-68 — Run list: hover a line to see what its items are (v1.65.0) (took 3 min, suite 6.3 min)
   Resting the mouse on a Run list line opens a small box right by it with each item's ID, title and one plain sentence (a dash when it has none), or “built already” / “not in the plan any more”; it also opens with the keyboard.
 
+### Internal
+- The Run list tests no longer fail just after midnight (v1.67.0)
+
 ## 2026-12-17
 - Phone header: the place tabs can never push the page wider, whatever the font (v1.64.2) (took 20 min, suite 6.6 min)
   Nothing looks different on your phone; with the wider fonts GitHub's test machine uses, the tabs now squeeze into their row instead of making the page scroll sideways.

@@ -7,7 +7,10 @@ import { runnerCheckText } from '../lib/runner-check.mjs';
 
 const live = !!process.env.LIVE_URL;
 const LIST = '# Run list\n\n- alpha Batch A: AL-1, AL-2\n- alpha Batch B: AL-4\n- alpha AL-5\n';
-const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
+// The clock is fixed at noon, here and in the page: with the real one, "30 min ago" is "yesterday 23:59" just after
+// midnight, and these tests failed then (GitHub's machines run in UTC).
+const NOW = new Date('2026-12-17T12:00:00');
+const ago = (min: number) => new Date(NOW.getTime() - min * 60_000).toISOString();
 const hm = (iso: string) => new Date(iso).toTimeString().slice(0, 5);
 const e = (letter: string | null, ...ids: string[]) => ({ repo: 'alpha', letter, ids });
 const running = (updated = 1): RunnerStatus => ({
@@ -27,6 +30,7 @@ const check = (ready: boolean, at: string) => runnerCheckText({ checkedAt: at, m
 /** The site, owner unlocked; `files()` is read on every /api/projects request, which are counted. */
 async function site(page: Page, files: () => Record<string, string>) {
   const asked = { n: 0 };
+  await page.clock.install({ time: NOW });
   await page.addInitScript(() => localStorage.setItem('backlogkit.owner', 'pw-e2e'));
   await page.route('**/api/projects', async (r) => {
     asked.n++;
@@ -138,14 +142,13 @@ test.describe('The runner’s run in the Run list box (BL-62)', () => {
   });
 
   test('while running the page asks for news once a minute; a newer ready check takes the "not ready" lines away; nothing asked when not running', async ({ page }) => {
-    await page.clock.install();
     let files: Record<string, string> = { 'RUNNER_STATUS.md': runnerStatusText(running()), 'RUNNER_CHECK.md': check(false, ago(10)) };
     const asked = await site(page, () => files);
     await page.goto('/');
     await expect(box(page).getByTestId('pc-line')).toContainText('PC not ready: alpha');
     expect(asked.n).toBe(1);
     // the runner reports again, and the PC was checked again (ready)
-    files = { 'RUNNER_STATUS.md': runnerStatusText({ ...running(0), state: 'ended', endedAt: new Date().toISOString() }), 'RUNNER_CHECK.md': check(true, new Date().toISOString()) };
+    files = { 'RUNNER_STATUS.md': runnerStatusText({ ...running(0), state: 'ended', endedAt: ago(0) }), 'RUNNER_CHECK.md': check(true, ago(0)) };
     await page.clock.runFor(30_000);
     expect(asked.n).toBe(1); // not before a minute
     await page.clock.runFor(31_000);
