@@ -2,13 +2,13 @@
 // and a guess of when the run ends. The runner reports only when a batch starts and ends (RUNNER_STATUS.md), so
 // between reports the bars move by the clock against the guessed minutes. The page says so, and calls every guess a
 // guess. News comes from the App's once-a-minute ask while the runner works (no request of its own). Maths: runProgress.ts.
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import type { Data } from './types';
 import { cutOffSentence, endedSentence, lifeNote, lifeSentence, lineName, runningSentence, staleSentence, when } from './runStatus';
 import { runProgress, type ProgressRow } from './runProgress';
 import { StartButton } from './RunListBox';
 import { CopyButton } from './CopyButton';
-import { ItemsHover } from './ItemsHover';
+import { ItemsButton, ItemsPanel, useOpenItems } from './ItemsInfo';
 import { INSTALL_COMMAND, START_HOW } from './pcCheck';
 import type { StatusLine } from '../lib/runner-status.mjs';
 import { builtSentence, goToCard, LAST_WORDS, lastWords, NO_QUESTION, runnerRowId, stopNeeds, WAITING_ANSWER } from './runnerStop';
@@ -86,23 +86,19 @@ function StopDetails({ line, data }: { line: StatusLine; data: Data }) {
   );
 }
 
-function Row({ r, n, line, data }: { r: ProgressRow; n: number; line: StatusLine | undefined; data: Data }) {
+function Row({ r, n, line, data, open, toggle }: { r: ProgressRow; n: number; line: StatusLine | undefined; data: Data; open: boolean; toggle: () => void }) {
+  const panelId = useId();
   const kind = r.over ? 'over' : r.kind.replace(' ', '-');
   return (
     <li id={runnerRowId(n)} className={`runner-row runner-row-${kind}`} data-testid="runner-row" data-kind={r.kind} data-over={r.over || undefined}>
       <span className="runner-mark" aria-hidden>{r.mark}</span>
       <span className="runner-name" data-testid="runner-row-name">
-        {/* BL-69: the Run list's box with what the line's items are (BL-68). */}
-        {line ? (
-          <ItemsHover data={data} repo={line.entry.repo} ids={line.entry.ids} testId="runner-row-label">
-            {r.name}
-          </ItemsHover>
-        ) : (
-          r.name
-        )}
+        {r.name}
+        {line && <ItemsButton open={open} toggle={toggle} panelId={panelId} />}
       </span>
       <Bar fill={r.fill} kind={kind} testId="runner-row-bar" label={r.name} />
       <span className="runner-words" data-testid="runner-row-words">{r.words}</span>
+      {line && open && <ItemsPanel id={panelId} data={data} repo={line.entry.repo} ids={line.entry.ids} />}
       {r.kind === 'stopped' && line && <StopDetails line={line} data={data} />}
     </li>
   );
@@ -111,6 +107,7 @@ function Row({ r, n, line, data }: { r: ProgressRow; n: number; line: StatusLine
 export function RunnerPage({ data, now: fixed }: { data: Data; now?: Date }) {
   const status = data.runnerStatus ?? null;
   const now = useClock(status?.state === 'running', fixed);
+  const items = useOpenItems();
   if (!status)
     return (
       <section className="runner-page" data-testid="runner-page">
@@ -128,6 +125,7 @@ export function RunnerPage({ data, now: fixed }: { data: Data; now?: Date }) {
     );
   const p = runProgress(status, now);
   const said = p.phase === 'running' ? runningSentence(status, now) : p.phase === 'cut off' ? cutOffSentence(status, now) : p.phase === 'stale' ? `${staleSentence(status, now)} Last report ${when(status.updatedAt, now)}.` : `${endedSentence(status, now)} Last report ${when(status.updatedAt, now)}.`;
+  const rowKey = (n: number) => `${status.startedAt}:${n}`; // a new run starts with every panel closed
   const overAny = p.rows.some((r) => r.over);
   return (
     <section className="runner-page" data-testid="runner-page" data-phase={p.phase}>
@@ -173,7 +171,7 @@ export function RunnerPage({ data, now: fixed }: { data: Data; now?: Date }) {
       </div>
       <ol className="runner-rows" data-testid="runner-rows">
         {p.rows.map((r, n) => (
-          <Row key={n} r={r} n={n} line={status.lines[n]} data={data} />
+          <Row key={n} r={r} n={n} line={status.lines[n]} data={data} open={items.open === rowKey(n)} toggle={() => items.toggle(rowKey(n))} />
         ))}
       </ol>
       <p className="muted runner-how" data-testid="runner-how">

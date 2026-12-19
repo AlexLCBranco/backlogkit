@@ -2,7 +2,14 @@
 
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 New entries name their backlog ID (see CLAUDE.md, "Feature backlog, built list and ideas").
-Suite time: last ~8 min (2026-12-18) · longest ~8 min (2026-12-18)
+Suite time: last ~8.7 min (2026-12-19) · longest ~8.7 min (2026-12-19)
+
+## 2026-12-19
+- BL-73 — Run list: an "i" button opens a batch's items, and the box covers no other line (v1.68.0) (took 2 min, suite 8.7 min)
+  Each line of the Run list and of the Runner page has a small "i" button that opens what its items are, in a box under that line that pushes the next lines down; resting the mouse on a line opens nothing any more.
+
+### Internal
+- One slow build-runner test has a 60 s limit like its neighbours, so it no longer fails when the PC is busy (v1.68.0)
 
 ## 2026-12-18
 - BL-72 — Backlog saves stop using up Vercel's deployments (v1.67.1) (took 16 min, suite 8 min)

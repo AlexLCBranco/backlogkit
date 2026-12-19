@@ -2,6 +2,19 @@
 
 Claude Code's end-of-run reports, newest first (rules: CLAUDE.md, "Feature backlog, built list and ideas").
 
+## 2026-12-19 — Batch A: BL-73
+
+**Built** (v1.68.0): each line of the Run list and of the Runner page has an "i" button after its text. It opens what the
+batch's items are in a box under that line, and the lines below move down, so nothing is covered.
+- One box at a time. A second click, Escape, or moving a line with ▲▼ closes it. It stays open when the page gets news by itself.
+- Resting the mouse on a line opens nothing any more.
+
+**Tests:** 555 unit + 131 Playwright passed, 3 skipped (the live-site ones) (8.7 min). The first unit run had one failure: a
+build-runner test that this change does not touch took 5.025 s, over its 5 s limit. It had no limit of its own; it now
+has 60 s like its neighbours, and the whole unit suite then passed.
+**To test by hand:** nothing.
+**Still waiting:** nothing in Ready. BL-56 is held until you say "go".
+
 ## 2026-12-18 — Batch C: BL-72
 
 **Built** (v1.67.1): a push to main that only changes list files starts no Vercel deployment; any other push starts one.

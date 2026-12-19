@@ -1,5 +1,5 @@
-// BL-68 / BL-69: what the items of a Run list line (or a Runner page line) are, for the small box that opens when the
-// mouse rests on it. Read from the lists the page has already loaded: no request, and no invented text.
+// BL-68 / BL-69: what the items of a Run list line (or a Runner page line) are, for the panel its "i" button
+// opens (BL-73). Read from the lists the page has already loaded: no request, and no invented text.
 import type { Data } from './types';
 
 export interface ItemInfo {

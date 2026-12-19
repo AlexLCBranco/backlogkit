@@ -2,11 +2,11 @@
 // picks batches here; the build runner on the PC builds exactly those, in this order. Every change saves the whole
 // list at once (RUN_LIST.md, api/move.ts "run-list"), shows one plain sentence with Undo, and needs no reload.
 // Logic: runList.ts.
-import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useContext, useId, useMemo, useState, type ReactNode } from 'react';
 import { useOwner } from './owner';
 import { Info } from './SessionsToRun';
 import { CopyButton } from './CopyButton';
-import { ItemsHover } from './ItemsHover';
+import { ItemsButton, ItemsPanel, useOpenItems } from './ItemsInfo';
 import { CHECK_COMMAND, INSTALL_COMMAND, PC_NOT_LIVE, START_ASKED, START_EMPTY, START_HOW, START_LINK, START_ONLY_HERE, pcLines } from './pcCheck';
 import type { Data } from './types';
 import type { SortKey } from './sort';
@@ -50,6 +50,8 @@ interface RunListCtx {
   /** Saves this whole list; `say` is the sentence shown once it is saved. */
   save: (next: RunEntry[], say: string) => Promise<void>;
   busy: boolean;
+  /** BL-73: the line whose "i" panel is open (its key). */
+  items: ReturnType<typeof useOpenItems>;
 }
 const Ctx = createContext<RunListCtx | null>(null);
 
@@ -59,6 +61,7 @@ const nth = (n: number) => `number ${n}`;
 export function RunListProvider({ data, sort, children }: { data: Data; sort: SortKey; children: ReactNode }) {
   const o = useOwner();
   const [busy, setBusy] = useState(false);
+  const items = useOpenItems();
   const list = data.runList?.entries ?? [];
   const save = async (next: RunEntry[], say: string) => {
     const clean = cleanList(data, next);
@@ -68,7 +71,7 @@ export function RunListProvider({ data, sort, children }: { data: Data; sort: So
     await o.move({ action: 'run-list', lines: runListLines(clean), note });
     setBusy(false);
   };
-  return <Ctx.Provider value={{ data, sort, list, save, busy }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ data, sort, list, save, busy, items }}>{children}</Ctx.Provider>;
 }
 
 const useRunList = () => useContext(Ctx);
@@ -99,6 +102,7 @@ function StateBadge({ v, after }: { v: RunEntryView; after?: number }) {
 export function RunListBox() {
   const ctx = useRunList();
   const o = useOwner();
+  const panelId = useId();
   const views = useMemo(() => {
     if (!ctx) return [];
     const index = codeIndex(ctx.data);
@@ -114,7 +118,12 @@ export function RunListBox() {
     }
   });
   if (!ctx) return null;
-  const { list, save, busy, data, sort } = ctx;
+  const { list, save, busy, data, sort, items } = ctx;
+  // BL-73: moving a line closes the open "i" panel.
+  const move = (v: RunEntryView, by: -1 | 1, place: number) => {
+    items.close();
+    void save(moveEntry(list, v.key, by), `${v.label} is ${nth(place)} on the run list now.`);
+  };
   const can = o.unlocked;
   // BL-62: the runner's last report about its run (RUNNER_STATUS.md). An ended run's report can be hidden in this browser.
   const status = data.runnerStatus ?? null;
@@ -198,25 +207,28 @@ export function RunListBox() {
             const lockedWhy = m?.building ? 'The runner is building this one now' : 'The runner has done this one in this run';
             return (
             <li key={v.key} className={`run-entry run-is-${v.state}`} data-testid="run-entry" data-key={v.key}>
-              {/* BL-68: what its items are: the saved line's IDs (one may be built since) and the ones a session builds now. */}
-              <ItemsHover data={data} repo={v.entry.repo} ids={[...v.entry.ids, ...v.ids]} className="run-label" testId="run-label">
-                {v.label}
-              </ItemsHover>
+              <span className="run-label" data-testid="run-label">{v.label}</span>
+              <ItemsButton open={items.open === v.key} toggle={() => items.toggle(v.key)} panelId={panelId} />
               <StateBadge v={v} after={freedBy.get(v.key)} />
               <RunMark m={markOf(v.entry)} stale={phase === 'stale'} />
               {can && (
                 <span className="run-buttons">
-                  <button type="button" className="move arrow" data-testid="run-up" disabled={busy || n === 0 || locked} aria-label={`Move ${v.label} up`} title={locked ? lockedWhy : n === 0 ? 'It is built first already' : 'Build it one place sooner'} onClick={() => void save(moveEntry(list, v.key, -1), `${v.label} is ${nth(n)} on the run list now.`)}>
+                  <button type="button" className="move arrow" data-testid="run-up" disabled={busy || n === 0 || locked} aria-label={`Move ${v.label} up`} title={locked ? lockedWhy : n === 0 ? 'It is built first already' : 'Build it one place sooner'} onClick={() => move(v, -1, n)}>
                     ▲
                   </button>
-                  <button type="button" className="move arrow" data-testid="run-down" disabled={busy || n === views.length - 1 || locked} aria-label={`Move ${v.label} down`} title={locked ? lockedWhy : n === views.length - 1 ? 'It is built last already' : 'Build it one place later'} onClick={() => void save(moveEntry(list, v.key, 1), `${v.label} is ${nth(n + 2)} on the run list now.`)}>
+                  <button type="button" className="move arrow" data-testid="run-down" disabled={busy || n === views.length - 1 || locked} aria-label={`Move ${v.label} down`} title={locked ? lockedWhy : n === views.length - 1 ? 'It is built last already' : 'Build it one place later'} onClick={() => move(v, 1, n + 2)}>
                     ▼
                   </button>
-                  <button type="button" className="move" data-testid="run-remove" disabled={busy || locked} title={locked ? lockedWhy : 'Take it off the run list. It stays in the plan.'} onClick={() => void save(removeEntry(list, v.key), `${v.label} is off the run list. It stays in the plan.`)}>
+                  <button type="button" className="move" data-testid="run-remove" disabled={busy || locked} title={locked ? lockedWhy : 'Take it off the run list. It stays in the plan.'} onClick={() => {
+                    if (items.open === v.key) items.close();
+                    void save(removeEntry(list, v.key), `${v.label} is off the run list. It stays in the plan.`);
+                  }}>
                     Remove
                   </button>
                 </span>
               )}
+              {/* BL-68: the saved line's IDs (one may be built since) and the ones a session builds now. */}
+              {items.open === v.key && <ItemsPanel id={panelId} data={data} repo={v.entry.repo} ids={[...v.entry.ids, ...v.ids]} />}
             </li>
             );
           })}
@@ -454,7 +466,7 @@ function FoldBodies({ out, unstick, left, un }: { out: ReturnType<typeof leftOut
   const ctx = useRunList();
   const o = useOwner();
   if (!ctx) return null;
-  const { list, save, busy } = ctx;
+  const { list, save, busy, items } = ctx;
   const can = o.unlocked;
   return (
     <div className="run-fold-bodies">
@@ -498,7 +510,10 @@ function FoldBodies({ out, unstick, left, un }: { out: ReturnType<typeof leftOut
                       <>
                         <span className="run-fold-why" data-testid="unstick-why">⚠ It is built before the thing it waits for.</span>
                         {can && (
-                          <button type="button" className="move" data-testid="unstick-fix" disabled={busy} onClick={() => void save(placeAfter(list, u.ownKey, u.unlockerKey), `${u.ownName} is below ${unlocker} now, so it is built after the thing it waits for.`)}>
+                          <button type="button" className="move" data-testid="unstick-fix" disabled={busy} onClick={() => {
+                            items.close();
+                            void save(placeAfter(list, u.ownKey, u.unlockerKey), `${u.ownName} is below ${unlocker} now, so it is built after the thing it waits for.`);
+                          }}>
                             Move {u.ownName} below {unlocker}
                           </button>
                         )}

@@ -653,7 +653,7 @@ describe('build runner: the PC check (BL-58)', () => {
     expect(back.repos.find((r) => r.repo === 'dirty')).toEqual({ repo: 'dirty', state: 'dirty', reason: 'the folder has changes that are not committed', files: ['?? new.txt'] }); // BL-64
     expect(checkModelPart({}, null)).toEqual({ text: "this PC's default model", state: 'default' });
     expect(checkModelPart({ model: 'opus' }, false).state).toBe('refused');
-  });
+  }, 60_000);
 
   it('--check saves the check to the state branch without touching the folder, and starts no session', () => {
     const kit = makeRepo('kit', backlogOf());
