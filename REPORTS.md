@@ -18,6 +18,8 @@ Nothing changes on screen.
 **Tests:** 555 unit + 128 Playwright passed, 3 skipped (the live-site ones) (8 min in two parts). The first full run was
 stopped at the 10-minute limit: another session had footykit open on port 4190, so the browser tests opened the wrong app,
 and the PC was busy. On a free port they all passed.
+**Checked live:** the code push made exactly one production deployment, started by the "deploy" check, and v1.67.1 went
+live. This line was then saved in a push of its own that only changes this file, to check that such a push makes none.
 **To test by hand:** nothing now; after a real day, a look at Vercel's Deployments list ("Backlog:" commits should have no line).
 **Still waiting:** nothing in Ready.
 
