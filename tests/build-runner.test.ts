@@ -703,7 +703,7 @@ describe('build runner: the PC check (BL-58)', () => {
     expect(git(root, '--git-dir', bare, 'ls-tree', '--name-only', 'runner-state').split('\n')).toEqual(['RUNNER_CHECK.md', 'vercel.json']);
     const off = { 'runner-state': false };
     expect(JSON.parse(git(root, '--git-dir', bare, 'show', 'runner-state:vercel.json')).git.deploymentEnabled).toEqual(off);
-    expect(JSON.parse(readFileSync('vercel.json', 'utf8')).git.deploymentEnabled).toEqual(off); // the same setting on main
+    expect(JSON.parse(readFileSync('vercel.json', 'utf8')).git.deploymentEnabled).toMatchObject(off); // the same setting on main
     // a whole run: every save lands on the state branch
     pushList('# Run list\n\n- alpha Batch A: AL-1\n');
     process.env.STUB_MODE = 'ship';

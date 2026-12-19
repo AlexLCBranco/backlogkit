@@ -35,4 +35,8 @@ See `FEATURE_BACKLOG.md` for what is being built.
   (no `%1`), and nothing runs in the background. The check then tells the site, which shows a "Start the runner"
   button (the browser asks "Open?" each time; never tick "always allow"). `--remove-button` takes it out. Only one run
   at a time: a second start says "A run is already going." (a lock naming the run's process; a dead one is ignored).
+- Deploying (BL-72): Vercel's automatic deployments are off for `main` too (`vercel.json`). The `deploy` workflow
+  (`scripts/deploy.mjs`) starts one per push through a Deploy Hook (secret `VERCEL_DEPLOY_HOOK`; also under Vercel → Settings
+  → Git), unless the push only changed list files. Red = not deployed. By hand: Actions → deploy → Run workflow; if that
+  is broken, send a POST to the hook's URL (`vercel deploy-hooks list --project backlogkit`).
 - `npm test` (unit, mocked GitHub), `npx playwright test` (built site, mocked API), `LIVE_URL=https://… npx playwright test` (live).

@@ -2,6 +2,25 @@
 
 Claude Code's end-of-run reports, newest first (rules: CLAUDE.md, "Feature backlog, built list and ideas").
 
+## 2026-12-18 — Batch C: BL-72
+
+**Built** (v1.67.1): a push to main that only changes list files starts no Vercel deployment; any other push starts one.
+Nothing changes on screen.
+- Vercel's automatic deployments are off for main. A GitHub check called "deploy" looks at what the push changed and, unless
+  it is only lists, asks Vercel for one deployment through a Deploy Hook. If it can't tell what changed, it deploys.
+- Proved before building: a hook on `runner-state` (automatic deployments already off there) did create a deployment. That
+  one test build failed, only because that branch has no app in it. The test hook is removed.
+- The hook's address is in the GitHub secret `VERCEL_DEPLOY_HOOK`, never in the repo.
+- If the "deploy" check is red, that push is not live. By hand: GitHub → Actions → deploy → Run workflow. If that is broken
+  too: Vercel → backlogkit → Settings → Git → Deploy Hooks, copy the address, and send it a POST.
+- The hook always builds the newest commit on main, so after two quick pushes both deployments can show the newer one.
+
+**Tests:** 555 unit + 128 Playwright passed, 3 skipped (the live-site ones) (8 min in two parts). The first full run was
+stopped at the 10-minute limit: another session had footykit open on port 4190, so the browser tests opened the wrong app,
+and the PC was busy. On a free port they all passed.
+**To test by hand:** nothing now; after a real day, a look at Vercel's Deployments list ("Backlog:" commits should have no line).
+**Still waiting:** nothing in Ready.
+
 ## 2026-12-18 — Batch A: BL-70
 
 **Built** (v1.67.0): in an answer box, Enter sends the answer, and the button says "Send" instead of "Save".

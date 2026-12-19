@@ -15,7 +15,7 @@ export const onlyRunList = (files) => files.length > 0 && files.every((f) => LIV
 /** The files changed between `base` and HEAD in `cwd`; null when git can't tell. */
 export function changedFiles(base, cwd = process.cwd()) {
   try {
-    return execFileSync('git', ['diff', '--name-only', base, 'HEAD'], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).split('\n').map((l) => l.trim()).filter(Boolean)
+    return execFileSync('git', ['diff', '--name-only', '--no-renames', base, 'HEAD'], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).split('\n').map((l) => l.trim()).filter(Boolean)
   } catch {
     return null
   }

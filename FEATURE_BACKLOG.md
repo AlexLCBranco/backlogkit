@@ -9,32 +9,6 @@ results in one line). Everything automatable is tested automatically; no manual 
 
 ## Ready
 
-### BL-72 — Backlog saves stop using up Vercel's deployments (backlogkit first)
-**In short:** Nothing changes on screen: saving a backlog item, an idea or a built line to this repo no longer counts against Vercel's 100 deployments a day; the site still deploys whenever its code changes.
-**Batch:** C
-**Unblocked (2026-12-18):** backlogkit BL-71 shipped (v1.66.1)
-
-Owner, 2026-12-18: three bettracker pushes that only added backlog items each cost a deployment ("those bettracker ones went through? they were just for the backlog"). Asked for it to be looked into and written here if it held.
-
-What Claude chat measured (Vercel's deployment list, the 24 hours to 2026-12-18 18:02 São Paulo time): 95 deployments; 44 were runner saves (BL-71), 22 were commits starting "Backlog:" (bettracker 13, backlogkit 3, calendarkit 2, footykit 2, gauntlet 1, statmuse-builder 1), 29 were everything else. All 22 backlog saves were built in full (state Ready, target production). With BL-71 live, backlog saves would be 22 of about 51.
-
-What was checked in Vercel's docs and community answers on 2026-12-18:
-- The Ignored Build Step cannot fix this: a skipped build is still a deployment and still counts (the same thing BL-71 found for `scripts/ignore-build.mjs`).
-- `git.deploymentEnabled` in `vercel.json` turns automatic deployments off per branch (or for all branches). It is keyed on the branch name only, never on which files changed or on the commit message.
-- Deploy Hooks: the docs say a hook is not triggered when `github.enabled` is false. They do not say what happens with `git.deploymentEnabled`. Not tested.
-
-What must be true after this item: a push to backlogkit's `main` that changes only list files (`FEATURE_BACKLOG.md`, `BUILT.md`, `IDEAS.md`, `UNASSIGNED_IDEAS.md`, `REPORTS.md`, `ALL_BUILT.md`, `ALL_BACKLOG.md`, `ALL_IDEAS.md`) creates no deployment at all on Vercel (not a canceled one: none). A push that changes anything else deploys to production as today, once. The lists stay on `main`, where every session and the site read them. This item changes backlogkit only; the other repos get their own items after this one has been through a real day.
-
-Suggested way (check it before building on it; if a step does not hold, stop and say so in the report, do not swap in another way silently):
-1. Turn automatic deployments off for `main` in `vercel.json` (`git.deploymentEnabled`), keeping whatever BL-71 put there.
-2. A GitHub Actions workflow on push to `main` lists the files changed by the push; if every one is a list file it does nothing; otherwise it starts one production deployment of that commit through a Vercel Deploy Hook for `main` (its URL in a GitHub Actions secret, never in the repo).
-3. Before step 1 goes to `main`, prove on Vercel that a Deploy Hook still deploys with automatic deployments off for its branch. If it does not, stop: the fallback (the Vercel CLI with a token in a secret) is a different item for the owner to approve.
-The Deploy Hook and the secret: make them with the Vercel CLI and `gh` if both are logged in on this PC; if not, stop and give the owner the exact clicks (two steps), and build nothing that needs them.
-The site must never be left unable to deploy: if the workflow fails, the push's check goes red and the report says so. Say in the report how a code push is deployed by hand if the workflow is ever broken.
-
-**Tests:** unit: the changed-files rule (only list files → no deploy; any other file, a mix, an empty or unreadable list → deploy). The workflow file is checked by the repo's existing checks. Cannot be automated (one check by the owner or in Claude chat after the first real pushes): Vercel's Deployments list shows no new backlogkit entry for a "Backlog:" commit, and exactly one for a code commit.
-**Estimate:** build ~45–75 min · suite ~5 min
-
 ## Held (needs the owner's "go"; never built from "build the backlog")
 
 ### BL-56 — BacklogKit shows what the build runner's last run did
