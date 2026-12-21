@@ -18,75 +18,469 @@ What it would be: when a run ends (and after each batch), the runner saves its s
 Tests (automatic): the runner writes the file's lines for built, skipped, stopped and not reached (stand-in claude, throwaway repos); only 5 runs kept; the site shows the newest run, a stopped batch's words, and the "last reported" wording; no `RUNS.md` → no box.
 **Estimate:** build ~30–45 min · suite ~5 min
 
+## bettracker
+
+### Ready
+
+#### BT-147 — A ladder the whiteboard can draw
+**In short:** Nothing changes in bettracker: the whiteboard gets what it needs to show a ladder as a widget.
+**Batch:** C
+**Why:** gauntlet GT-79 (owner, 2026-12-21: "ladders should get their own widget inside the gauntlet").
+**What:** the betkit gives out a `LadderCard` and where to read it (the open ladders' list, and one ladder by its id), the way it gives `BetCards` and `dayCardsUrl` (BT-82). Drawn compact, in rows of one height like BT-144: the ladder's name and labels; the bar with "H$ 5.320,00 of H$ 20.000,00 · 26%"; one row per rung (number, bet, LIVE or PRE, odds, stake, result), a combo rung's legs indented under it; the line "next: H$ 10.799,60 @ 2.03"; planned picks and skipped bets (BT-146, when built) as greyed rows. Read only: no W / L / V buttons in the kit. Raise the kit's API number as BT-82 says.
+**Tests:** unit: an open ladder with a won rung and a pending combo rung draws those rows and the right amounts; a ladder with no rungs draws its empty state.
+
+#### BT-148 — A rollover with one bet is one row
+**In short:** A rollover that has only one bet is drawn as that bet's row with the banked line under it, not as a header row plus the same bet again.
+**Batch:** D
+**Why (owner, 2026-12-21, with a picture of two one-bet rollovers taking four rows):** "im not a fan of the table design for the bets here". Claude chat looked at the live Banked tab: every banked item there is a ×1 rollover, so 19 items are 38 rows, about five per screen, with the name, stake, odds, tier chip and LIVE all printed twice. The owner saw the drawing and said "im fine with those suggestions".
+**What:**
+- A rollover whose chain has exactly one leg (`chainLegs(bets).length === 1`, not a ladder) draws one row: the bet's own row (name, labels, game line, stake, odds, +/-, result) and, as a third line in the bet cell, the rollover's state in the header's blue: "Banked H$ 1.520,00 @ 1.52 · needs a Mini 1.19+" (today's `shot` text; "Finished @ …" where the header says that today).
+- No separate "Rollover" header row, no "×1", no connector, for these. The header row comes back, as today, the moment the chain has two legs or more. Multi-bet rollovers and ladders are not touched.
+- Shown once, not twice: LIVE / PRE. The tier chip (BANKED PEPSI etc.) is dropped on these rows, the blue line says what it needs.
+- Always visible, as buttons, exactly like today (owner: "i want the buttons so this version"): the game links, the book, "what if". Nothing moves behind a hover.
+- The row's actions: "+ Leg" stays a visible button; "+ Dutch leg", "Close" and everything else the header's menu has today go in the row's "⋯" menu. The bet's own menu items join the same menu, no item is lost.
+- The what-if row, the notes row and the label still open from this one row. `data-testid="rollover-row"` stays on it so the rollover can still be found.
+- Alignment (owner's standing rule): the stake, odds, +/- and result of this row sit in the same columns as every other row. No "…" cut text.
+**Tests:** unit: a one-leg rollover gives one row model, a two-leg one gives header plus legs. e2e: a banked ×1 shows one row with the banked line and "+ Leg"; adding a leg brings the header back; every menu item of the old header and of the bet is still reachable.
+
+#### BT-149 — The two halves of a split shot as one row while they are the same
+**In short:** A shot split in half shows as one row marked "2 halves" until the halves differ.
+**Batch:** D
+**Why (owner, 2026-12-21):** same talk as BT-148. Live, "Trae Young 1 more ass" 1/2 and 2/2 are two full blocks with the same name, stake, odds and bet; a split dutch shows as two identical three-row blocks. The owner agreed to the merge and to showing each half's numbers with "×2".
+**What:**
+- While both halves of a split (`splitShot`, the "1/2" and "2/2" pair) have the same bets, the same results and no leg added to either, draw them as ONE block with a "2 halves" chip in place of "1/2" and "2/2".
+- Numbers are each half's, with a multiplier, never summed by this item: stake "0,5u ×2", +/- "+1,2u ×2". Odds as the bet row shows them today. The "Split shot: H$ 2.000,00 @ 1.70 → H$ 3.400,00" caption goes into the blue line of the row: "Split shot H$ 2.000,00 @ 1.70 → H$ 3.400,00 · each half banked H$ 1.700,00, needs 1.06+".
+- With BT-148 a merged pair of one-bet halves is a single row. A split dutch merges the same way: one block, not two.
+- The moment the halves differ (a leg added to one, one closed, one settled differently, joined back) they are two blocks again, as today. "+ Leg" on the merged row asks nothing new: it adds to the first half and the row splits.
+- Day totals, counts ("11 bets"), Analytics and the whiteboard cards do not change: this is drawing only.
+**Tests:** unit: two equal halves give one merged model with ×2 texts; any difference gives two. e2e: split a banked shot, see one "2 halves" row; add a leg, see two blocks; the day's bet count is the same before and after the split is drawn merged.
+
+#### BT-150 — Bets table: numbers nearer the names, a narrower actions column, the no-brainer colour across the row
+**In short:** On a wide screen the stake and odds sit close to the bet's name, the empty space on the right shrinks, and a no-brainer row is yellow all the way across.
+**Batch:** D
+**Why (owner, 2026-12-21):** same talk as BT-148. Measured live at 1880px: the bet column takes about 60% of the screen and its text uses about half of that; the last column is a fixed 320px on every row (BT-73, for one worst case) and is empty on most; the yellow fills only the bet cell, so it looks like a slab that stops for no reason.
+**What:**
+- The bet column stops growing: give the table (or the bet column) a maximum width so stake / odds / +/- / result follow the text instead of sitting across the screen. Pick the width from the widest real row (a combination dutch with labels) so nothing is cut and nothing gets "…". The table stays left-aligned; columns stay fixed so rows still line up.
+- The actions column: only as wide as what most rows need (settle buttons W L V C, "+ Leg", "⋯"). The wide case of BT-73 (a pending combination dutch's settle buttons and "+ label") must still fit: let that row's buttons wrap to a second line or move "+ label" into "⋯", whichever keeps every row's columns aligned.
+- No brainer (BT-44): the tint covers the whole row, every cell, not the bet cell only. The colour still lives in `NoBrainer.tsx` only.
+**Tests:** e2e at 1880px and 1280px: the stake column starts within a set distance of the end of the bet column's widest text; no cell is clipped; a pending combination dutch shows all its settle buttons; a no-brainer row has the tint on its first and last cell.
+
+#### BT-151 — A day's heading that can be seen
+**In short:** Each day in the Bets table starts with a clear band: a gap above, the date in large type, the day's result in large type.
+**Batch:** D
+**Why (owner, 2026-12-21, with a picture of the "Sun, 20 Dec" line):** "add like a better day transition this is very small". Today the day line is the size of a bet's sub-line and touches the last bet of the day before. He approved the drawing.
+**What:**
+- A gap (about one row's height) between the last row of a day and the next day's heading.
+- The heading is a band with its own background and a stronger bottom line: the date large on the left ("Sun, 20 Dec"), then the day's buttons as they are (NBA, Football, Board, Games, Copy cards, + note); on the right the day's +/- large, with "18 bets · 3W 4L · 11 pending" small under it (BT-58's record, same numbers).
+- It sticks under the table's column heading while that day's rows scroll, and is pushed out by the next day's band.
+- Weekly subtotal rows (BT-58) keep working and stay visually lighter than a day band.
+**Tests:** e2e: a day band's date is at least the set size, has a gap above it, and stays visible while its rows scroll; the numbers on it equal the old line's.
+
+#### BT-152 — NBA rows: a Hoop Rotations button for the game
+**In short:** Next to Box, HJ and Cal an NBA bet gets "HR", which opens that game in Hoop Rotations.
+**Batch:** E
+**Why (owner, 2026-12-21):** "put the hoop rotations link to that specific game". He first said to swap it for the box score, then: "that box score has value for bets that are still happening it saves me a few clicks keep it".
+**What:**
+- `src/lib/boxScore.ts`: a fourth mark for an NBA game, `HR`, to `https://rotationkit.vercel.app/?game=<gameId>` (Hoop Rotations' link to one game), title "Open <game> in Hoop Rotations".
+- Order on the row: Box, HJ, HR, Cal. Box stays.
+- Before wiring it: open one real finished game both ways and confirm the id bettracker holds (`NbaGame.id`, the NBA's gameId) is the id Hoop Rotations expects. If it is not, do not ship a wrong link: leave HR out and say so in the report.
+- Wherever the marks are drawn (rows, legs, the "more games" pop-up, the day's game rows) HR appears with them.
+**Tests:** unit: an NBA game gives the four marks in that order with the right HR address; a football game gives no HR.
+
+#### BT-153 — Football rows: Sofascore and FotMob buttons
+**In short:** A football bet gets "SS" and "FM" buttons that jump to the match on Sofascore and FotMob.
+**Batch:** E
+**Why (owner, 2026-12-21):** "for soccer gimme the buttons with the links of sofascore and fotmob if u can". Today a football row has one "GAME" mark, a Google search. Neither bettracker nor footykit holds those sites' match ids, so an exact address cannot be built; footykit already jumps to a site's first result for player pages (`firstResult`, a DuckDuckGo "!ducky site:…" link).
+**What:**
+- Two marks for a football game with two sides: `SS` = first result on sofascore.com, `FM` = first result on fotmob.com, each searching "home team away team" plus the game date, built the way footykit builds `firstResult`.
+- First, test it on the football bets already in the database (all of them if few, a sample of 20 otherwise): open each address and note where it lands. Put the hit count in the report. If a site lands on the right match clearly more often than not, its button replaces "GAME"; if both do, "GAME" goes. If a site is poor, keep "GAME" and leave that site's button out, and say so.
+- A link pasted by hand (BT-42) still comes first, as today.
+- The owner was told this is a search and can land on an earlier meeting of the same teams; that is accepted.
+**Tests:** unit: a football game with a date gives the SS and FM addresses; one side missing gives none.
+
+#### BT-154 — Right-click works on the Bets table
+**In short:** Right-clicking a bet, a dutch, a rollover, a ladder or a leg opens its menu at the mouse, with settle at the top.
+**Batch:** F
+**Why (owner, 2026-12-21):** "right click over stuff should be functional in the website". The app handles no right-click today, so the browser's own menu shows everywhere.
+**What:**
+- Right-click on any row of the Bets table opens that row's existing "⋯" menu (`RowMenu`, the same items, one list to maintain) at the mouse position. It also selects the row.
+- For a pending bet the menu starts with Won / Lost / Void / Cash-out, and Half-won / Half-lost where the bet can take them, so a bet can be settled without going to the right edge. These call the same settle code as the buttons (`useSettle.ts`).
+- Right-click on a day's heading: that day's actions (Board, Games, Copy cards, + note, and its sport filters).
+- Links, buttons that are links (Box, HJ, HR, Cal, SS, FM, label links) and text boxes keep the browser's own menu, so "open in new tab" and paste still work.
+- Closes on Esc, on a click elsewhere and on scroll, like `RowMenu` today. Opens upward near the bottom of the window.
+- This item is the Bets page table (and the same table on the ladder log, since it is `BetTable`). PP, Analytics and the Ladders page's own controls are not part of it.
+**Tests:** e2e: right-click a pending bet, choose Won, the bet is won and can be undone; right-click a game link shows no app menu; right-click a day heading offers "+ note".
+
+#### BT-155 — No bet is selected until you pick one
+**In short:** Loading the Bets page or changing tab selects nothing; a row is selected only by a click or an arrow key.
+**Batch:** F
+**Why (owner, 2026-12-21):** "whenever i load the page theres always a selected bet take that out". Two causes in `src/app/(app)/page.tsx`: the Open tab selects the first bet that is ready to settle by itself (left from the old Settle queue), and a `sel=` in the address selects that row again on every reload.
+**What:**
+- Remove the automatic pick: `selected` is `picked` when valid, otherwise nothing, on every tab.
+- Links that open a bet ("Show in Bets", a jump from a ladder or the calendar, `sel=` with `leg=`) still select and scroll to it, once. After it has been applied, take `sel` (and `leg`) out of the address without a reload, so reloading or bookmarking the page starts with nothing selected.
+- After a settle the next row is still selected, as today (that is a pick the user caused).
+- Arrow down with nothing selected picks the first row; Esc clears.
+**Tests:** e2e: open /bets and each tab, no row has `data-selected`; open a "Show in Bets" link, the row is selected and the address has no `sel` after; reload, nothing is selected.
+
+#### BT-156 — The letter keys and their hint bar are gone
+**In short:** W, L, V, C, H, J, T, D and X no longer do anything on the Bets page, and the bar that lists them is removed.
+**Batch:** F
+**Why (owner, 2026-12-21, with a picture of the key hints):** "the keyboard shortcuts only glitch shit out cause i think that im selecting somewhere else to type and bettracker just goes crazy", then "these can go". A letter typed while the cursor is not in a text box acts on the selected row, so typing a team name can settle a bet.
+**What:**
+- Build after BT-154. Before removing a key, confirm its action can be done with the mouse: won / lost / void / cash-out (buttons and BT-154's menu), half-won / half-lost (BT-154's menu; if they are keyboard-only today, the menu is where they live from now on), label, description, no brainer (their own controls). Anything that would be lost goes in the "⋯" menu first.
+- Remove those nine single-letter keys from the Bets page's key handler and remove the key hints bar (BT-59) with the code that builds it (`keyHints`).
+- Stay: arrows, Esc, undo (Ctrl+Z and the "z" key only if it cannot be typed by accident; if in doubt keep Ctrl+Z only), "?" help, Ctrl+A and the marquee keys of BT-45. Update the "?" help so it lists only what still works.
+- Other pages' own keys are not part of this item.
+**Tests:** e2e: with a pending row selected, pressing w, l, v, c, h, j, t, d, x changes nothing; the hints bar is not in the page; every one of those nine actions is done once with the mouse.
+
+#### BT-157 — Confidence, 1 to 5, on a bet
+**In short:** A bet can carry how sure you were, from 1 to 5, set when you place it and shown as "3/5".
+**Batch:** G
+**Why (owner, 2026-12-21, in Claude chat, planning the gauntlet's game boards and asking how people who decide for a living plan):** asked whether a confidence number belongs on his bets or unit size already says it: "confidence number would work yeah im only simulating the shots system cause its simpler but confidence level helps yeah". It is for looking back: was the reasoning right, not only did the bet win.
+**What:**
+- One more thing on a bet: confidence, 1 to 5, or none. Five small buttons "1 2 3 4 5" where the no-brainer mark is set (the bet form and the bet's edit); a click on the lit one clears it. One plain line of help: "How sure are you? 1 = a guess, 5 = as sure as you get."
+- Shown on the bet's row as a small grey "3/5" when it has one; nothing when it has none.
+- It is its own mark. It changes no stake, unit, shot, rollover, PP tier or no-brainer rule, and no total.
+- Remember when it was last set (a time kept with it), so a board can later tell a confidence set before the game from one changed after.
+- Each bet of a dutch or rollover can have its own. Old bets have none.
+- No Analytics view in this item.
+**Tests:** unit: a bet with and without confidence saves and reads back, the time is kept, old bets read as none. e2e with a throwaway bet: set 3, see "3/5", change to 5, clear; totals and units unchanged.
+
+#### BT-158 — A day's cards carry each bet's Pre and Post notes and its confidence
+**In short:** Nothing changes in bettracker: the cards the whiteboard reads now also bring what you wrote before and after each bet, and its confidence.
+**Batch:** G
+**Why (owner, 2026-12-21):** on the gauntlet's game board he wants "bets i have for this game" with their reasoning in view: "i think the bets widget and the relevant lines being with a fixed decsription here would help me go on tangents and research more stuff". gauntlet GT-89 shows them and waits for this.
+**What:** after BT-157.
+- The day's cards (`/api/cards`, BT-81, and the betkit's types, BT-82) give, for each card, its Pre note and its Post note as plain text, its confidence and when that was set, and what is needed to save a note back (BT-159): which bet, or which dutch, the note belongs to, and a stamp of the note as it is now.
+- A single bet's card: the bet's own `preAnalysis` and `postAnalysis`. A dutch's card: the dutch's notes (the ones `/api/dutch-notes` saves). A rollover's or ladder's card: each bet's own notes, on its own line of the card. The Live note is not sent.
+- Pictures in a note (BT-111) are not sent; only the text.
+- The answer's stamp (its ETag) changes when a note or a confidence changes, so the whiteboard sees it.
+- The betkit's own drawing of cards and rows does not change.
+**Tests:** unit: cards of a saved day with a single bet, a dutch and a rollover carry the right notes, confidence and save-back ids; the stamp changes when a note changes and not otherwise; Live is never in the answer.
+
+#### BT-159 — The whiteboard can save a bet's Pre and Post notes
+**In short:** Nothing changes in bettracker's pages: a note written on the gauntlet's game board is saved on the bet here.
+**Batch:** G
+**Why (owner, 2026-12-21):** "im assuming that this will be the main place for notes pregame/postgame and ill ramble on selfchat mid game" (the gauntlet's game board). So the board's text and bettracker's Pre and Post notes must be one text, never two copies. gauntlet GT-90 writes them and waits for this.
+**What:** after BT-158.
+- One small save the whiteboard can call for the two notes only: "set the Pre note (or the Post note) of this bet, or of this dutch, to this text". It uses the same save the app itself uses for those notes (a bet's edit; `/api/dutch-notes` for a dutch): no second way of writing a note.
+- It is behind the same password as every other change in bettracker (`src/proxy.ts`): no new key, nothing weaker.
+- It takes the stamp BT-158 gave for that note. If the note has changed here since, nothing is saved and the answer says so with the note as it is now, so the board can show it and never overwrite it blindly.
+- Only Pre and Post. The Live note, the bet's money, odds, result and every other field cannot be changed through it.
+- The notes show in bettracker exactly as if typed here.
+**Tests:** unit: saves Pre and Post for a bet and for a dutch; a stale stamp saves nothing and returns the current note; any other field in the request is refused; without the password it is refused. e2e with a throwaway bet: save through it, open the bet in bettracker, the note is there.
+
 ## calendarkit
 
 ### Ready
 
-#### CK-120 — One code, two sites: the "public" switch
-**In short:** The same code can now be built as the private CalendarKit or as the public Hoops Calendar; the private site gets a small "PRIVATE" mark and otherwise looks the same.
-**Batch:** A
+#### CK-135 — Always "away @ home": no "vs" anywhere
+**In short:** Every game on the site is written away team first, "DET @ BOS"; the word "vs" is gone.
+**Batch:** G
 **Sites:** both
-`GO_PUBLIC.md` steps "one repo, two sites" and safety nets 1, 2, 6, 8 and 10.
-- One build-time setting says which site is built. PUBLIC IS THE DEFAULT: the private things are in a build only when a setting that exists on the private Vercel project alone says so (a secret value, not just "true"). A forgotten or misspelt setting gives the public site. Check first how gauntlet gets this app (the `/calendar` rewrite, and the slate and slatekit builds it installs from this repo): the private site and the gauntlet's widgets must keep everything they have today.
-- Private code lives in its own folder (for example `src/private/`). A lint rule stops any file outside it from importing it, except through one small gate file. In the public build the gate resolves to empty stand-ins, so the private code is left out of the built files, not just hidden on screen.
-- Private until proven public: a new feature is private unless its spec says `**Sites:** both` or `public only`. Write this rule into CLAUDE.md.
-- The private site shows a small "PRIVATE" mark (a corner of the header, quiet, always on screen). The public site never shows it. The public site's name on screen and in the tab is "Hoops Calendar" (working name); the private one stays "CalendarKit".
-- `npm run build` keeps building the private site's files as today when the setting is there; add `npm run build:public` and a way to run and test the public build locally.
-- This item moves nothing yet: CK-121 and CK-122 move the things. Ship it with the gate, the rule, the two builds and the mark.
-- Tests: unit for the switch (no setting, wrong value, right value); e2e: the private build shows the mark, the public build does not and carries the public name.
+Owner: "always team @ team".
+- A team's List writes home games as "DET @ BOS", the open team's tricode marked as in the team Calendar (CK-81). The two-schedules page's "Both schedules (vs)" label, the map's travel text ("vs CHI"), Cup › Schedule › Team, hover texts and any other "vs" follow: search every view.
+- A neutral-court game keeps its "N" (CK-69).
+- Where a square or chip stands for one team's game and has no room for both teams, a home game is the opponent alone ("NOP") and an away game "@ BKN" (CK-154, CK-156, CK-157).
+- Tests: no "vs" in the text of the Slate, both lists, the calendars, the two-schedules page, Standings and the Cup's schedule.
 
-#### CK-121 — Public build: the "trouble" list is out
-**In short:** Hoops Calendar has no odds, no FanDuel link, no team logos and no links into NBA.com; CalendarKit keeps them all.
-**Batch:** A
+#### CK-136 — No "(+1)" after late tip-offs
+**In short:** A tip-off past midnight reads "00:00", without the "(+1)"; hovering the time gives the full date and time.
+**Batch:** G
 **Sites:** both
-`GO_PUBLIC.md` step "hidden in the public build, the trouble list" (owner ok 2026-12-15: hidden, not removed).
-- Out of the public build, through CK-120's gate: the moneyline odds; the FanDuel link in the Slate's "⋯" menu; the "one bet" mark; ESPN's feeds (`api/odds.ts`, `src/data/odds.ts`: odds, live scores, same-night finals); every stats.nba.com call; the team logo files (`public/logos` is not copied into the public build; teams show as tricodes on their team colour, readable on every team's colour); every link to an inside page of NBA.com or League Pass.
-- The Cup prize money STAYS: a public fact, not gambling.
-- First step, before moving anything: list every place the code uses ESPN or stats.nba.com (found from chat by search, not read line by line: `src/data/odds.ts`, `api/odds.ts`, `src/slate/series.tsx`, `src/slate/gameLinks.tsx`, `src/data/cup.ts`, `src/data/nbaHistory.ts`, and the scripts `update-ratings`, `build-cup-history`, `make-nba-history`, `make-past-seasons`) and write in the report what the public site loses with each. Known and accepted by the owner (2026-12-15): no live scores and no same-night finals at the start; scores arrive with the daily update. Data files made by a script ahead of time (history, ratings) are not calls from the site: say in the report which ones those are and where their data came from, and leave them in unless they came from ESPN or stats.nba.com.
-- Nothing on the public site may look broken where a thing was taken out: no empty gaps, no dead buttons, no "undefined".
-- Tests: e2e on the public build: Slate, a team's schedule, standings, a game card and the "⋯" menu show none of the above; the private build still shows all of it.
+Owner: "take that +1 away from everything its just a space killer".
+- Gone from every page where it is drawn: Slate, lists, calendars, Cup (the Bracket too), pop-ups, the gauntlet widget. Search every view.
+- Hovering the time gives the full local date and time ("Mon Dec 21, 00:00").
+- Tests: no "(+1)" in the text of the Slate and the league list on a night with a game past midnight; the hover has the date.
 
-#### CK-122 — Public build: the "personal" list is out, and game links go to Google
-**In short:** Hoops Calendar has none of the owner's personal shortcuts, and clicking a game opens a Google search for it.
-**Batch:** A
+#### CK-137 — One date format: "Sun, Dec 20"
+**In short:** Dates read "Sun, Dec 20" everywhere; "Sun 20/12" is gone.
+**Batch:** G
 **Sites:** both
-`GO_PUBLIC.md` steps "the personal list", "the Hoops Junkie links come out" and "no Watch button".
-- Out of the public build, through CK-120's gate: the Underdog link; the halftime-timer countdown; every link to gauntlet; copy-as-image and marquee copy; the "stay away" mark; the Watch button; every Hoops Junkie link.
-- Kept for everyone: the notes and the eyes (will watch / watched).
-- In the public build a game's link opens a Google search for that game in a new tab: "<away team> <home team> <date>", also for past-season games (which link to NBA.com on the private site).
-- Tests: e2e on the public build: none of the above on any page; a game's link is the Google search with the right teams and date; the private build is unchanged.
+The team list, the map's travel text and the Cup's schedule ("Fri 30/10") use day/month today; a US visitor reads it wrong. Search every view.
+- Tests: no day/month date in the text of the team list, the map's travel text and the Cup schedule.
 
-#### CK-123 — Public site: credit line, "not affiliated" line, feedback link
-**In short:** Hoops Calendar's footer says where the data comes from and that it is not connected to the NBA, with a link to send feedback.
-**Batch:** B
-**Sites:** public only
-`GO_PUBLIC.md` step "a Data: NBA.com credit line…".
-- A quiet footer on every page of the public site: "Data: NBA.com" (the NBA terms ask for a prominent credit; "NBA.com" as plain words linking to the NBA.com home page only, never an inside page, never a logo) and "A fan site. Not affiliated with the NBA or its teams."
-- "Send feedback": a link to the owner's Tally form, its address in one setting. The form does not exist yet (owner's step in `GO_PUBLIC.md`): while the setting is empty the link is not shown.
-- The public site asks search engines not to list it (`noindex`) until the owner launches; one setting turns that off.
-- Tests: e2e on the public build: both lines on Slate and on a team page; no feedback link with the setting empty, the link with it set; the noindex tag is there.
+#### CK-138 — The date picker reads as a calendar
+**In short:** In the date picker the big number in each cell is the date, with the number of games small under it, and the picker is about 40% shorter.
+**Batch:** G
+**Sites:** both
+Owner: it "has to look better"; ok to the mock shown.
+- The date is the main number in each cell (today the game count is big and bold and reads as the date); the count small under it ("8 gms"); a day without games shows "–" and is dimmed.
+- Cup rounds and holidays: an orange dot with the name on hover (today a pill cut to "C…"), and a one-line key under the grid.
+- The selected day is filled; cells about square.
+- Check every place this picker opens (Slate, lists, calendars, Standings).
+- Tests: e2e: a cell's main number is the date, the count is under it, a holiday has its dot and hover name.
 
-#### CK-124 — Public build checks itself before it can go out
-**In short:** Nothing changes on screen: the public build now fails by itself if anything private is found in its files.
-**Batch:** B
-**Sites:** public only
-`GO_PUBLIC.md` safety nets 3 and 4.
-- After `build:public`, a script reads every built file and fails the build on a blocklist: FanDuel, moneyline / odds wording and code, ESPN feed addresses, stats.nba.com, Hoops Junkie, Underdog, gauntlet addresses, halftime-timer, League Pass and inside NBA.com links, any file from `public/logos`, the "PRIVATE" mark, and the names of the files in the private folder. A failed build deploys nothing, so the last good version stays up.
-- The blocklist lives in one file with one line saying why each entry is there. A word that must appear for a good reason (the "Data: NBA.com" credit) is allowed by an exact-match exception, never by loosening the rule.
-- The e2e suite gets a `public` project that runs CK-121's, CK-122's and CK-123's tests against the public build; it runs in the full check and in CI next to the private one.
-- Tests: the scan passes on a clean public build and fails when a private thing is planted in it (a test plants one and takes it out).
+Slate tab.
 
-#### CK-125 — Hoops Calendar gets its own address (not announced)
-**In short:** The public version is live at its own address for the owner to look at, and it changes only when he says so.
-**Batch:** C
-**Sites:** public only
-`GO_PUBLIC.md` safety nets 5, 7 and 9. This is v1 for the owner's eyes: the address is given to no one, and the site is `noindex` (CK-123).
-- A second Vercel project built from this repo with `build:public`, at `hoops-calendar.vercel.app` if that name is free (a domain is the owner's step, later). The private setting of CK-120 is NOT on this project, and the public address is attached to this project only; `/calendar` on gauntlet keeps pointing at the private one.
-- Publishing is a deliberate act: a push updates the private site by itself as today; the public site's live version changes only when the owner promotes a preview he has looked at. Whether Vercel's free plan allows this is NOT checked: check it first. If it does not, stop before creating anything and write the options in the report (for example: the public project builds only from a `public-release` branch that is moved by hand).
-- Vercel budget: the public project must not rebuild on pushes that only touch list files, and the daily data update must not cost two full deploys a day if one can serve both; say in the report what a day costs in deploys and requests.
-- One live check after each public deploy, inside the Vercel budget: the page loads, the version matches, CK-124's blocklist words are not in the page.
-- The stale-data banner and the data-freshness job work on the public build too (`GO_PUBLIC.md` step "test the stale-data banner"): test both there and fix the wording if it names private things.
-- When this ships: tick the steps it closes in `GO_PUBLIC.md` and write the address there.
+#### CK-139 — Slate page: each game its own card with a time rail
+**In short:** On the Slate page each game is a separate rounded card with the time on a rail at the left and bigger names, records and chips; the gauntlet's Slate keeps today's tight grid.
+**Batch:** H
+**Sites:** both
+Style C of three mocks shown to the owner.
+- Each game a separate rounded card: a time rail on the left holding the time and the series chip, two team rows, names / records / chips bigger. Nothing new is added in the odds' place.
+- The gauntlet widget keeps today's tight grid "for the sake of space": split the page's card look from the widget's first; `e2e/slate-same.spec.ts` (pixel pin) stays on the widget.
+- The private site keeps logos and the odds column; the public one has tricode badges and no odds (CK-121).
+- With notes shown: the same card, the rail full height, the note box under the teams (two columns on the owner's screen, about 7% narrower). The PRE label, ⇄, eyes, "switch all" and "Hide all notes" are unchanged: the owner is fine with how the notes view works and looks.
+- Tests: e2e: a Slate card has the rail with the time and the series chip; the widget's pixel pin still passes.
+
+#### CK-140 — Slate page: three columns, tonight's spots as one line
+**In short:** The Spots panel at the right of the Slate is gone, the cards fill the screen in three columns, and tonight's spots are one clickable line above them.
+**Batch:** H
+**Sites:** both
+Owner: the side panel "is ugly". Replaces his 2026-12-16 choice for that space (CK-101).
+- The side Spots panel goes; the cards widen so three columns fill the screen.
+- Tonight's spots as one line above the cards (option B of three shown), each clickable to the Spots page; there with notes hidden and with notes shown; spots with a count of 0 are left out.
+- Tests: e2e: no side panel; the spots line is there, leaves out zero counts, and a click opens Spots.
+
+#### CK-141 — Spots page: full width, a game's two rows in one card
+**In short:** The Spots page uses the whole width, and a game's two teams sit in one card with the Slate's time rail.
+**Batch:** I
+**Sites:** both
+- Each game's two rows in one card with the Slate's time rail (CK-139); the Opp. column dropped in that view.
+- Sorted by another column: single-team rows in the same rounded style, with Opp. back. How sorting behaves today was NOT checked on the live page: check it first.
+- Full width (on the owner's screen the table stops at half): the cards stretch, text and chips bigger, like the Slate cards. No second thing beside the table.
+- Tests: e2e: by game, a card holds both teams and no Opp. column; sorted by a column, rows are single teams with Opp.
+
+#### CK-142 — Notes page: filters at the left, and a line when there are no notes
+**In short:** The Notes page is left-aligned with its filters in a left column and the notes in one wide column, and an empty page says what notes are and where to write them.
+**Batch:** I
+**Sites:** both
+Owner: the big dead space at the sides is fine only "if we had ads there". Layout B of two shown; he is "not particularly sold" on either: show him the result.
+- Left-aligned, Slate card style (CK-139), the date in the rail; the filters (teams, month, All / PRE / LIVE / POST, search) in a left column; one wide column of notes.
+- With no notes yet: one line saying what notes are and where to write them (matters for a new visitor).
+- Tests: e2e: the filters are in the left column; with no notes the line is shown.
+
+Schedule tab: All teams, List.
+
+#### CK-143 — All teams List: the new row
+**In short:** Each row of the league list gets the Slate's time rail, lines up its records, and has nothing stranded at its right end; the note mark can be clicked again.
+**Batch:** J
+**Sites:** both
+Owner on the row's right end: "we gotta figure out the perfect design here"; then "its fine imma test everything again once its built anyway".
+- The Slate's time rail (CK-139) on each row, no extra height: the time, the series chip and the "↗" in the rail.
+- Nothing at the right end of the row: today a dead gap sits between the home team's chips and "G1/3 ↗". "OT" sits beside the score (today it is drawn after the home chips, far from the score).
+- One fixed row width, sized for the with-scores case, so the map's edge never moves when the first final arrives (a day with any final keeps the score slots on all its rows, `LeagueListView.tsx`).
+- The record brighter than the place in the conference ("12th E" dim, "10-18" bright).
+- Fixed-width record and place columns with equal-width digits: the hyphens line up (wins right-aligned to it, losses left-aligned), the place ("9th E", "13th E") right-aligned in its own column; mirrored on the away side. Today "9-18" and "5-24" beside "11-16" break the alignment.
+- Bug: hovering a row puts the row's Share button exactly where the note mark ("N") is, so the note mark can never be clicked. The two never share a spot: the note mark keeps a fixed place at the right end of the row, the Share button appears on hover to its left. Check the other places a hover button and a note mark can meet (team list, calendar cells, the zoom).
+- Seen on a day with finals in a 1024-wide window, not at full width: team logos missing on played rows except one. Check at full width and fix if it is real.
+- Tests: e2e: the rail holds time, series and "↗"; the row's width is the same with and without scores; with a note on a game, hovering the row leaves the note mark clickable.
+
+#### CK-144 — All teams List: the selected day is a filled cell
+**In short:** In the week strip above the league list the selected day is a filled cell the same size as the others, not a big outlined pill.
+**Batch:** J
+**Sites:** both
+- Tests: e2e: the selected day's cell has the same size as its neighbours.
+
+#### CK-145 — A team's place in the standings is a link to Standings
+**In short:** Clicking "12th E" on a list row, or "1st in the East" beside a team's name, opens Standings with that team highlighted.
+**Batch:** J
+**Sites:** both
+Owner: highlighted "like its selected". Claude chat read this as a request; what a click on the place does today was NOT established (nothing found by search in `GameCard.tsx` or `Standings.tsx`): check first.
+- Tests: e2e: a click on a row's place opens Standings with that team's row highlighted.
+
+#### CK-146 — All teams List: the map fills the height, its key sits under it
+**In short:** The map beside the league list is as tall as the list, its key sits right under it and shows only what is on the map, and the purple underline is explained.
+**Batch:** K
+**Sites:** both
+- The map takes the full height of the list; the hover hint and the key sit right under it. Today the map stops at half height, the key is stranded far below, labels pile up in the Northeast.
+- With nothing hovered or pinned the key shows only what is on the map then: the yellow B2B dot, and the grey dot (on the map today with no key: add it). The travel-line keys (away, home, since last game, to next game, straight-line miles) appear only while a game is hovered or pinned.
+- The purple line under a tricode (the team is in a compressed stretch: 3in4, 4in6, 6in9, 7in11) stays and gets explained: an entry in the wide key (`FatigueMark.tsx`: today only the narrow legend has a "3-in-4" key), the key visible on the list page, and the hover on an underlined tricode says why.
+- The travel text under the map for a hovered game takes CK-147's fixes (colour only on the team tag, key numbers bold, labels off the markers), CK-135 and CK-137.
+- Each travel line ends in "TZ none" or "TZ +1h" today (the clock change between the two cities, `src/data/tz.ts`), explained nowhere. Owner: nothing when the clock stays the same, "clock +1h" when it moves. The Spots page uses the same label: check it there.
+- Seen once on 2026-12-20: on a first load the map's half of the page was empty for about 2 s and there in the next capture (it may have been an effect of the viewport being changed). Check that the map is there as soon as the list is.
+- Tests: e2e: with nothing hovered the key has no line entries; hovering a game adds them; a leg with no clock change has no clock text.
+
+#### CK-147 — Team list map: calmer text, labels off the lines
+**In short:** Under a team's map the travel text is in the normal colour with only the key numbers bold, and the map's labels no longer sit on the lines or markers.
+**Batch:** K
+**Sites:** both
+- The travel text: the colour only on the team tag and its stripe, the text in the normal colour, only the key numbers bold (miles, days of rest). Today whole lines are saturated pink and green.
+- The labels must not sit on the lines or the markers ("Boston −1°", "DET @ BOS", "BOS already here since…" on the line and the marker; "Oklahoma City" on the dashed line).
+- Tests: unit for the label placement on a fixture where labels overlap today.
+
+Schedule tab: one team.
+
+#### CK-148 — One team, List: the row closes up
+**In short:** A team's list rows become one compact block with the opponent's chips next to the opponent, rest days fold into one line, and the list no longer has a scrollbar over half an empty page.
+**Batch:** L
+**Sites:** both
+Owner: "ok to all that"; mock shown. He tests it once built.
+- Today each row is three islands with voids (date, time, team on the left; the opponent's chips, "↗", series, TV in the middle; note mark, game number, record, streak at the far right) and the opponent's chips sit far from the opponent's name. New: the league list's row grammar (CK-143): a rail with the date and the time, then one compact block in fixed columns: game number, the run chip, the team's chips, the matchup as "away @ home" with each team's chips on its own side, series and "↗", TV, record and streak; nothing at the far right. What is in the row does not change.
+- The Homestand / Road trip tag moves inside the row as a small chip ("Home 4/7", "Road 1/6") in its own column; the coloured stripe on the left stays. Today the tag sits on the row's top border, half outside it, cut off on the list's first row.
+- Consecutive rest days become one line ("Mon 21 – Tue 22 · 2 days off"); a holiday on a rest day keeps its label on that line.
+- The half-empty page: the list has its own scrollbar the full height of the page while the content stops halfway with "Load more games". No inner scrollbar when the content fits; the list's box ends with its content.
+- Tests: e2e: a row's opponent chips are beside the opponent; the run chip is inside the row; two rest days in a row are one line; no inner scrollbar when the list fits.
+
+#### CK-149 — Team calendar: every game cell has its "↗"
+**In short:** Every game in a team's calendar has the small "↗" button to the game's page, right after the series chip.
+**Batch:** L
+**Sites:** both
+Owner is "fine with the design" of the month; the one fix: today "i have to click weirdly to go to that games box score".
+- Place: right after the series chip on the cell's first line (time · series · "↗", the same order as the lists' rail). Month cells, and the cells or cards of the 1 week, 2 weeks and zoomed views (CK-150 keeps it).
+- How the click works there today was NOT looked up: check, and keep the cell's other clicks (teams to their schedules) as the click rule says. On the public site the "↗" is the Google search (CK-122).
+- Tests: e2e: a month cell with a game has the "↗" and it leads to the game's page.
+
+#### CK-150 — 1 week, 2 weeks and a zoomed stretch: game cards and rest strips
+**In short:** A team's "1 week", "2 weeks" and any zoomed stretch become one view: a card per game as tall as its content, with narrow strips for the rest days between.
+**Batch:** M
+**Sites:** both
+Owner: "1 week mode is disgusting"; "lets go with ur suggestion"; "yes for everything". Mock shown for 1 week only. He tests it once built.
+- Today (1 week): seven full-height day columns, a game's information in three pieces with voids between, a whole empty column per rest day; in an 11-day zoom, 6 of the 11 cells were full-size rest-day boxes.
+- New, no calendar grid: each game day is a card as tall as its content: the lists' rail (date, time, series, "↗"), TV and holiday on the rail, the run chip ("Home 4/7", "Road 1/6": today the tag is cut to "Homest…" and the 4/7 is lost), the matchup "away @ home", the opponent's line (record, streak, chips), the team's line, the series status, the "Same arena since…" line. Nothing in today's cell is lost. The note mark, watch marks and hover Share keep working on a card.
+- Rest days are narrow strips between the cards ("Mon–Tue · 2 days off"; a holiday keeps its label).
+- One design with three ways in: 1 week, 2 weeks, any dragged stretch up to 14 days. 2 weeks: one row per week, the cards more compact if needed. Today's 2-week page was NOT looked at by anyone and no mock was shown: show the owner the result, and what today's 2-week page has that the card lacks must be kept.
+- Tests: e2e: a 1-week page has one card per game and a strip per run of rest days; a zoomed stretch uses the same cards.
+
+#### CK-151 — Stretch views: summary line, route on the map, own entry in the switch
+**In short:** A team's week or stretch gets a one-line summary in its title, its route on a map under the cards, and its own entry in the "1 week · 2 weeks · Month" switch.
+**Batch:** M
+**Sites:** both
+- A summary line in the title, plain counts only: "11 days · 5 games · 4 home, 1 away · 1 back-to-back · 851 miles · 6 days off".
+- The space freed under the cards shows the stretch's route on the map; one travel area under both rows in 2 weeks. How the existing map is reused there was NOT checked; a homestand week has little to show.
+- The zoomed stretch shows in the switch as its own entry ("Dec 20 – 30 ✕"); today "Month" stays highlighted while zoomed and the only way out is a small "Back to month" button.
+- Tests: unit for the summary counts; e2e: a zoomed stretch has its entry in the switch and ✕ returns to the month.
+
+#### CK-152 — Picking a stretch: hint line, run tags, "Pick days"
+**In short:** A team's month says how to zoom in, a click on a Homestand or Road trip tag opens that whole run, and a "Pick days" button lets you click a first and a last day.
+**Batch:** N
+**Sites:** both
+Owner: "we just need a better way of selecting specific stretches"; "whatever u suggest man". The marquee drag stays as one more way; Shift + click already works (CK-111).
+- One line under the month: "Drag over days to zoom in". Today the zoom is a drag nobody on the public site will guess.
+- A click on a run tag ("Homestand · 4/7", "Road trip · 1/6") opens that whole run as a stretch.
+- A "Pick days" button by the 1 week · 2 weeks · Month switch: click the first day, click the last day, the stretch opens (up to 14 days).
+- Seen live: a drag that touched 11 days said "2 games selected" and then zoomed on the 11 days. The selection bar says the days it will zoom on.
+- Tests: e2e: a click on a run tag opens the run's days; Pick days with two clicks opens that stretch; the bar names the days.
+
+Schedule tab: All teams, Calendar.
+
+#### CK-153 — All teams Calendar: the week you can read
+**In short:** The league week is redrawn: seven day columns, each game one line with the two teams together around the "@" in bigger text, and tiredness marked on the team's letters instead of chips.
+**Batch:** O
+**Sites:** both
+Owner: "really really disgusting", "bigger team names with just the essentials so its readable". Direction A of two mocks. Replaces today's league week view (CK-58 to CK-61, CK-117, all shipped).
+- Seven day columns; each game one line with the two tricodes together around the "@" (today the away team is at the left edge, the home team at the right edge, a void between); text about one and a half times today's; the tip-off time written once per group of games.
+- No chips: tiredness on the tricode itself: 2nd night of a B2B filled yellow, 1st night outlined, a compressed stretch underlined, with the key under the grid. The essentials only: B2B and 3in4 (as CK-117). The Cup schedule already marks tiredness this way with a one-line key under it (`CupSchedule.tsx`): start from it.
+- A small "TV" at the end of a national-TV line; holidays and the "in N days" labels in the day headers as today.
+- The private site's dot badge has no place here: this view has no badges.
+- Tests: e2e: a game is one line with both tricodes around "@"; a team on the 2nd night of a B2B has the filled mark; the key is under the grid.
+
+#### CK-154 — All teams: a third layout, Grid (teams by days)
+**In short:** All teams gets a third layout, "Grid": one row per team and one column per day of the week, all 30 teams on one screen.
+**Batch:** O
+**Sites:** both
+Direction B of the same two mocks. Owner: "not as important and meaningful as A but i think it deserves its own thing on the app somehow somewhere"; on the place, "go with ur suggestion for now": a third layout, "List · Calendar · Grid".
+- One row per team, one column per day of the week, all 30 teams on one screen without scrolling at the owner's size.
+- A cell is the opponent: lighter cell = home (the opponent alone), "@ XXX" = away; an empty cell is a day off. A B2B is two cells side by side (2nd night filled yellow, 1st outlined). A last column counts the team's games that week.
+- Tip-off time and the rest in the hover; a click on a cell follows the site's click rule.
+- Tests: e2e: 30 rows and 7 day columns; a home and an away cell read as above; the count column matches the week.
+
+Schedule tab: the two-schedules page.
+
+#### CK-155 — Two-schedules page: List first, summary line, essentials-only Calendar
+**In short:** The two-schedules page opens on its List, starts with one line comparing both teams' situation that night, and its Calendar shows only the essentials in each cell.
+**Batch:** P
+**Sites:** both
+Seen live at 1900 wide (POR @ BOS, Dec 16 to 29). Owner: "yes".
+- List is the default layout (dates down the middle, each team's game on its side); Calendar stays as the second layout. The List at 1900 wide was NOT seen by anyone: show the owner.
+- A summary line at the top for the game that was opened, plain facts for both teams side by side: "POR: 2 days rest, road game 4 of 6 · BOS: 3 days rest, home game 5 of 7" (plus B2B / stretch when there is one). The page exists to compare the two situations on that night.
+- Calendar, essentials only: fourteen day columns leave about 125 px a day and the cells are filled as if they had three times that (chips wrap into two-line blobs, the run tag is cut to "Home · …", a cell stacks up to eight things). New, per cell: time or score, the opponent, tiredness marked on the tricode (as CK-153); the rest (streak, rest days, the opponent's record and chips, the run, TV) in the hover.
+- A fix: the date-range box in the menu is cut on both sides ("c 19, 2026 – Jan 1, 20"; the same fault CK-105 fixed on the zoom).
+- The site-wide rules apply here: no "vs" (the "Both schedules (vs)" label too), no "(+1)", the short run chip of CK-148, the "↗" of CK-149, one date format.
+- Tests: e2e: the page opens on List; the summary line names both teams' rest and run; a Calendar cell holds at most time or score and the opponent; the date box shows the whole range.
+
+Standings tab.
+
+#### CK-156 — Standings: the "Games" set with last 5 and next 3 squares
+**In short:** Standings opens on a new first column set, "Games", where each team's row ends in small squares for its last five and next three games.
+**Batch:** Q
+**Sites:** both
+Owner: "i want the standings to have the footykit design of past games and future games"; then "every tab stays just add the new one and make that one the one that shows up first when that tab opens". Footykit's league table (`LeagueTablePage.tsx`, `Square`) is the model. Mock A of two.
+- A new column set, first in the row of buttons and the one Standings opens on: "Games" (owner's pick of four names). Its columns: W, L, Pct, GB, L10, Strk, Diff, then "Last 5 · next 3". It is Main less Conf / Home / Road, plus the squares. Main stays as it is today with its ten columns; every other set stays.
+- Each game a small square: the opponent's tricode over the score for a played game (green won, red lost) or over the date for a game to come (grey); a gap between the 5 and the 3. A home game is the opponent alone ("DEN"), an away game "@DEN" (CK-135).
+- The fit at 1900 wide was estimated, not measured: confirm both conferences' tables fit side by side at the owner's size and say so in the report.
+- Clicks (owner's three picks): one click on a square opens the schedule of the team whose row it is ("DEN 118-109" in the Spurs' row opens the Spurs' schedule), not the two-schedules page; a double click opens the game page: hoopsjunkie on the private site, the Google search on the public one (CK-122).
+- Hover, two lines (owner: yes): a played game "Sat, Dec 19 · SAS 118, DEN 109 · home"; a game to come "Tue, Dec 22, 21:00 · SAS @ DEN"; then "Click: Spurs' schedule · double click: game page".
+- The key under the tables gets one entry for the squares (green won, red lost, grey to come).
+- Tests: e2e: Standings opens on Games; a row has 5 + 3 squares with the right opponents; a click opens the row team's schedule; the hover has both lines.
+
+#### CK-157 — Standings: packed columns, no "vs" in Playoff race, readable key, first click back
+**In short:** Standings' short column sets sit close to the team's name, Playoff race's chips lose the "vs", the key under the tables is readable, and the back arrow's first click really goes back a day.
+**Batch:** Q
+**Sites:** both
+- Packed columns (owner: "whatever u think is best man"): the sets with few columns (Ratings 4, Form & scoring 6, Schedule & B2B 7) are stretched over the same width as Main's 10 today. Every set's columns sit close together after the team at their natural width; the right part of a short set's table stays empty. Ratings is NOT merged into Form & scoring: "every tab stays".
+- Playoff race, "Next 3": the chips say "vs NOP" and "@ BKN" today. A home game is the opponent alone ("NOP"), an away game "@ BKN".
+- The key under the tables is one long line of very small text: the table's text size, two short lines (lines and marks; notes).
+- The day arrows, seen live on a Sunday before any game: the page opens on "Standings · Through Sat, Dec 19 · 414 games"; one click on ◀ gives "Standings on Dec 19 · Through Sat, Dec 19", the same table, so Dec 18 takes two clicks. When today has no finished game, the first click back goes to the day before the last day shown. Owner: "ur proposal is fine".
+- Nothing else changes: the Main tables, "If the season ended today" and "Playoff race" looked right at 1900 wide.
+- Tests: e2e: a short set's last column is close to the team; no "vs" in Playoff race; on a day with no finished game one click back shows the day before the last day shown.
+
+#### CK-158 — Standings: one Season menu instead of 26 chips
+**In short:** The row of 26 season chips in Standings becomes one "Season: 2026-27 ▾" menu.
+**Batch:** Q
+**Sites:** private only
+Private only: past seasons are out of the public build (CK-121). From a mock of two; owner: "proposed one is better" (not recent seasons as chips plus "More ▾").
+- Today the chips stop at 2011-12 on the tables page because the column-set switch takes the right end, and run off the right edge on "If the season ended today" and "Playoff race" with nothing saying there is more.
+- Tests: e2e: the menu lists every season and picking one opens it.
+
+The Cup's looks: last, because the Cup is over until next season.
+
+#### CK-159 — Cup: one title style, and a tidy Bracket
+**In short:** Every Cup sub-tab gets the same plain "NBA Cup · …" title, and on the Bracket the cards start right under their round headings with each prize line under its own round.
+**Batch:** R
+**Sites:** both
+Owner: "yes to all 5", no mock shown: show him the result.
+- Titles: today "NBA Cup · Group play" (plain), "NBA CUP KNOCKOUT BRACKET" (big, yellow, capitals), "NBA Cup history", a "SIMULATION" badge, and no title on Schedule. Every sub-tab gets the plain "NBA Cup · …" title that Groups has, Schedule included.
+- Bracket: today the cards float in the middle of a tall box (an empty band of about a quarter of the screen between the round headings and the first cards), the prize lines ("QF loss $60,499 / player") are stranded at the very bottom, the "West · Semifinal" headings are far above their cards. The cards start right under the round headings; each prize line sits under its own round's cards.
+- The losing team's row is dimmed until it is hard to read ("DAL 122", "MEM 91"): dim it less.
+- Tests: e2e: each sub-tab's title starts with "NBA Cup ·"; a prize line is inside its round's column.
+
+#### CK-160 — Cup Schedule, By group and By date: same score side, Final on screen
+**In short:** In the Cup's schedule the score sits on the same side of the teams in both views and close to them, the Final fits on screen, and the key explains the "H" badge and the bold team.
+**Batch:** R
+**Sites:** both
+Owner: "yes to all 5", no mock shown: show him the result.
+- The score is left of the teams in By date and right of them in By group: one side in both, the builder's to propose, close to the matchup (By group has a void between each matchup and its score today).
+- By date: the Final stays on screen without scrolling at the owner's size (today the columns have uneven heights and the page scrolls for one row); the group tag and "↗" close to the matchup.
+- By group: the key explains the blue "H" badge and the bold team. The knockout column's empty space (three small boxes) was not given a fix.
+- The date strip on top of By date repeats the box headings: noted, no fix decided.
+- Tests: e2e: the score is on the same side in both views; the key has the "H" entry.
+
+#### CK-161 — Cup Schedule, one team: the team list's row, at the left
+**In short:** A team's Cup games use the same compact row as its regular list, in a list at the left of the page.
+**Batch:** S
+**Sites:** both
+Today: the three-island row in a narrow centred column with most of the page empty. From a mock of two, owner: the list alone at the left; the side panel (group table and knockout path) is an idea (`IDEAS.md` I-22).
+- The row of CK-148, with "away @ home", the "Sun, Dec 20" date format and the star explained in the Key (CK-132).
+- Tests: e2e: a Cup team row has the rail and the matchup as "away @ home".
+
+#### CK-162 — Cup Groups: bigger names, smaller box, a key line
+**In short:** On the Cup's Groups page the opponent names in the game squares are readable, the "Who advances" box is as tall as its text, and one line explains the star and "WC".
+**Batch:** S
+**Sites:** both
+The strongest screen of the tab; nothing to rebuild. Owner: all three. Not reopened live when decided.
+- The opponent names in the game squares at the table's text size.
+- The "Who advances" box as tall as its text (half empty today).
+- One line under the groups explaining the star and "WC": take the meaning from the code (the star is on the first of each group).
+- Tests: e2e: the key line is on the page.
+
+#### CK-163 — Cup History: the Summary as cards
+**In short:** Cup › History's summary becomes one card per Cup on top and the West and East tables side by side with a chip per year.
+**Batch:** T
+**Sites:** private only
+Private only: Cup History is out of the public build (CK-121). Today: two plain tables in very small text stretched over the full width with wide voids, the lower 60% of the page empty. Owner on two mocks: "both are way better than the current version", no preference; Claude chat picked A.
+- One card per Cup on top (champion, the Final; a click opens that year), then West and East side by side with a chip per year (W, F, SF, QF), bigger text, left-aligned.
+- Tests: e2e: one card per past Cup; a click on a card opens that year.
+
+#### CK-164 — Cup History: the full-page bracket takes this season's design
+**In short:** A past Cup's full-page bracket looks like this season's Bracket.
+**Batch:** T
+**Sites:** private only
+Private only: Cup History is out of the public build (CK-121). Two designs exist for the same thing: this season's Bracket (team-colour glossy rows, group and record line) and History's (flat cards, the winner outlined in yellow, record, rest days and miles per team). Owner: "i like this seasons but the smaller ones have to fit a limited space so different shapes kinda make sense".
+- History's full-page bracket takes this season's design (with CK-159's fixes). What History's cards show that this season's do not (rest days and miles per team) is kept.
+- The small brackets (the Simulator's, the "Knockout rounds" strip on a year's Groups page) keep a compact shape of their own.
+- Tests: e2e: a past Cup's bracket uses the same card component as this season's.
 
 ## cartolakit
 
@@ -201,16 +595,230 @@ From the owner, 2026-12-09, after trying v0.21.0 on his PC: "looks ugly as fuck"
 
 ### Ready
 
-#### GT-76 — Slate: a game with bets shows a green count on its menu button
-**In short:** On the whiteboard's Slate, a game you have bets on shows its menu button in green with the number of bets before the small arrow ("2⌄"), instead of a blue number hanging off three dots.
+#### GT-77 — Bets widget: rows, with LIVE and PRE
+**In short:** The Bets widget shows a day's bets as even rows in one list, each saying LIVE or PRE, instead of cards of different sizes.
 **Batch:** A
-Blocked: waits for calendarkit CK-119
-Owner, 2026-12-19, on the "⋯2" of GT-71: "the button design aint it", "im fine with the popup"; he picked option A drawn in Claude chat. src/slate/gameBets.css and CardBets.tsx only; the pop-up ("Your bets" above the links) is unchanged.
-- After CK-119 the kit's button is a chevron in a thin box. With bets (`data-gs-bets`): the count sits inside the box, before the chevron, 12px, weight 600; the box gets a green border (#1D9E75), a dark green fill (#12352a) and green text and chevron (#5DCAA5). No blue, no number outside the box.
-- The box grows only into the free space left of the team's logo: no card, row or logo moves, with 1 and with 2 digits.
-- A cold game with bets: the count, then the "❄" in its cold colour, in the green box.
-- No bets: the kit's button untouched.
-**Tests:** e2e: a game with 2 bets shows "2" inside the button's box and the green look; one without shows the plain chevron; the card's size and the logo's position are the same with and without bets; the pop-up still lists the bets.
+**Why (owner, 2026-12-21):** "bets widget on the whiteboard sucks maybe instead of cards just use actual consistent in size lines and like rows and add live and pregame labels here very important".
+**What:** the widget draws bettracker's new "Rows" look (BT-144) and that is how every Bets widget shows, old ones on saved pages too. The widget's choice of cards side by side / stacked (GT-53) becomes "Rows / Cards", Rows first. The day's +/- (GT-53), the date switch (GT-38) and all kinds of money (GT-37) stay. A new widget arrives at a width where no row wraps on a normal day, and is as tall as its rows: no scroll bar inside it (GT-66's trouble).
+Blocked: waits for bettracker BT-144
+**Tests:** e2e with a throwaway day: rows of one height, LIVE/PRE on each, no inner scroll bar; an old widget on a saved page opens as rows.
+
+#### GT-78 — "Your bets" on a game: "Banked win", rollovers stand out and start with this game's bet
+**In short:** In a game's bets list, a banked win says "Banked win", and a rollover is highlighted and starts with the bet that is on this game.
+**Batch:** A
+**Why (owner, 2026-12-21, with a picture of the list on Suns @ Grizzlies: "Blazers ML + Coward 4 4q pts … Won"):** "banked wins should say banked win or something here and if its a rollover highlight it and start the text with the bet that involves the game".
+**What:** in the pop-up's "Your bets" (src/slate/CardBets.tsx, src/bets/gameBets.ts):
+- A won bet that is banked says "Banked win" where it now says "Won". A plain win still says "Won".
+- A rollover's line has a small ROLLOVER tag (bettracker's own colour for it) and a tinted background, so it is told apart from a single bet at a glance.
+- Its text starts with the piece on this game, then the others: on Suns @ Grizzlies, "Coward 4 4q pts + Blazers ML". More than one piece on this game: those first, in their own order.
+- The same for a dutch with pieces on more than one game.
+Blocked: waits for bettracker BT-145
+**Tests:** unit (gameBets.test.ts): the Suns @ Grizzlies example gives "Coward 4 4q pts + Blazers ML"; banked win text; plain win unchanged. e2e: the tag and tint show.
+
+#### GT-79 — Ladder widget
+**In short:** A ladder from bettracker can be put on the whiteboard as a small live widget: how far it is, its rungs, what is next.
+**Batch:** B
+**Why (owner, 2026-12-21):** "ladders should get their own widget inside the gauntlet".
+**What:** Claude chat's proposal for the details. A new widget next to Bets in the toolbar's widgets, drawn with bettracker's kit (BT-147), loaded and kept the way the Bets widget's kit is (GT-27, GT-28): one request per ladder for the whole page, refreshed with the Bets widgets, never on a timer.
+- Adding it: a list of the open ladders by name; one click puts that ladder on the page. A finished ladder stays as it ended (a saved page keeps showing it).
+- Size: narrow by default, as tall as its rows, no scroll bar inside. Scales from the corners like every widget.
+- Clicking the name opens that ladder in bettracker in a new tab.
+- Not signed in to bettracker: the same message as the Bets widget.
+Blocked: waits for bettracker BT-147
+**Tests:** e2e with a throwaway ladder: add from the list, rows and amounts show, it survives a reload, a deleted ladder says so in plain words.
+
+#### GT-80 — Injuries widget: a short live list instead of screenshots
+**In short:** A small list on the whiteboard of who is out or doubtful for the day's games, with the players you are watching on top.
+**Batch:** C
+**Why (owner, 2026-12-21, with a picture of a board holding two pasted Underdog tweets, "Joel Embiid (ankle) doesn't practice Sunday" and "Jalen Brunson (wrist) ruled out for Monday"):** "i need like an injury watchlist as a widget cause im fucking putting dead screenshots into the board what do u suggest i wanna look at like a list type thing for injuries but it has to be done very smoothly here it cant be really big on the whiteboard".
+**What (Claude chat's suggestion; owner, 2026-12-21: "im fine with ur suggestions for 6 i just need a live version for me to feel it out"):** a first live version for him to judge by using it; expect changes after.
+- One line per player, all the same height: team, player, status (Out / Doubtful / Questionable / Probable), the reason in two or three words ("wrist"), and when it last changed ("2 h ago"). Status is a coloured word, not an icon to learn.
+- It follows a day, like the Slate: only the teams playing that day, in tip-off order, a thin line between games.
+- Watching: a star on any line. Watched players sit on top. A "Watched only" switch makes the widget a handful of lines: that is the small version for a crowded board. A player can also be added by name before he is on any report.
+- "New" mark on a line whose status changed since the board was last opened; a player who came OFF the report stays one day as "Back".
+- No scroll bar inside: the widget is as tall as its lines.
+- The line's "when it last changed" and the reason come from the source below; the expected return date, when the source has one, shows at the end of the line ("back ~Jan 10").
+**Where the numbers come from (read by Claude chat, 2026-12-21):** ESPN's free injuries list, `https://site.api.espn.com/apis/site/v2/sports/basketball/nba/injuries`, the same ESPN the game menu's injury links open (calendarkit src/slate/gameLinks.tsx) and the stats card reads (GT-35). It is JSON: a list of teams, each with its players' `status` ("Out"), `date` (when it changed), `shortComment`, and `details` (`type` like "Achilles", `side`, `returnDate`). Only the first 100,000 of its 1.3 million characters were read: before building, read a whole answer and check every field used, never guess one. It is big, so the whiteboard never reads it straight: one small server answer (like api/unfurl.js) keeps only the lines needed, is kept for a few minutes, and is asked once per day for the whole page however many widgets show it, refreshed when the tab comes back or the refresh mark is clicked, never on a timer (Vercel budget). The widget says "Injuries from ESPN" in small print.
+**Not in it:** reporters' news that is not on an injury list ("doesn't practice Sunday"): no free feed for those is known, so some screenshots will still be needed. The owner's injury site (backlogkit UNASSIGNED_IDEAS U-4) is the big version; nothing here waits for it.
+**Tests:** unit: the server answer turns a saved copy of ESPN's list into the short lines (status, reason, changed, return); watched players sort on top; "New" and "Back" marks from two saved copies. e2e with a saved copy, never the live feed: add the widget, star a player, "Watched only", reload keeps it, no inner scroll bar; ESPN unreachable says so in plain words and keeps the last list.
+
+#### GT-81 — Rosters widget: both teams of a game, in minutes order, with who is out
+**In short:** A small widget lists both teams' players, the ones who play most on top, with "Out" and "Questionable" marks you can change with a click.
+**Batch:** D
+Blocked: waits for gauntlet GT-80
+**Why (owner, 2026-12-21, walking through how he makes the Knicks @ Cavaliers game board):** "first thing i want both complete rosters with the available players and known out players since we cant get live injury reports i should get the option of changing the status of people manually". Then, on the first sketch: "way too big bro like last names only or like j. brunson". Then: "revisiting is also a key thing here ... imma go back and look at these boards a lot if they are good". A first live version for him to judge by using it; expect changes after.
+**What:**
+- A new widget, "Rosters", for one game. On a game board it is added for that board's game in one click. On the main whiteboard it asks which game of the page's day.
+- Two columns, away team left, home team right, each under the team's name with a thin line in the team's colour. One line per player, all the same height: name, then minutes a game at the right in grey. No title bar, no legend, no scroll bar inside: the widget is as tall as its lines. It scales from a corner like every widget.
+- **Small** (what it starts as; about 340 px wide and 450 px tall at 100% for 17 and 19 players): last name only, with the first initial only when two team-mates share a last name ("F. Wagner"), minutes as a whole number.
+- **Full** (a switch on the widget): full name, games played, minutes with one decimal, and the reason next to a status ("Out · wrist"). For a page where the roster may take most of the space (owner: "first page could be more of a detailed view like this so covering the whole page wouldnt be that bad").
+- Order: most minutes a game first; a player with no games last; then by name.
+- Status: a player with nothing wrong shows no mark. "Questionable" is a yellow word in a pill, "Out" a red one. A player who is Out sits at the bottom of his column, greyed, under a thin line. Colour is used for nothing else.
+- A click on the status place of a line changes it: Playing → Questionable → Out → Playing. A status the owner set has a small yellow dot in front of it and wins over the list until he clears it (a click on the dot gives the list's status back).
+- Revisiting: the widget is live until the game's start time. From then on it keeps its lines as they were (saved in the widget, like the stat card keeps its numbers) and never reads again; a small grey line says "As of 21 Dec, tip-off". If the board was never open before the start time, it keeps what it gets at the first open and says "Saved after the game, 22 Dec" so it never passes off later news as that day's.
+**Where the players come from (read by Claude chat, 2026-12-21):** Hoop Rotations (rotationkit, https://rotationkit.vercel.app) builds one file per team at every deploy, `data/<season>/teams/<TEAM>.json`: every game of that team, oldest first (rotationkit `scripts/lib/generated.ts`). The roster is worked out exactly as rotationkit's own roster panel does it: `teamRoster` in rotationkit `src/domain/roster.ts` (everyone in the team's box scores whose latest team of the season is this one, plus players only ever on its inactive lists; most minutes a game first) and `shortNames` in `src/app/names.ts` for the short names. Read those files; copy the rules, never guess them. Checked on the real data of 2026-12-21: Knicks 17 players (Brunson 35.3 minutes over 28 games on top), Cavaliers 19.
+- rotationkit sends no cross-site permission header on `/data/` (its `vercel.json` only sets the cache time, 300 s), so the whiteboard cannot read those files itself. One small server answer here (like `api/unfurl.js`) reads the team file, keeps only the roster lines (player id, short name, full name, games, minutes a game) and is kept for about ten minutes. It is asked once per team when a board opens, however many widgets show it. Vercel requests are a budget: no reading in a loop.
+**Where the statuses come from:** GT-80's injuries answer (ESPN), matched to a player by full name with accents and "Jr." folded. No match = no status, never a guess. The owner's own marks are saved in one place per player and day so GT-86 can share them with the Injuries widget.
+**Not in it:** links on a name (GT-82), hiding players (GT-83), right-click (GT-84), minutes actually played after the game (GT-99, Held).
+**Tests:** unit: a saved copy of a team file gives the same order and short names as rotationkit's own roster tests; an Out player sorts under the line; the owner's mark wins over the list and the dot clears it; a name with an accent matches. e2e with saved copies, never the live sites: add on a game board in one click; Small and Full; click through the three statuses; reload keeps marks; no inner scroll bar; after the start time the widget does not ask the server again and shows the "As of" line; Hoop Rotations unreachable says so in plain words and keeps the last roster.
+
+#### GT-82 — Rosters: a player's links, and "stats without" the players who are out
+**In short:** A click on a player's name opens StatMuse builder or Hoop Rotations on him, and one more click asks "Knicks without Brunson".
+**Batch:** D
+**Why (owner, 2026-12-21):** "i think i should be able to easily search that player on statmuse builder and also their page on hoop rotations" and "if a player is out or questionable i should be able get the option quickly going to statmuse builder with the search 'team x stats withot x player this season' that has a lot of branches like multiple players being out". On last season: "last season might work like on this particular game but its gonna vary a lot ... a team like the knicks didnt change much but theres other teams where last seasons stuff wont help a lot".
+**What:** after GT-81. Every link opens in a new tab. Nothing is built in the other two apps: both already take these addresses (read by Claude chat, 2026-12-21).
+- A click on a player's name opens a small menu:
+  - "StatMuse builder" → `https://statmuse-builder.vercel.app/?player=<full name>` (statmuse-builder `src/domain/url.ts`: every box has a name in the address).
+  - "Hoop Rotations" → `https://rotationkit.vercel.app/player?name=<full name>` (rotationkit `src/app/route.ts`: a player by full name, made for links from other apps).
+  - When he is Out or Questionable: "Knicks without Brunson" → `?player=<team nickname>&without=<full name>` (a team's nickname in the Player box makes a team question, statmuse-builder `src/domain/query.ts` `playerBoxTeam`; nicknames are `TEAMS` in `src/domain/options.ts`).
+  - When he is playing and team-mates are Out: "Towns without Brunson" → `?player=<his full name>&without=<each Out team-mate>`, at most 3 (statmuse-builder `MAX_NAMES` is 3; with more than 3 Out, the 3 with the most minutes a game).
+- Under each column a small button, "Stats without…". It opens a short list of that team's Out and Questionable players with tick boxes: Out ticked, Questionable not, at most 3 ticked (a 4th tick is refused with one plain line: "StatMuse builder takes 3 names"). A switch "This season / Last season", This season first. "Go" opens the team question with the ticked names (`&without=A&without=B`). The season goes in the `period` box of the address: read its exact values from `PERIOD_OPTIONS` in statmuse-builder `src/domain/options.ts`, never guess one. The button is not shown for a team with nobody Out or Questionable.
+- Names go in the address as NBA.com spells them (what the roster already has), accents included and encoded.
+**Tests:** unit: each address for a player with an accent, a "Jr.", one name out, three names out, last season. e2e: the menu on a playing player and on an Out player; "Stats without…" with two ticks opens the expected address (caught, not followed); no button when nobody is out.
+
+#### GT-83 — Rosters: hide the players who do not matter
+**In short:** A player can be hidden from the roster, alone or everyone under 10 minutes a game at once, and stays hidden for that team until you bring him back.
+**Batch:** D
+**Why (owner, 2026-12-21, on the small sketch):** "i should get the option of hidng some of these players cause even if they play it wont matter that much". Asked whether a hidden player stays hidden on every future board of that team until he brings him back: "yeah".
+**What:** after GT-82.
+- "Hide" in a player's name menu takes him off the list.
+- "Hide under 10 min" in the widget's own menu hides every player of both teams under 10 minutes a game, in one click.
+- Hidden players become one small grey line at the bottom of their column: "5 hidden". A click on it shows them again, greyed, each with "Show" to bring one back for good; a second click folds them away.
+- A hidden player who is Out or Questionable stays hidden.
+- Hidden is remembered per team, not per board: hide Akins on one Knicks board and he is hidden on every later Knicks roster, on any page. A roster that has frozen (GT-81) keeps what was hidden on its day.
+- A player hidden by "under 10 min" who later plays 10 or more a game stays hidden; nothing un-hides by itself.
+**Tests:** e2e: hide one; hide under 10; the count line; show again; a second roster of the same team on another page starts with the same players hidden; a frozen roster does not change when the team's hidden list changes later.
+
+#### GT-84 — Right-click menus inside live widgets, built once (the Rosters first)
+**In short:** A right-click on a player in the Rosters opens that player's own menu, and nothing else on the whiteboard reacts.
+**Batch:** E
+**Why (owner, 2026-12-21):** "right click while hovering on these widgets would help a lot"; all live widgets: "all live widgets would be cool"; and "as long as the right click doesnt glitch everything". The whiteboard has clashed with widgets before (GT-68: the style box flashed on a click inside a Slate; GT-30: a glitchy hover).
+**What:**
+- One shared right-click menu piece that every live widget uses, so there is one place to get right. Read first what reacts to a right-click today: the whiteboard's own menu (`src/whiteboard/ContextMenu.tsx`), the boards' and maps' own handling (`src/boards/BoardShape.tsx`, `src/maps/MapView.tsx`), the Slate pop-ups that swallow it (`src/slate/popLayer.tsx`) and `src/links/opener.ts`.
+- The rule, the same in every widget:
+  - Right-click a thing inside a widget = that thing's menu.
+  - Right-click the widget's title or edge = the widget's own menu, with the whiteboard's usual items (copy, paste, layers) under it.
+  - Right-click empty page = the whiteboard's menu, as today.
+- Only one thing answers: inside a widget the whiteboard's menu does not open, the widget is not selected or moved, and the style box does not show.
+- It always goes away: a click anywhere else, Escape, a page change or a scroll closes it. Never two menus at once, never one left on another page.
+- Switched on for the Rosters only in this item. A player's menu: GT-82's links, then "Playing / Questionable / Out" (and "Back to the list's" when the status is his), then "Hide". The widget's menu: Small / Full, "Hide under 10 min", "Show hidden". The left-click on a name keeps working.
+**Tests:** e2e on the Rosters: the player's menu opens at the pointer and the whiteboard's menu does not; the widget is not selected and has not moved; the style box is not in the page; closes on click-away, Escape, page change and scroll; right-click on empty page still gives the whiteboard's menu; right-click on the widget's edge gives its menu with copy and paste. Speed: with the full test board, dragging is no slower with the piece in (the repo's perf check).
+
+#### GT-85 — Right-click on the Slate, Bets, stat card and Injuries
+**In short:** The same right-click menus work on a game of the Slate, a bet, the stat card and a line of the Injuries widget.
+**Batch:** E
+Blocked: waits for gauntlet GT-77, gauntlet GT-80
+**Why:** same talk as GT-84 (owner, 2026-12-21: "all live widgets would be cool").
+**What:** after GT-84, one widget at a time, each finished and tested before the next. No new actions are invented: a menu only gathers what that thing can already do.
+- A game on any Slate: what its "@" opens (calendarkit's game links), "Board" (not on that game's own board, GT-73), "Your bets" when it has any.
+- A bet row of the Bets widget (GT-77): only what a click on it already does there; if a row does nothing on a click, bets get no menu in this item, and the report says so.
+- The stat card: "Refresh", "Open on StatMuse".
+- A line of the Injuries widget (GT-80): watch / stop watching, and set the status once GT-86 is built.
+- Every rule and test of GT-84 holds on each of them. If a widget's own pop-ups (the Slate's hover, the "@" pop-up) fight the menu, stop on that widget and say what was found.
+**Tests:** GT-84's e2e list, run on each of the four widgets; the Slate's hover and "@" pop-up still work after a right-click menu was opened and closed.
+
+#### GT-86 — A status changed on the Rosters shows on the Injuries widget, and back
+**In short:** Mark a player Out on a game's roster and the day's Injuries list shows it too, and the other way round.
+**Batch:** F
+Blocked: waits for gauntlet GT-80, gauntlet GT-81
+**Why (owner, 2026-12-21):** asked whether a status set on a game board should also change the day's Injuries widget: "sure both if we cant do it automatically ill just refresh underdog constantly and keep adding sstuff to the injury board/widget wording names isnt as easy as i thot". Typing names is the slow part; the roster already has every name.
+**What:**
+- The owner's marks (GT-81) are one shared list per day. The Injuries widget (GT-80) reads it: a player he marked Out or Questionable on a roster is on the Injuries list with the yellow dot, even when ESPN's list does not have him.
+- On the Injuries widget a click on a line's status changes it the same way (Playing → Questionable → Out), and the roster of that game shows it.
+- His mark wins over ESPN's until he clears it, in both widgets. A cleared mark is cleared in both.
+- GT-80's "add a player by name" stays for a player on no roster on the board.
+**Tests:** e2e with saved copies: mark on the roster, see it on Injuries; mark on Injuries, see it on the roster; clear in one, cleared in the other; reload keeps it; a frozen roster (after the start time) no longer changes.
+
+#### GT-87 — Game board: "Past boards" for the same teams, and a fact sheet saved with every game board
+**In short:** A game board lists your earlier boards with the same teams, and each board quietly keeps the game's facts so boards can be searched by situation later.
+**Batch:** F
+**Why (owner, 2026-12-21):** "if i had board access for a longer time i would get the option of getting to look at past boards like what did the past version of myself do in a similar or relevant situation". Asked whether the search by similar situation goes to ideas, with only the same-teams list and the fact sheet built now: "ideas" (it is I-15).
+**What:**
+- "Past boards" in the game bar (by the calendar links). A click opens a list, newest first, in three short groups:
+  - these two teams' earlier games this season: the game board when there is one, or else that day's page in Saved boards when there is one (the day link GT-73 uses), or else the plain line "7 Nov · no board";
+  - other game boards with the away team;
+  - other game boards with the home team.
+  At most 10 lines a group. A click opens that board to look at, as "Game boards" does (GT-61). No boards = "No past boards yet."
+- The earlier games come from Hoop Rotations' team file (the server answer of GT-81), not from a guess. Checked on 2026-12-21: Knicks and Cavaliers met on 7, 11 and 25 Nov.
+- The fact sheet: the first time a game board is open after its game is final, save with the board: the two teams, the day, the final score, the rest marks the bar showed (B2B, 3in4 and so on), the odds the bar showed, and, from a Rosters widget on that board if there is one, who was Out and who was Questionable on each side and which marks were the owner's. Saved once, never rewritten, and inside every backup like the board itself (GT-61).
+- Nothing new shows on screen from the fact sheet: it is there for I-15.
+**Tests:** unit: the three groups from a saved list of boards and a saved team file; the fact sheet from a saved final game. e2e: the list on a board with and without past boards; open one; the fact sheet is written once at final and survives a backup and restore.
+
+#### GT-88 — Lines widget: lines typed by hand, each with its time and a "why"
+**In short:** A small list where you type the lines you want to remember; each one shows the time you typed it and, under it, why you care.
+**Batch:** G
+**Why (owner, 2026-12-21):** among what he wants on a game's board: "main lines that i would like to remember"; asked where they come from: "initially imma just type them in"; and "i think the bets widget and the relevant lines being with a fixed decsription here would help me go on tangents and research more stuff".
+**What:**
+- A new widget, "Lines". One line of text each ("Cavs ML 1.80"). Under it, in smaller text, an optional "why", always open: no hover, no scroll bar.
+- Typing: a click on "+ line" (or Enter on the last line) starts the next one. Enter or a click away saves; nothing is ever lost by clicking away (the owner's rule for every widget).
+- Each line shows, small and grey, the time it was first typed ("15:09"; with the day when it is not the board's day). Changing the text later keeps the first time.
+- Lines can be deleted; no other controls in this first version.
+- It scales from a corner; as tall as its lines.
+**Tests:** e2e: type three lines with and without a "why"; click-away saves; the time shows and does not change on an edit; delete; reload keeps everything; no inner scroll bar.
+
+#### GT-89 — This game's bets on its board, with each bet's Pre note always open
+**In short:** On a game board the Bets widget can show only that game's bets, each with what you wrote before the game under it.
+**Batch:** G
+Blocked: waits for bettracker BT-158, gauntlet GT-77
+**Why (owner, 2026-12-21):** "bets i have for this game" and "i think the bets widget and the relevant lines being with a fixed decsription here would help me go on tangents and research more stuff cause i currently have cavs ML and im like: knicks without brunson cant fucking generate 2s ...". A confidence level per bet: "confidence number would work yeah".
+**What:**
+- The Bets widget (rows, GT-77) gets one more choice, "This game only", offered on a game board and on by default there: only the bets that are on that board's game, matched as "Your bets" in the game bar already matches them (`src/bets/gameBets.ts`).
+- Under each bet row, the bet's Pre note in full, always open, no hover and no scroll bar. After the game, its Post note under that, with the word "After" in front. A bet with no note shows nothing extra.
+- The confidence the bet has in bettracker (BT-157), when it has one, at the end of the row as "3/5".
+- A game with no bets: "No bets on this game."
+- The notes and the confidence come with the day's cards (BT-158). Nothing is written from here (GT-90 does that).
+**Tests:** e2e with a saved day of cards: only the game's bets show; a long Pre note is fully visible and the widget grows; Post shows after it; "3/5" shows; the empty line; the main whiteboard's Bets widget is unchanged unless the choice is picked.
+
+#### GT-90 — A bet's Pre and Post notes can be written on the game board
+**In short:** Click a bet's note on the game board, type, click away: it is saved in bettracker too.
+**Batch:** G
+Blocked: waits for bettracker BT-159
+**Why (owner, 2026-12-21):** "im assuming that this will be the main place for notes pregame/postgame and ill ramble on selfchat mid game". He writes about a game in three places today (SelfChat, bettracker's notes, the Slate note); the board is to be the home for before and after, so its text and bettracker's must be one text.
+**What:** after GT-89 in this batch; if GT-89 is still blocked, this one is not built either.
+- In GT-89's widget a click on a bet's Pre note (or on a faint "Write why" where there is none) edits it in place. A click away or Enter on an empty line saves. After the game the same for the Post note ("Write what happened").
+- Saving sends it to bettracker (BT-159). While it is being sent the text stays as typed; if bettracker does not answer, a plain line says "Not saved in bettracker yet. Trying again." and it is tried again when the tab comes back, never dropped.
+- The Live note is not shown or edited here (mid-game is SelfChat).
+- bettracker changed the same note meanwhile (its stamp differs): show bettracker's text and say "This note was changed in bettracker.", never overwrite it silently.
+**Tests:** e2e with a pretend bettracker: write a Pre note, reload, still there; bettracker down then up: saved on return; a changed stamp shows the other text and the line; Live is never touched.
+
+#### GT-91 — Halftime page on a game board
+**In short:** One button adds a page already set up for halftime: a list for the halftime lines, your bets on the game, and links to the box score.
+**Batch:** H
+Blocked: waits for gauntlet GT-88
+**Why (owner, 2026-12-21):** "i think i would add a halftime lines page if the game is promissing and im watching it its only 15 minutes". On first-half numbers: "the hoops junkie link and the nba.com link work i dont think i can place every stat i would want inside the board at this point".
+**What:**
+- On a game board, a "Halftime page" button next to "+ Add a page". It adds one page named "Halftime", already laid out, and goes to it. A board has one halftime page: after that the button goes to it.
+- On the page, top to bottom at the left: a Lines widget (GT-88) headed "Halftime lines", its first line open for typing; this game's bets with their notes (GT-89) when that is built, else nothing in its place; two links, "Box score on Hoops Junkie" and "Game on NBA.com". The rest of the page is empty for writing.
+- The Hoops Junkie address is built the way Hoop Rotations builds its "Box score" button (rotationkit `src/app/gameLinks.ts`, `https://hoopsjunkie.io`): read it there. The NBA.com address: use one the owner's apps already build for a game (look in calendarkit's game links and rotationkit); if none of them builds one, do not make one up: leave that link out and put a `Blocked:` note asking the owner for the address he uses.
+- No timer here (the halftime timer is I-18).
+**Tests:** e2e: the button adds the page with the three things in place and the cursor in the first line; a second press goes to the same page; both links carry this game's id (caught, not followed); the page is in the board's backup.
+
+#### GT-92 — Play check: every assist (or rebound, steal, block) of one player in a game, to tick off
+**In short:** Pick a player and a stat, and the board lists each play that counted, with its time, so you can mark the ones you trust.
+**Batch:** H
+**Why (owner, 2026-12-21):** "lets say brunson has 6 assists at ht and the line is 3 more in the 2h -> u would think they would just count the assists that he gets in the second half ... BUT NO IT GOES TO THE WHOLE FUCKING NUMBER -> so i gotta guarantee that all his assists arent gonna be discounted so i gotta go back into the game and find every assist and watch that play with my own eyes so there should be a widget on this situation where i would say WAS AN ASSIST or something like that". And: "most of the games in a slate im not watching right i can only watch one so i gotta still live with some box score assumptions".
+**What:**
+- A new widget, "Play check". On a game board it is for that game; elsewhere it asks which game of the day. Then pick a player of either team and a stat: Assists, Rebounds, Steals or Blocks.
+- One line per play that counted, oldest first, all the same height: quarter and game clock, who scored and the shot ("Q1 11:44 · Maxey 3-pointer, 28 ft"), and at the end the real time of day it happened on the owner's clock ("20:18"), which is how he finds it in a replay.
+- Two small buttons on each line: "Good" and "Shaky". Nothing is marked at the start.
+- One count on top: "6 on the sheet · 5 you trust" (trust = on the sheet minus the ones marked Shaky).
+- While the game is live it reads again once a minute, only while the tab is in view, and on a click of its refresh mark. A play that was on the list and is gone from the feed stays as a struck-through line marked "Taken away", so he sees which one the scorers removed.
+- When the game is final it keeps its lines and marks and reads no more (revisiting).
+**Where the plays come from (read by Claude chat, 2026-12-21):** the NBA's live play-by-play file, the same address rotationkit's scripts read: `https://cdn.nba.com/static/json/liveData/playbyplay/playbyplay_<gameId>.json`. A real saved one is in rotationkit, `tests/fixtures/0022600002.raw.json.gz` (under `playbyplay`): each action has `period`, `clock` ("PT11M44.00S"), `timeActual`, `actionType`, `subType`, `shotDistance`, `description` ("T. Maxey 28' 3PT  (3 PTS) (J. Embiid 1 AST)"), `personId`, and on an assisted basket `assistPersonId`, `assistPlayerNameInitial`, `assistTotal`; steals and blocks have `stealPersonId` and `blockPersonId`; rebounds are their own actions. Read a whole file and check every field used before building, never guess one.
+- Not known yet, to check first: whether the file can be read during a game from a small server answer here (the whiteboard must not read it straight), and how far behind the game it runs. If it cannot be read while a game is on, stop and leave the item with a `Blocked:` note saying what was found.
+- Each action also has an `edited` time. Look at two saved copies of one game taken apart in time: if `edited` changes when the scorers revise a play, mark such a line "Changed"; if it does not tell that, leave the mark out and say so in the report.
+- There is no video address in the file: no "watch" link in this version.
+**Tests:** unit from the saved file: Embiid's assists of that game listed in order with clock and total; steals, blocks and rebounds of one player; a play missing from a second copy becomes "Taken away". e2e with saved copies, never the live feed: pick player and stat; mark Good and Shaky and see the count; reload keeps marks; final game reads no more; the feed unreachable says so in plain words and keeps the list.
+
+#### GT-93 — SelfChat link on the game board
+**In short:** A "SelfChat" link in the game bar opens SelfChat on that game, where you ramble during it.
+**Batch:** H
+**Why (owner, 2026-12-21):** "selfchat link initially cause i still gotta figure out a consistent note/rambling system im varying between selfchat and betracker live/post descriptions and the gauntlet slate one imma figure that out eventually" and "ill ramble on selfchat mid game".
+**What:**
+- One more link in the game bar, with the calendar links: "SelfChat ↗", opening in a new tab.
+- SelfChat (https://selfchat.alexlcb.workers.dev) already opens on one game from an address: `?ramble=game:<date>:<game key>` (selfchat `app-core.js`, `parseRambleAddress`; made for bettracker's links). Build it exactly as bettracker does (`rambleGameUrl(date, key)` in bettracker `src/lib/ramble.ts`, used in `BetTable.tsx`): read both to get the date and the game key right for a game with no bet on it (SelfChat lists every NBA game of the day since SC-43).
+- If the key cannot be made from what the game bar knows, do not guess: leave the item with a `Blocked:` note saying what is missing. Nothing is built in SelfChat by this item.
+**Tests:** unit: the address for a saved game equals what bettracker's builder gives for the same game. e2e: the link is in the bar of a game board and carries that address.
 
 ### Held (needs the owner's "go"; never built from "build the backlog")
 
@@ -227,3 +835,76 @@ the card, its list or its board moves, and when the card changes list. Deleting 
 attach to map boxes, or do boxes also become objects picked with one click, like cards? If the owner says "go" before
 answering, don't build: put a `Blocked:` note with this question.
 **Tests:** e2e: attach; edit the map so the box moves; move/scale the map; delete the box.
+
+#### GT-94 — "Without" widget: how a team did without the players who are out
+**In short:** A small widget shows a team's record and its list of games without the players who are out tonight, this season and last.
+**Why (owner, 2026-12-21, what he wants to know before Knicks @ Cavaliers):** "brunsons first game out this season how much is that gonna affect them so i gotta check stats of the games where he didnt play and possibly get links to watch the games since the team didnt change a lot last seasons stats are worthy even more so cause he played every game this season up until this point". The widget is Claude chat's proposal; the owner has not said "go".
+**What:** for one team of a game and the players marked Out on its roster (GT-81; up to 3, any of them can be unticked): "Knicks without Brunson". Two lines of record, "This season: 0 games" and "Last season: 3-5 (8 games)", then the games, newest first, one line each: day, opponent, home or away, score, W or L; each line opens that game on Hoop Rotations. "Without" means none of the ticked players played in that game. Frozen with the board at the start time, like the roster.
+- From Hoop Rotations' team files of both seasons (the server answer of GT-81). Checked on 2026-12-21: Brunson played all 28 Knicks games this season; last season the Knicks' file has 8 games without him, 3 won, 5 lost.
+- Links to watch a game are not in it: no source is known (I-21).
+**Tests:** unit from saved team files: the 8 games and 3-5 for Brunson; two players ticked = only games neither played. e2e: add from a roster with one Out player; untick; a game line opens Hoop Rotations' game address (caught, not followed).
+
+#### GT-95 — "Series" widget: this season's games between the two teams
+**In short:** A small widget lists this season's earlier games between the two teams and says which of tonight's missing players played in them.
+**Why (owner, 2026-12-21):** "the matchups would be very important normally this is the 4th game between them and i think it deserves a fixed spot on the screen here but since brunson aint playing theres a huge chunk of shit that wont matter". The widget is Claude chat's proposal; the owner has not said "go". Where its fixed spot is (in the game bar or on the page) is for him to say when he does.
+**What:** one line on top, "Knicks lead 2-1"; then each earlier game: day, score, where ("7 Nov · Knicks 109-97 · in Cleveland"), each opening that game on Hoop Rotations. Under the list, one plain line per player marked Out on the rosters (GT-81): "Brunson played all 3" or "Brunson played 1 of 3", so he sees at once how much the earlier games still say.
+- From Hoop Rotations' team file (the server answer of GT-81). Checked on 2026-12-21: 7 Nov Knicks 109-97 in Cleveland, 11 Nov Cavaliers 115-107 in New York, 25 Nov Knicks 121-102 in New York; Brunson played in all three.
+**Open question (not asked yet):** where is its fixed spot: a line in the game bar, or a widget he places? If the owner says "go" without saying, don't build: put a `Blocked:` note with this question.
+**Tests:** unit from a saved team file: the three games, the lead line, the "played" line. e2e: on a game board with and without earlier games ("First game between them this season.").
+
+#### GT-96 — "Last night" widget: did a team on a back-to-back rest its main players
+**In short:** For a team playing the second night in a row, a small widget shows each main player's minutes last night next to his usual minutes.
+**Why (owner, 2026-12-21):** "cavaliers are on the second night of a b2b inside a 6in9 did they prepare for this game by managing their main guys last game". The widget is Claude chat's proposal; the owner has not said "go".
+**What:** offered on a game board for a team whose bar shows the B2B mark. One line on top: last night's game and score ("Beat Utah 119-115"). Then the team's players by minutes a game, down to 15 a game: name, "36.6 last night", "34.0 usual", and the gap in colour only when it is 4 minutes or more either way; a main player who did not play shows "Did not play". Frozen with the board at the start time.
+- From Hoop Rotations' team file (the server answer of GT-81), which has a game once it is over; if last night's game is not in it yet, say "Last night's game is not in yet." and try again when the tab comes back.
+- Checked on 2026-12-21: Cavaliers beat Utah 119-115 on 20 Dec; Mitchell 36.6 (34.0 usual), Mobley 35.6 (32.2), Harden 34.1 (33.8); Tyson and Proctor did not play.
+**Tests:** unit from a saved team file: those numbers; "Did not play"; the not-in-yet case. e2e: offered only for a B2B team.
+
+#### GT-97 — Game board: the note in the game bar opens to full size
+**In short:** A click on the note in a game board's bar opens the whole note over the page, however long it is.
+**Why (owner, 2026-12-21, on the 3-line note box of GT-72):** "on the individual page there should be more space this is technically the first playable individual board version im open to suggestions". This is Claude chat's suggestion; the owner has not said "go".
+**What:** the bar stays 72 px high. A click in the note opens it downward over the page at the height its text needs (to most of the window; past that it scrolls), for reading and typing; a click away or Escape folds it back to 3 lines and saves. No scroll bar inside the folded bar. The same text as the Slate's note for that game, as today.
+**Tests:** e2e: a 12-line note opens whole, folds back, keeps its text; the page under it is not moved; typing while open saves on click-away.
+
+#### GT-98 — Empty game board: one-click widgets for this game
+**In short:** An empty page of a game board shows a short row of widgets to add for that game in one click.
+**Why (owner, 2026-12-21, on a new game board being only the bar and an empty page):** "yeah im open to suggestions here too man i get thi (img 1) and thats it"; later "i think it should be a bunch of possible widgets depending on the search and we only gonna get this right after a big sample size". No fixed first page is laid out (I-22). This row is Claude chat's suggestion; the owner has not said "go".
+**What:** on a game board's page with nothing on it, a quiet row in the middle: "Rosters", "Bets on this game", "Lines", "Stat card", and each widget for a game board that exists when this is built (Play check, Without, Series, Last night). A click puts that widget on the page for this game and the row goes away; it is back only while the page is empty. It is never shown on the main whiteboard.
+**Tests:** e2e: the row on an empty game-board page; one click adds the widget for the board's game; gone once the page has anything; back after the page is emptied; never on the main whiteboard.
+
+#### GT-99 — Rosters after the game: minutes each player really played
+**In short:** Once a game is over, its frozen roster also shows how many minutes each player played in it.
+**Why:** the owner, 2026-12-21: "revisiting is also a key thing here". Claude chat's suggestion, so a board shows what he expected next to what happened; the owner has not said "go".
+**What:** after GT-81. When Hoop Rotations has the finished game (its team file, the server answer of GT-81), a frozen roster adds one small column, "played", with each player's minutes in that game ("—" for one who did not play), and a link to that game's rotations on Hoop Rotations. Read once, then kept. Nothing else on the roster changes.
+**Tests:** e2e with saved copies: before the game is in, no column; after, the column and the link; read once.
+
+#### GT-100 — Text on a game board is marked Pregame, Halftime or Postgame by the clock
+**In short:** Notes on a game board get a small mark saying whether they were written before the game, at halftime or after it.
+**Why (owner, 2026-12-21):** "im assuming that this will be the main place for notes pregame/postgame". Marking them by the clock is Claude chat's suggestion, so that on a later visit he can tell what he believed before from what he concluded after without labelling anything; the owner has not said "go".
+**What:** every text box, Lines line and bet note on a game board remembers when it was first written. A small grey mark by it says "Pregame" (before the start time), "Halftime" (on the halftime page, GT-91) or "Postgame" (after the game is final); text written while the game is on gets "Live". The marks can be switched off for a board in its menu. Text written before this item has no mark.
+**Open question (not asked yet):** marks always shown, or only on a hover? If the owner says "go" without saying, don't build: put a `Blocked:` note with this question.
+**Tests:** e2e with the clock set: text written at three times gets the three marks; switch off and on; reload keeps them.
+
+#### GT-101 — A private count of which widgets are used on game boards
+**In short:** Nothing changes on screen: the whiteboard counts, on this PC only, which widgets you put on game boards, so a first page can be designed from what you really do.
+**Why (owner, 2026-12-21):** "we only gonna get this right after a big sample size". Counting it is Claude chat's suggestion; the owner has not said "go".
+**What:** on game boards only, keep a small tally in the browser: per widget kind, how many times it was added, how many were deleted within a minute, and which size it was left at; per board, which kinds it ended with. No service, no request, nothing leaves the PC; it is inside the backup. One plain page under the main menu, "What I use on game boards", lists the counts. Used later to lay out I-22.
+**Tests:** unit: the tally from a saved run of adds and deletes. e2e: add and delete widgets on a game board, the page shows the counts; nothing is counted on the main whiteboard; no network request is made by it.
+
+## rotationkit
+
+### Ready
+
+#### RK-45 — Player page: the rotation bars are the page
+**In short:** On a player's page the rotation bars are much taller and wider and easy to read, and the small "His games" table on the right is gone.
+**Batch:** A
+**Sites:** private only
+**Why (owner, 2026-12-21, with a picture of Trae Young's page):** "the main feature here is the fucking rotation bars i have to be able to read them better and way more clearly so make them bigger this right side little table doesnt mean much use that size".
+**What:** on the player page (PlayerView.tsx, `.pl-side-wrap`):
+- The "His games" box goes: every game's MIN, PTS, REB and AST are already at the right end of its bar row. Its last line ("Average · 28 games played 34:02 17.3 2.6 8.9") moves to a line right above the bars' header.
+- The "Next game" box (with "Missed the last game") moves out of the side column to the empty space at the right of the player's name, as wide as it needs, so the side column is gone on this page and the bars take its width.
+- Bar rows: about twice as tall as now, the text in a bar at 14px (12px now), the minutes between bars the same size, never cut. The date link, "Box score" and the Competitive / Blowout / TV tags keep their place at the left without wrapping onto a second line.
+- Roster list at the left, filters and the "First change" / "Full Q4s" lines stay as they are.
+- Phone (this site must work on phones): the bars keep today's phone layout but with the taller rows; nothing scrolls sideways.
+- Judged on the owner's screen, about 1900 x 870: show him the page.
+**Tests:** e2e at 1900 x 870: no "His games" box; the bar area is wider than before by the side column's width; row height and font size as above; no text clipped in a stint of 2 minutes or more. Phone width: no sideways scroll.
