@@ -13,3 +13,4 @@ Picked in BacklogKit ("Will be built next" → Run list). The site writes this f
 - gauntlet Batch I: GT-102
 - gauntlet Batch J: GT-106
 - gauntlet Batch K: GT-107, GT-108, GT-109
+- footykit Batch A: FK-142
