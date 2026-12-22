@@ -2,6 +2,46 @@
 
 Claude Code's end-of-run reports, newest first (rules: CLAUDE.md, "Feature backlog, built list and ideas").
 
+## 2026-12-22 — Batch A: BL-74
+
+**Built** (backlogkit itself is unchanged, still v1.68.0): in 12 repos, a push that only changes list files starts no Vercel
+deployment; any other push starts one, through a GitHub check called "deploy".
+- Done: bettracker (v0.221.1), statmuse-builder (v0.51.1), footykit (v0.150.1), halftime-timer (v1.1.1), calendarkit (v1.184.1),
+  gauntlet, rotationkit, excalidraw-slideshow, boardkit, linkkit, rankkit, vennkit.
+- Skipped: selfchat (you said so), treekit (retired), cartolakit (dead, no Vercel project), project-pp and nextjs-ai-chatbot (old, not
+  in projects.json), and the four v0-… Vercel projects (no GitHub repo).
+- Extra list files that also start none: GO_PUBLIC.md (statmuse-builder), SITES.md (rotationkit), every .md file (calendarkit, its old
+  rule). No repo builds a list file into its site.
+- calendarkit: code starts 2 deployments (the private site, and Hoops Calendar's preview), data 1, .md files 0.
+  `ignore-build.mjs` is unchanged, and `public-release` still deploys by itself.
+- Data jobs in calendarkit and rotationkit now start their own deployment: a push made by a GitHub job starts no other check.
+- The live checks of bettracker and calendarkit no longer wait for a version that never comes after a lists-only push
+  (calendarkit's went red each time).
+- excalidraw-slideshow's CLAUDE.md has the "Batches" text; it, rankkit and vennkit now have a BUILT.md.
+
+**Checked live** (Vercel's list): each change push made exactly one deployment per project that needed it, each lists-only push none.
+**Not seen live yet:** the first data push through the new step (rotationkit's and calendarkit's next daily run). The step was
+tried with throwaway repos and a stand-in hook: 0 calls with nothing new, 0 after a failed push, 1 after a real one.
+
+**Tests:** all green in bettracker, statmuse-builder, footykit, excalidraw-slideshow, boardkit, halftime-timer and rankkit; vennkit has
+only the new test. Not green on this PC (no app code was changed in any of these):
+- calendarkit: `ck94` fails, on GitHub's `main` too since before this. One Slate picture test differs by 4 pixels; it passes on GitHub.
+- gauntlet: 12 browser tests. It draws with calendarkit 1.170.0 while the site has 1.184, bettracker keeps a new
+  `bettracker:views` note, and 2 speed tests were too slow.
+- linkkit: the LinkKit + BoardKit bridge test fails 8 steps, the same 8 on the old code.
+- rotationkit: one speed test (100.9 ms, limit 100) and one phone test; both pass on GitHub.
+Editing rotationkit's two old backfill jobs made them run once more: they found nothing to change.
+
+**Scheduled data pushes (nothing changed):**
+- rotationkit: 1 to 3 a day, usually 2. On 7 of the last 14 days one was "nothing new": it only saves the time of the last check. It
+  could be none if the page read that file straight from GitHub.
+- calendarkit: was 4 a day, now 3: the private site, Hoops Calendar, and one skipped build on `public-release` that still counts.
+  That last one could go too, from the next time you publish Hoops Calendar.
+- footykit: none already (its data is not in the repo). Both others could be none if their data were kept that way.
+
+**To test by hand:** nothing.
+**Still waiting:** nothing in Ready. BL-56 is held until you say "go".
+
 ## 2026-12-19 — Batch A: BL-73
 
 **Built** (v1.68.0): each line of the Run list and of the Runner page has an "i" button after its text. It opens what the
