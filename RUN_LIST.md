@@ -7,7 +7,6 @@ Picked in BacklogKit ("Will be built next" → Run list). The site writes this f
 - bettracker Batch B: BT-168
 - bettracker Batch C: BT-170
 - footykit Batch A: FK-142
-- calendarkit Batch G: CK-136, CK-137, CK-138
 - calendarkit Batch H: CK-139, CK-140
 - calendarkit Batch I: CK-141, CK-142
 - calendarkit Batch J: CK-143, CK-144, CK-145
