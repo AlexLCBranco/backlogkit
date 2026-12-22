@@ -4,21 +4,21 @@ What the build runner on the PC last reported. The runner writes this file (when
 every 10 min while a batch builds, when a batch ends, when the run ends); BacklogKit shows it in the Run list box.
 Names, IDs, versions and times only.
 
-Run: ended
-Started: 2026-12-18T08:10:33.689Z
-Updated: 2026-12-18T13:56:50.120Z
-Ended: 2026-12-18T13:56:50.120Z
+Run: running
+Started: 2026-12-22T17:14:37.617Z
+Updated: 2026-12-22T17:14:37.617Z
+Ended: -
 Session time limit: 180 min
 Saved every: 10 min while a batch builds
-Last sign of life: 2026-12-18T13:49:22.923Z
 
-- bettracker Batch A: BT-124, BT-125, BT-126 (guess none, took 23 min) → built: 0.164.0
-- footykit Batch A: FK-140 (guess none, took 13 min) → built: 0.149.0
-- selfchat Batch A: SC-49, SC-50 (guess none, took 26 min) → built: 3.22.0
-- calendarkit Batch A: CK-114 (guess none, took 47 min) → built: 1.165.0
-- calendarkit Batch B: CK-115 (guess none, took 139 min) → built: 1.166.0
-- gauntlet Batch A: GT-68, GT-69, GT-70 (guess none, took 98 min) [not built: GT-69; built: GT-68, GT-70] → stopped: …the box shows. It stays up, so it doesn't flash. - **Test limit hit:** part 4 of the full run and one slate.e2e.ts run went over the 10-minute limit. The cause was the long realdata tests and the sl…
-- gauntlet Batch B: GT-71 (guess none) → not reached: gauntlet stopped at gauntlet · Batch A · GT-68, GT-69, GT-70.
-- gauntlet Batch C: GT-72, GT-73 (guess none) → not reached: gauntlet stopped at gauntlet · Batch A · GT-68, GT-69, GT-70.
-- gauntlet Batch D: GT-74 (guess none) → not reached: gauntlet stopped at gauntlet · Batch A · GT-68, GT-69, GT-70.
-- gauntlet Batch E: GT-75 (guess none) → not reached: gauntlet stopped at gauntlet · Batch A · GT-68, GT-69, GT-70.
+- bettracker Batch A: BT-164, BT-165, BT-166, BT-167 (guess 103 min) → waiting
+- bettracker Batch B: BT-168 (guess 43 min) → waiting
+- bettracker Batch C: BT-170 (guess 43 min) → waiting
+- gauntlet Batch E: GT-84, GT-85 (guess none) → waiting
+- gauntlet Batch F: GT-86, GT-87 (guess none) → waiting
+- gauntlet Batch G: GT-88, GT-89, GT-90 (guess none) → waiting
+- gauntlet Batch H: GT-92, GT-93 (guess none) → waiting
+- gauntlet Batch I: GT-102 (guess none) → waiting
+- gauntlet Batch J: GT-106 (guess 43 min) → waiting
+- gauntlet Batch K: GT-107, GT-108, GT-109 (guess 90 min) → waiting
+- footykit Batch A: FK-142 (guess 20 min) → waiting
