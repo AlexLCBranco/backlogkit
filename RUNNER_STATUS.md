@@ -6,12 +6,13 @@ Names, IDs, versions and times only.
 
 Run: running
 Started: 2026-12-22T17:16:03.477Z
-Updated: 2026-12-22T17:16:03.477Z
+Updated: 2026-12-22T17:16:17.723Z
 Ended: -
 Session time limit: 180 min
 Saved every: 10 min while a batch builds
+Last sign of life: 2026-12-22T17:16:17.723Z
 
-- bettracker Batch A: BT-164, BT-165, BT-166, BT-167 (guess 103 min) → waiting
+- bettracker Batch A: BT-164, BT-165, BT-166, BT-167 (guess 103 min) [continued after a cut-off] → building: 2026-12-22T17:16:17.723Z
 - bettracker Batch B: BT-168 (guess 43 min) → waiting
 - bettracker Batch C: BT-170 (guess 43 min) → waiting
 - gauntlet Batch E: GT-84, GT-85 (guess none) → waiting
