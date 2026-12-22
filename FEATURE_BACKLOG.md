@@ -9,6 +9,24 @@ results in one line). Everything automatable is tested automatically; no manual 
 
 ## Ready
 
+### BL-74 — Backlog saves stop using up Vercel's deployments in every repo
+**In short:** Nothing changes on screen: saving backlog items, ideas and reports to any repo no longer uses up one of Vercel's 100 deployments a day.
+**Batch:** A
+
+From the owner (Claude chat, 2026-12-22): he sends big backlog batches from chat and wants a chat's saves to cost as few deployments as possible. Measured that day: 18 of the last 24 hours' 45 deployments were backlog saves from chat (bettracker, gauntlet, calendarkit, statmuse-builder, rotationkit). BL-72 fixed this for backlogkit only (v1.67.1); this is the same fix everywhere else.
+
+What to build: BL-72's setup, copied to every other repo of the owner's that has a Vercel project deploying from `main` (find them from Vercel, not from a list here; skip selfchat, dead and retired projects, and say which you skipped and why). In each: Vercel's automatic deployments off for `main` (`vercel.json` `git.deploymentEnabled`), a GitHub "deploy" check that asks for one deployment through a Deploy Hook (secret `VERCEL_DEPLOY_HOOK`) unless the push only changed that repo's list files (`FEATURE_BACKLOG.md`, `BUILT.md`, `IDEAS.md`, `REPORTS.md`, and any other list file that repo has), and "anything unclear deploys". Reuse `scripts/deploy.mjs` and `.github/workflows/deploy.yml` from this repo as the model.
+- A list file may skip the deployment only if the repo's site does not need a build to show it. Check that in each repo; a list file that is built into the site still deploys.
+- calendarkit last, and with care: two Vercel projects build it (calendarkit and hoops-calendar) and `scripts/ignore-build.mjs` decides which builds which branch. Keep those rules exactly. Its `ignoreCommand` skips builds, but Vercel counts a skipped build as a deployment (Vercel docs, "Ignored Build Step"), so today a list-only push there still costs 2. After this it costs 0, and a code push starts only the deployments that are really needed.
+- If a Deploy Hook or the secret can't be created for a repo from the session, leave that repo unchanged and say so; never leave a repo with automatic deployments off and no working hook.
+- excalidraw-slideshow's `CLAUDE.md` has no "one push per batch" rule: add the same text the other repos have.
+- Report only, change nothing: for each repo with scheduled data pushes (calendarkit's schedule snapshot made 4 deployments on 2026-12-21, rotationkit's updates 2, one of them "nothing new"), how many deployments a day they make and whether any could be none.
+
+Deployments this build may use: one push per repo for the change, then one list-only push per repo (the report line) as the live check. No other pushes.
+
+Tests (automatic): in each repo, the unit test that a lists-only push needs no deployment and that any other push, an empty one and an unreadable one do; the repo's full local suite. Live, per repo, read from Vercel's deployment list: the change's push made exactly one deployment per project that needed it, and the list-only push after it made none.
+**Estimate:** build ~60–90 min · suite ~10 min per repo
+
 ## Held (needs the owner's "go"; never built from "build the backlog")
 
 ### BL-56 — BacklogKit shows what the build runner's last run did
