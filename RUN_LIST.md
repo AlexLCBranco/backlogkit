@@ -6,7 +6,6 @@ Picked in BacklogKit ("Will be built next" → Run list). The site writes this f
 - bettracker Batch A: BT-164, BT-165, BT-166, BT-167
 - bettracker Batch B: BT-168
 - bettracker Batch C: BT-170
-- calendarkit Batch Y: CK-170, CK-171
 - gauntlet Batch E: GT-84, GT-85
 - gauntlet Batch F: GT-86, GT-87
 - gauntlet Batch G: GT-88, GT-89, GT-90
