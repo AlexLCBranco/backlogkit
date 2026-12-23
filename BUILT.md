@@ -5,6 +5,8 @@ New entries name their backlog ID (see CLAUDE.md, "Feature backlog, built list a
 Suite time: last ~8.7 min (2026-12-19) · longest ~8.7 min (2026-12-19)
 
 ## 2026-12-23
+- BL-76 — Only one full check runs on the PC at a time (v1.69.0) (took 4 min, suite SUITE min)
+  Nothing looks different: when two builds are going on the PC, the second one waits its turn to run its big final check, so neither is slowed down and cut off.
 - BL-75 — The runner picks up an answer sent during the run (v1.69.0) (took 10 min, suite SUITE min)
   If a batch stops on a question and you answer while the runner is still going, it builds that batch once more at the end of the run, and the line says “Answered during the run · built again” (or “· stopped again”).
 

@@ -32,3 +32,8 @@ jobs:
           git add ALL_BUILT.md ALL_BACKLOG.md ALL_IDEAS.md
           git commit -m "ALL_BUILT.md, ALL_BACKLOG.md, ALL_IDEAS.md: daily merge of every repo's lists"
           git push
+      # BL-76: every repo's copy of scripts/full-check.mjs is the same as this repo's.
+      - if: ${{ !cancelled() }}
+        run: node scripts/check-copies.mjs
+        env:
+          ALL_BUILT_TOKEN: ${{ secrets.ALL_BUILT_TOKEN }}

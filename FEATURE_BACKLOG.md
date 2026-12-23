@@ -9,21 +9,6 @@ results in one line). Everything automatable is tested automatically; no manual 
 
 ## Ready
 
-### BL-76 — Only one full check runs on the PC at a time
-**In short:** Nothing changes on screen: when two builds are going on the PC, the second one waits its turn to run its big final check, so neither gets slowed down and cut off.
-**Batch:** A
-**Why (owner, 2026-12-23):** "why do ganutlet and calendarkit batches take so much longer to build than other batches", then "ok" to the fixes. Read in the runner's status history (runner-state branch): calendarkit 98 min a built batch, gauntlet 87, bettracker 34, selfchat 26, footykit 14. One cause, in both repos' REPORTS.md of 2026-12-23: a gauntlet session and the runner's calendarkit session ran their full checks at the same moment, parts hit the 10-minute limit, tests failed only "under load" and were repeated alone 5 to 8 times.
-**Read in the code (Claude chat):** the runner already builds one repo after another unless `parallel` is set (`scripts/build-runner.ts`), and its locks stop a second runner only. Nothing stops a session started by hand (desktop app) from testing while a runner session tests. So the lock has to be taken by the session itself, whoever started it.
-**What:**
-- One lock for the whole PC, outside every repo (a file in the user's home folder, e.g. `~/.backlogkit/full-check.lock`), made the BL-65 way: it holds the process id and the PC's start time, and a lock whose process is gone or that is older than the PC's last start is ignored.
-- One small script with no dependencies (plain Node, runs on Windows) that a session wraps around its full check: it waits for the lock (a line every minute saying which repo holds it), takes it, runs the command it was given, frees it however the command ends. The same file is copied into every repo that has a full check (the BL-74 way), with a test in each copy's repo or one list here that fails when a copy differs.
-- The "Batches" text that is the same in every repo gets one line: the full check at closeout runs through that script; item-level tests while building do not. Pushed to every repo as a change of `.md` and script files only.
-- Waiting is not building: the minutes a session waits for the lock are said in its report ("waited 12 min for calendarkit's check") and do not count against the 10-minute limit of a test command.
-- With `parallel` on, the runner's sessions meet the same lock, so nothing else is needed there.
-**Not in this item:** making any repo's check shorter (calendarkit CK-174, CK-175; gauntlet GT-118).
-**Tests (automatic):** unit: two wrapped commands started together run one after the other; a lock left by a dead process or from before the PC's last start is taken over; the lock is freed when the command fails or is stopped; every repo's copy of the script is the same.
-**Estimate:** build ~40–50 min · suite ~7 min
-
 ## Held (needs the owner's "go"; never built from "build the backlog")
 
 ### BL-56 — BacklogKit shows what the build runner's last run did
