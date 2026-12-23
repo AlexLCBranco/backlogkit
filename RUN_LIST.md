@@ -12,3 +12,4 @@ Picked in BacklogKit ("Will be built next" → Run list). The site writes this f
 - rotationkit Batch A: RK-46
 - gauntlet Batch A: GT-118
 - gauntlet Batch I: GT-102
+- gauntlet Batch J: GT-105
