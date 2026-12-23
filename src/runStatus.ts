@@ -1,7 +1,7 @@
 // BL-62: what the Run list box says about the build runner's run, from RUNNER_STATUS.md (the runner writes it at four
 // moments: a run starts, a batch starts, a batch ends, the run ends). The page can't watch the PC: it always says
 // "last report <time>", never "live", and a "running" report that is too old turns into "no word since". Pure functions.
-import { CONTINUED, type RunnerStatus, type StatusLine } from '../lib/runner-status.mjs';
+import { ANSWERED, CONTINUED, type RunnerStatus, type StatusLine } from '../lib/runner-status.mjs';
 import { runEntryKey, type RunEntry } from '../lib/run-list.mjs';
 import type { Data } from './types';
 import { builtSentence, LAST_WORDS, lastWords, stopSentence } from './runnerStop';
@@ -81,7 +81,7 @@ export function runningSentence(s: RunnerStatus, now = new Date()): string {
     return `The runner is working: ${done} of ${total} done, the next one is starting. ${last}`;
   }
   const l = s.lines[at]!;
-  return `The runner is working: batch ${at + 1} of ${total} · ${lineName(l.entry)}${l.continued ? ` (${CONTINUED})` : ''}${l.detail ? ` · started ${when(l.detail, now)}` : ''}. ${last}`;
+  return `The runner is working: batch ${at + 1} of ${total} · ${lineName(l.entry)}${l.continued ? ` (${CONTINUED})` : l.again ? ` (${ANSWERED.toLowerCase()})` : ''}${l.detail ? ` · started ${when(l.detail, now)}` : ''}. ${last}`;
 }
 
 /**
@@ -109,7 +109,7 @@ export function endedSentence(s: RunnerStatus, now = new Date()): string {
 }
 
 export interface LineMark {
-  mark: '✓' | '▶' | '■' | '–' | '✗';
+  mark: '✓' | '▶' | '■' | '–' | '✗' | '↻';
   /** The words beside the mark. */
   text: string;
   /** Hover: the session's last line, or why it was skipped. */
@@ -125,8 +125,8 @@ export function lineMark(s: RunnerStatus, e: RunEntry, now = new Date()): LineMa
   if (!l) return null;
   // BL-65: a line built again after a cut-off says so.
   const cont = l.continued ? `, ${CONTINUED}` : '';
-  if (l.state === 'built') return { mark: '✓', text: `built${l.detail ? ` (v${l.detail})` : ''}${cont}`, title: 'Built in the last run', done: true, building: false };
-  if (l.state === 'building') return { mark: '▶', text: `building now${l.detail ? ` (since ${when(l.detail, now)})` : ''}${cont}`, title: 'The runner is building this one', done: false, building: true };
+  if (l.state === 'built') return { mark: '✓', text: `${l.again ? `${ANSWERED} · built again` : 'built'}${l.detail ? ` (v${l.detail})` : ''}${cont}`, title: 'Built in the last run', done: true, building: false };
+  if (l.state === 'building') return { mark: '▶', text: `${l.again ? `${ANSWERED} · ` : ''}building now${l.detail ? ` (since ${when(l.detail, now)})` : ''}${cont}`, title: 'The runner is building this one', done: false, building: true };
   if (l.state === 'stopped') {
     // BL-67: never a bare "stopped": whether the runner went on, and which IDs were not built.
     const said = lastWords(l.detail);
@@ -134,7 +134,9 @@ export function lineMark(s: RunnerStatus, e: RunEntry, now = new Date()): LineMa
     return { mark: '■', text: `${stopSentence(s, l)}${cont}`, title: [built, said && `${LAST_WORDS}: ${said.text}`].filter(Boolean).join(' ') || 'This batch stopped', done: true, building: false };
   }
   if (l.state === 'cut off') return { mark: '✗', text: 'cut off', title: 'The run was cut off while this was being built (the PC went off or the runner was closed). Start the runner to go on: it builds this again first.', done: false, building: false };
-  if (l.state === 'skipped') return { mark: '–', text: 'skipped', title: l.detail ? `Skipped: ${l.detail}` : 'Skipped', done: true, building: false };
+  if (l.state === 'skipped') return { mark: '–', text: `${l.again ? `${ANSWERED} · ` : ''}skipped`, title: l.detail ? `Skipped: ${l.detail}` : 'Skipped', done: true, building: false };
+  // BL-75: it stopped on a question, the answer came, and it waits for its turn at the end of the run (or the run ended first).
+  if (l.again) return l.state === 'waiting' ? { mark: '↻', text: `${ANSWERED} · built at the end of this run`, title: 'You answered its question, so the runner builds it once more', done: false, building: false } : { mark: '–', text: `${ANSWERED} · not reached`, title: l.detail ?? 'The run ended first', done: false, building: false };
   return null;
 }
 

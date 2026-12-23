@@ -4,6 +4,10 @@ Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never 
 New entries name their backlog ID (see CLAUDE.md, "Feature backlog, built list and ideas").
 Suite time: last ~8.7 min (2026-12-19) · longest ~8.7 min (2026-12-19)
 
+## 2026-12-23
+- BL-75 — The runner picks up an answer sent during the run (v1.69.0) (took 10 min, suite SUITE min)
+  If a batch stops on a question and you answer while the runner is still going, it builds that batch once more at the end of the run, and the line says “Answered during the run · built again” (or “· stopped again”).
+
 ## 2026-12-22
 - BL-74 — Backlog saves stop using up Vercel's deployments in every repo (v1.68.0) (took 213 min, suite 27 min)
   Nothing looks different: saving backlog items, ideas, built lines and reports in 12 more repos no longer counts against Vercel's 100 deployments a day; every other change still puts that site live by itself.

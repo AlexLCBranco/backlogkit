@@ -3,13 +3,15 @@
 // not find in BUILT.md (only when the status file says so: never guessed), what waits on the owner (the item's Blocked
 // question from that repo's FEATURE_BACKLOG.md on main, else the repo's REPORTS.md), and the session's last words as
 // plain text in a fold. Pure functions.
-import { MAX_WHY, type RunnerStatus, type StatusLine } from '../lib/runner-status.mjs';
+import { ANSWERED, MAX_WHY, type RunnerStatus, type StatusLine } from '../lib/runner-status.mjs';
 import { lineName } from './runStatus';
 import type { Data } from './types';
 import { askLines, asksOwner, stuckCardId } from './waits';
 
 export const STOP_WENT_ON = 'This batch stopped · the runner went on to the next one';
 export const STOP_ENDED_HERE = 'This batch stopped · the run ended here';
+/** BL-75: it came back once because its question was answered, and stopped again. */
+export const STOP_AGAIN = `${ANSWERED} · stopped again`;
 export const LAST_WORDS = "The session's last words";
 export const CUT_SHORT = '… (cut short)';
 export const NO_QUESTION = 'No question found. Read the report';
@@ -22,11 +24,14 @@ export function wentOn(s: RunnerStatus, l: StatusLine): boolean {
   const at = s.lines.indexOf(l);
   const later = at < 0 ? [] : s.lines.slice(at + 1);
   if (later.some((x) => WORKED.includes(x.state))) return true;
-  return s.state === 'running' && later.length > 0;
+  // BL-75: a batch that came back is built after every other line, wherever it stands on the list.
+  const back = l.again ? [] : s.lines.filter((x) => x.again);
+  if (back.some((x) => WORKED.includes(x.state))) return true;
+  return s.state === 'running' && later.length + back.length > 0;
 }
 
 /** Point 1: the words for a stopped line, never a bare "stopped". */
-export const stopSentence = (s: RunnerStatus, l: StatusLine): string => (wentOn(s, l) ? STOP_WENT_ON : STOP_ENDED_HERE);
+export const stopSentence = (s: RunnerStatus, l: StatusLine): string => (l.again ? STOP_AGAIN : wentOn(s, l) ? STOP_WENT_ON : STOP_ENDED_HERE);
 
 /** Point 2: "Not built: FK-134. Built: FK-135.", or null when the status file did not say (an old file). */
 export function builtSentence(l: StatusLine): string | null {

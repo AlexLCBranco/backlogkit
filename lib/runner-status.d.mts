@@ -5,6 +5,8 @@ export type LineState = 'waiting' | 'building' | 'built' | 'stopped' | 'skipped'
 export const RUN_STATES: RunnerStatus['state'][]
 /** BL-65: 'continued after a cut-off' */
 export const CONTINUED: string
+/** BL-75: 'Answered during the run' */
+export const ANSWERED: string
 /** BL-66: 10 */
 export const SAVE_EVERY_MINUTES: number
 export const LINE_STATES: LineState[]
@@ -21,6 +23,8 @@ export interface StatusLine {
   took?: number | null
   /** BL-65: built again by the run after a cut-off. */
   continued?: boolean
+  /** BL-75: it stopped on a question that was answered during the run, so it came back (once). */
+  again?: boolean
   /** BL-67: a batch stopped after its session: its IDs the runner did not find in BUILT.md; missing = not checked (an old file). */
   notBuilt?: string[]
   /** BL-67: the same check: its IDs that are in BUILT.md. */

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { MAX_WHY, parseRunnerStatus, runnerStatusText, scrub, type RunnerStatus, type StatusLine } from '../lib/runner-status.mjs';
 import { builtSentence, lastWords, needsYouSentence, stopNeeds, stopSentence, STOP_ENDED_HERE, STOP_WENT_ON } from '../src/runnerStop';
 import { runProgress } from '../src/runProgress';
-import { lineMark } from '../src/runStatus';
+import { lineMark, runningSentence } from '../src/runStatus';
 import type { Data } from '../src/types';
 
 const at = (hhmm: string) => new Date(`2026-12-17T${hhmm}:00`).toISOString();
@@ -93,5 +93,33 @@ describe('BL-67: a stopped batch', () => {
     two.lines[3] = { ...stoppedM(), entry: e('calendarkit', 'X', 'CK-108') };
     expect(needsYouSentence(two)).toBe('2 batches stopped and need you: footykit Batch M, calendarkit Batch X');
     expect(needsYouSentence(run([{ entry: e('a', 'A', 'A-1'), state: 'built', detail: '1.0.0' }]))).toBeNull();
+  });
+});
+
+describe('BL-75: a batch whose question was answered during the run', () => {
+  const now = new Date(at('18:00'));
+  const withLine = (over: Partial<StatusLine>) => parseRunnerStatus(runnerStatusText(goesOn(stoppedM({ again: true, ...over }))))!;
+  const said = (over: Partial<StatusLine>) => {
+    const s = withLine(over);
+    expect(s.lines[1]!.again).toBe(true); // kept in the file
+    return [runProgress(s, now).rows[1]!.words, lineMark(s, s.lines[1]!.entry, now)!.text];
+  };
+  it('the page’s words for each case', () => {
+    expect(said({ state: 'built', detail: '0.90.0', guess: 20, took: 17 })).toEqual(['Answered during the run · built again v0.90.0 · took 17 min (guess was 20)', 'Answered during the run · built again (v0.90.0)']);
+    expect(said({ notBuilt: ['FK-134'], builtIds: ['FK-135'] })).toEqual(['Answered during the run · stopped again · took 17 min (no guess)', 'Answered during the run · stopped again']);
+    expect(said({ state: 'waiting', detail: null, guess: 20, took: null })).toEqual(['Answered during the run · waiting · guess 20 min', 'Answered during the run · built at the end of this run']);
+    expect(said({ state: 'building', detail: at('17:50'), guess: 20, took: null })).toEqual([expect.stringMatching(/^Answered during the run · building · 10 min so far/), expect.stringMatching(/^Answered during the run · building now/)]);
+    expect(said({ state: 'not reached', detail: 'Claude Code hit the usage limit.', took: null })).toEqual(['Answered during the run · not reached: Claude Code hit the usage limit.', 'Answered during the run · not reached']);
+  });
+  it('the time left counts its minutes again; the running sentence says why an earlier line is being built', () => {
+    const s = run([stoppedM({ state: 'waiting', detail: null, guess: 20, took: null, again: true }), { entry: e('selfchat', 'A', 'SC-46'), state: 'building', detail: at('17:50'), guess: 30, took: null }]);
+    expect(runProgress(s, now).leftText).toMatch(/^About 40 min left/);
+    s.lines[0] = stoppedM({ state: 'building', detail: at('17:55'), guess: 20, took: null, again: true });
+    s.lines[1]!.state = 'built';
+    expect(runningSentence(s, now)).toContain('footykit Batch M (answered during the run)');
+  });
+  it('the last line stopped, but an answered batch above it was built after it: the runner went on', () => {
+    const s = run([stoppedM({ state: 'built', detail: '0.90.0', again: true }), { entry: e('selfchat', 'A', 'SC-46'), state: 'stopped', detail: 'x', guess: null, took: 3 }], { state: 'ended', endedAt: at('18:30') });
+    expect(stopSentence(s, s.lines[1]!)).toBe(STOP_WENT_ON);
   });
 });

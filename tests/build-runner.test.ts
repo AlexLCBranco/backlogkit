@@ -11,6 +11,7 @@ import { RUN_LIST_EMPTY, checkModelPart, dryRunList, fileList, lastLine, pcCheck
 import { BUTTON_SCHEME, buttonCommand, buttonRegistered, buttonSetUp, installButton, removeButton, runLock, runnerCmd } from '../scripts/build-runner';
 import { END_FILE, agoText, buildingTitle, finalResult, modelUsed, quietLine, stillBuildingLine } from '../scripts/build-runner';
 import { CUT_OFF_TEXT, bootTime, findCutOff, leftOver, lockText, readLock, type CutOff } from '../scripts/build-runner';
+import { answerBlocked } from '../lib/moves.mjs';
 import { cutOffStatus, runnerStatusText, type RunnerStatus } from '../lib/runner-status.mjs';
 import { parseRunnerCheck, runnerCheckText } from '../lib/runner-check.mjs';
 import { parseRunnerStatus, scrub } from '../lib/runner-status.mjs';
@@ -1125,4 +1126,137 @@ describe('build runner: is it working, stuck or gone (BL-66)', () => {
     expect(old.saveEveryMinutes).toBeUndefined();
     expect(old.lastSignAt).toBeUndefined();
   });
+});
+
+describe('build runner: an answer sent during the run (BL-75)', () => {
+  /** The owner answers on the site: from another clone, straight to main. */
+  const push = (name: string, change: (backlog: string) => string) => {
+    const other = join(root, `${name}-owner`);
+    if (!existsSync(other)) git(root, 'clone', '-q', join(root, `${name}-origin.git`), other);
+    git(other, 'pull', '-q', '--ff-only', 'origin', 'main');
+    const f = join(other, 'FEATURE_BACKLOG.md');
+    writeFileSync(f, change(readFileSync(f, 'utf8').replace(/\r\n/g, '\n')));
+    git(other, 'commit', '-qam', 'owner');
+    git(other, 'push', '-q', 'origin', 'main');
+  };
+  const answer = (name: string, id: string) => push(name, (b) => answerBlocked({ backlog: b, id, answer: 'Blue', date: '2026-12-23' }).backlog);
+  /** A session that stops with a question on each of these items (its Blocked note), pushed to main. */
+  const ask = (folder: string, ids: string[], note = 'Blocked: which colour do you want?') => {
+    const f = join(folder, 'FEATURE_BACKLOG.md');
+    let b = readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
+    for (const id of ids) b = b.replace(new RegExp(`(### ${id} — [\\s\\S]*?)\nSpec\\.`), `$1${note}\n\nSpec.`);
+    writeFileSync(f, b);
+    git(folder, 'commit', '-qam', 'question');
+    git(folder, 'push', '-q', 'origin', 'main');
+    return { code: 0, stdout: JSON.stringify({ type: 'result', result: 'I need your answer.' }), stderr: '', timedOut: false };
+  };
+  /** Runs the list; `on(call, folder)` may stand in for the nth session (1 = first), else the stub ships what it is told. */
+  const go = async (folders: string[], list: string, on: (call: number, folder: string) => ReturnType<typeof ask> | void) => {
+    process.env.STUB_MODE = 'ship';
+    const config: RunnerConfig = { repos: folders.map((folder) => ({ folder })), claude: [process.execPath, STUB] };
+    const real = claudeRunner(config, () => {});
+    const told: string[] = [];
+    const texts: string[] = [];
+    const lines: string[] = [];
+    const res = await runList({
+      config,
+      log: (l) => lines.push(l),
+      list: parseRunList(list),
+      status: (t) => texts.push(t),
+      runClaude: async (folder, prompt, ms, step) => {
+        told.push(`${folder.split(/[\\/]/).pop()}: ${prompt}`);
+        return on(told.length, folder) ?? real(folder, prompt, ms, step);
+      },
+    });
+    const seen = texts.map((t) => parseRunnerStatus(t)!);
+    return { res, told, texts, lines, seen, states: seen.map((s) => s.lines.map((l) => `${l.state}${l.again ? ' again' : ''}`).join(', ')) };
+  };
+  const est = '**Estimate:** build ~10 min · suite ~5 min\n';
+  const LIST = '- alpha Batch A: AL-1\n- alpha Batch B: AL-2\n- beta Batch A: BE-1\n- beta Batch B: BE-2\n';
+  const two = () => [makeRepo('alpha', backlogOf(item('AL-1', 'A', est), item('AL-2', 'B', est))), makeRepo('beta', backlogOf(item('BE-1', 'A', est), item('BE-2', 'B', est)))];
+
+  it('answered before the next batch ends: built once, at the end, with the usual copy text; the repo’s later entries stay stopped; no extra saves', async () => {
+    const { res, told, states, seen, texts, lines } = await go(two(), LIST, (n, folder) => {
+      if (n === 1) return ask(folder, ['AL-1']);
+      if (n === 2) answer('alpha', 'AL-1');
+    });
+    expect(told.map((t) => t.split('.')[0])).toEqual(['alpha: Build the backlog', 'beta: Build the backlog', 'beta: Build the backlog', 'alpha: Build the backlog']);
+    expect(told[3]).toBe(told[0]); // the same text as any batch
+    expect(res.entries.map((e) => [e.outcome, !!e.again])).toEqual([['built', true], ['not reached', false], ['built', false], ['built', false]]);
+    expect(states).toEqual([
+      'waiting, waiting, waiting, waiting',
+      'building, waiting, waiting, waiting',
+      'stopped, waiting, waiting, waiting',
+      'stopped, not reached, building, waiting',
+      'stopped, not reached, built, waiting',
+      'waiting again, not reached, built, building', // said with the next save
+      'waiting again, not reached, built, built',
+      'building again, not reached, built, built',
+      'built again, not reached, built, built',
+      'built again, not reached, built, built', // the run ends
+    ]);
+    expect(seen[5]!.lines[0]).toMatchObject({ guess: 15, took: null }); // its minutes count again
+    expect(texts.at(-1)).toMatch(/^- alpha Batch A: AL-1 \(guess 15 min, took \d+ min\) \[answered during the run\] → built: 1\.0\.1$/m);
+    expect(runListSummary(res).split('\n')[1]).toBe('  1. alpha · Batch A · AL-1: Answered during the run · built again (AL-1 v1.0.1)');
+    expect(lines).toContain('alpha · Batch A · AL-1: its question was answered during the run. It is built once more at the end of this run.');
+  }, 120_000);
+
+  it('answered during the very last batch: found by the look before the run ends', async () => {
+    const { told, res } = await go(two(), '- alpha Batch A: AL-1\n- beta Batch A: BE-1\n', (n, folder) => {
+      if (n === 1) return ask(folder, ['AL-1']);
+      if (n === 2) answer('alpha', 'AL-1');
+    });
+    expect(told).toHaveLength(3);
+    expect(res.entries.map((e) => e.outcome)).toEqual(['built', 'built']);
+  }, 120_000);
+
+  it('not answered: not built again', async () => {
+    const { told, res, states } = await go(two(), LIST, (n, folder) => (n === 1 ? ask(folder, ['AL-1']) : undefined));
+    expect(told).toHaveLength(3);
+    expect(res.entries.map((e) => e.outcome)).toEqual(['stopped', 'not reached', 'built', 'built']);
+    expect(states.join()).not.toContain('again');
+  }, 120_000);
+
+  it('answered but it stops again (a new question, answered too): no third try', async () => {
+    const { told, res, seen } = await go(two(), '- alpha Batch A: AL-1\n- beta Batch A: BE-1\n', (n, folder) => {
+      if (n === 1) return ask(folder, ['AL-1']);
+      if (n === 2) answer('alpha', 'AL-1');
+      if (n === 3) {
+        const r = ask(folder, ['AL-1'], 'Blocked: and how big?');
+        answer('alpha', 'AL-1');
+        return r;
+      }
+    });
+    expect(told).toHaveLength(3);
+    expect(res.entries[0]).toMatchObject({ outcome: 'stopped', again: true });
+    expect(runListSummary(res)).toContain('Answered during the run · stopped again');
+    expect(seen.at(-1)!.lines[0]).toMatchObject({ state: 'stopped', again: true, notBuilt: ['AL-1'] });
+  }, 120_000);
+
+  it('stopped for another reason: never retried, even when its plan changes', async () => {
+    const { told, res } = await go(two(), LIST, (n) => {
+      if (n === 1) return { code: 0, stdout: JSON.stringify({ type: 'result', result: 'A test fails.' }), stderr: '', timedOut: false };
+      if (n === 2) push('alpha', (b) => b.replace('Spec.', 'Spec, now clearer.'));
+    });
+    expect(told).toHaveLength(3);
+    expect(res.entries[0]).toMatchObject({ outcome: 'stopped' });
+    expect(res.entries[0]!.again).toBeUndefined();
+  }, 120_000);
+
+  it('one of two questions answered: not built; both answered: built', async () => {
+    const make = (n: string) => [makeRepo(`alpha${n}`, backlogOf(item('AL-1', 'A'), item('AL-2', 'A'))), makeRepo(`beta${n}`, backlogOf(item('BE-1', 'A')))];
+    const list = (n: string) => `- alpha${n} Batch A: AL-1, AL-2\n- beta${n} Batch A: BE-1\n`;
+    const one = await go(make('1'), list('1'), (n, folder) => {
+      if (n === 1) return ask(folder, ['AL-1', 'AL-2']);
+      answer('alpha1', 'AL-2');
+    });
+    expect(one.told).toHaveLength(2);
+    expect(one.res.entries[0]!.outcome).toBe('stopped');
+    const both = await go(make('2'), list('2'), (n, folder) => {
+      if (n === 1) return ask(folder, ['AL-1', 'AL-2']);
+      if (n === 2) for (const id of ['AL-1', 'AL-2']) answer('alpha2', id);
+    });
+    expect(both.told).toHaveLength(3);
+    expect(both.res.entries[0]).toMatchObject({ outcome: 'built', again: true });
+  }, 180_000);
 });
