@@ -9,6 +9,8 @@ results in one line). Everything automatable is tested automatically; no manual 
 
 ## Ready
 
+_Nothing ready._
+
 ## Held (needs the owner's "go"; never built from "build the backlog")
 
 ### BL-56 — BacklogKit shows what the build runner's last run did

@@ -2,6 +2,25 @@
 
 Claude Code's end-of-run reports, newest first (rules: CLAUDE.md, "Feature backlog, built list and ideas").
 
+## 2026-12-23 — Batch A: BL-75, BL-76
+
+**Built** (v1.69.0):
+- BL-75: a batch that stops on a question comes back once, at the end of the same run, when you answer while the runner is still going.
+  The Run list and the Runner page say "Answered during the run · built again" (or "· stopped again"). Only the questions it stopped
+  on count: an older question on another item of the batch does not hold it back.
+- BL-76: `scripts/full-check.mjs` lets one full check run on the PC at a time; the second one waits and says for whom. It is in
+  backlogkit and 11 more repos with one new line in their "Batches" rules: bettracker, boardkit, calendarkit, excalidraw-slideshow,
+  footykit, gauntlet, halftime-timer, linkkit, rotationkit, selfchat, statmuse-builder. The daily all-built job goes red when a copy differs.
+- Skipped: cartolakit and treekit (dead, retired), rankkit and vennkit (no "Batches" rules there).
+
+**Tests:** 573 unit + 131 Playwright passed, 3 skipped (the live-site ones). The first Playwright run failed almost everywhere: port 4190 was
+serving footykit's preview from another session, so the tests opened that site. On a free port (`E2E_PORT=4290`) all passed.
+In the 11 other repos no app code changed: only their list check was run, where they have one, not their full suites.
+
+**Needs your attention:** a session that was already open before this push does not know the new rule, so it does not wait its turn yet.
+**To test by hand:** nothing.
+**Still waiting:** nothing in Ready. BL-56 is held until you say "go".
+
 ## 2026-12-22 — Batch A: BL-74
 
 **Built** (backlogkit itself is unchanged, still v1.68.0): in 12 repos, a push that only changes list files starts no Vercel
