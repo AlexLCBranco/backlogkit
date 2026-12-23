@@ -3,4 +3,4 @@
 The batches the build runner builds, top to bottom, one new Claude Code session each.
 Picked in BacklogKit ("Will be built next" → Run list). The site writes this file; the runner only reads it.
 
-Nothing picked.
+- bettracker Batch A: BT-183, BT-181, BT-182
