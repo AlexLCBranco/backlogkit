@@ -9,3 +9,4 @@ Picked in BacklogKit ("Will be built next" → Run list). The site writes this f
 - bettracker Batch D: BT-178, BT-179
 - bettracker Batch E: BT-180
 - selfchat Batch A: SC-55, SC-56
+- rotationkit Batch A: RK-46
