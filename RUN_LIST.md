@@ -7,3 +7,4 @@ Picked in BacklogKit ("Will be built next" → Run list). The site writes this f
 - gauntlet Batch I: GT-102
 - gauntlet Batch J: GT-104, GT-105, GT-106
 - gauntlet Batch K: GT-107, GT-108, GT-109
+- calendarkit Batch H: CK-139, CK-140
