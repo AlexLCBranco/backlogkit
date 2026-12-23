@@ -6,7 +6,7 @@ Names, IDs, versions and times only.
 
 Run: running
 Started: 2026-12-22T17:16:03.477Z
-Updated: 2026-12-23T00:59:25.023Z
+Updated: 2026-12-23T01:06:25.877Z
 Ended: -
 Session time limit: 180 min
 Saved every: 10 min while a batch builds
@@ -18,7 +18,7 @@ Last sign of life: 2026-12-23T00:59:03.512Z
 - gauntlet Batch E: GT-84, GT-85 (guess none, took 104 min) → built
 - gauntlet Batch F: GT-86, GT-87 (guess none, took 70 min) → built
 - gauntlet Batch G: GT-88, GT-89, GT-90 (guess none, took 86 min) → built
-- gauntlet Batch H: GT-92, GT-93 (guess none) → building: 2026-12-22T23:29:17.030Z
+- gauntlet Batch H: GT-92, GT-93 (guess none, took 97 min) [not built: GT-92; built: GT-91, GT-93] → stopped: …Possible older bug (GT-90):** in one test run, a note typed just before a reload was saved in bettracker, but the board still showed the old words. It then passed 3 of 3, and I didn't look into it.…
 - gauntlet Batch I: GT-102 (guess none) → waiting
 - gauntlet Batch J: GT-106 (guess 43 min) → waiting
 - gauntlet Batch K: GT-107, GT-108, GT-109 (guess 90 min) → waiting
