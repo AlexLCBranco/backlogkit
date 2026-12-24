@@ -5,16 +5,6 @@ Picked in BacklogKit ("Will be built next" → Run list). The site writes this f
 
 - rotationkit Batch A: RK-46
 - gauntlet Batch A: GT-118
-- gauntlet Batch I: GT-102
-- gauntlet Batch J: GT-105
-- gauntlet Batch K: GT-107, GT-108, GT-109
-- gauntlet Batch N: GT-114, GT-115, GT-116, GT-117
-- bettracker Batch H: BT-187, BT-188, BT-189
-- bettracker Batch I: BT-190, BT-191, BT-192
-- bettracker Batch J: BT-193, BT-194
-- bettracker Batch K: BT-195, BT-196
-- footykit Batch A: FK-143
-- calendarkit Batch M: CK-150, CK-151
 - calendarkit Batch N: CK-152
 - calendarkit Batch O: CK-153, CK-154
 - calendarkit Batch P: CK-155
@@ -28,6 +18,15 @@ Picked in BacklogKit ("Will be built next" → Run list). The site writes this f
 - calendarkit Batch X: CK-169
 - calendarkit Batch Y: CK-170, CK-171
 - calendarkit Batch Z: CK-172, CK-173
-- gauntlet Batch L: GT-111
-- gauntlet Batch O: GT-119
-- gauntlet Batch P: GT-120, GT-121
+- bettracker Batch F: BT-184, BT-185
+- bettracker Batch G: BT-197
+- bettracker Batch L: BT-207, BT-208
+- bettracker Batch M: BT-209
+- bettracker Batch N: BT-211
+- bettracker Batch O: BT-212
+- bettracker Batch P: BT-213
+- selfchat SC-57
+- calendarkit Batch AA: CK-176, CK-177
+- rotationkit Batch B: RK-47
+- statmuse-builder Batch A: SM-38, SM-39
+- gauntlet Batch Q: GT-122
