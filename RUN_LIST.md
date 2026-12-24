@@ -10,7 +10,6 @@ Picked in BacklogKit ("Will be built next" → Run list). The site writes this f
 - bettracker Batch J: BT-200, BT-201, BT-202, BT-205
 - bettracker Batch K: BT-204, BT-206
 - selfchat SC-58
-- calendarkit Batch U: CK-165, CK-166
 - calendarkit Batch V: CK-167
 - calendarkit Batch W: CK-168
 - calendarkit Batch X: CK-169
