@@ -13,7 +13,6 @@ Picked in BacklogKit ("Will be built next" → Run list). The site writes this f
 - bettracker Batch O: BT-212
 - bettracker Batch P: BT-213
 - selfchat SC-57
-- calendarkit Batch AA: CK-176, CK-177
 - rotationkit Batch B: RK-47
 - statmuse-builder Batch A: SM-38, SM-39
 - gauntlet Batch Q: GT-122
