@@ -292,29 +292,39 @@ export interface BuiltBatch { letter: string | null; items: { id: string; versio
 export interface RepoSummary { repo: string; folder: string; built: BuiltBatch[]; stopped: string; limit?: boolean; sessions?: SessionModel[] }
 
 const git = (folder: string, args: string[]) => execFileSync('git', ['-C', folder, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
-const gitShow = (folder: string, file: string, branch = 'main'): string | null => {
+const gitShow = (folder: string, file: string, branch = 'main'): string | null => showAt(folder, file, `origin/${branch}`);
+const showAt = (folder: string, file: string, ref: string): string | null => {
   try {
-    return execFileSync('git', ['-C', folder, 'show', `origin/${branch}:${file}`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+    return execFileSync('git', ['-C', folder, 'show', `${ref}:${file}`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
   } catch {
     return null; // no such file on main
   }
 };
 const errText = (e: unknown) => lastWords(String((e as { stderr?: unknown })?.stderr || (e as Error)?.message || e), 300);
 
-/** The repo's main, fetched; null = fetch failed. */
-function readLists(folder: string): ListTexts | null {
+/** The runner's own copy of a repo's main (a ref nobody else uses). */
+const PEEK_REF = 'refs/backlogkit/main';
+
+/**
+ * The repo's main, fetched; null = fetch failed. `own`: the runner just built in this folder and nobody works there, so
+ * origin/main is brought up to date too. Otherwise somebody may be working there right now (another repo's session, or the
+ * owner's own chat): a plain fetch rewrites FETCH_HEAD and origin/main under them, and their `git pull` then fails
+ * ("Cannot rebase onto multiple branches"). So it only writes PEEK_REF.
+ */
+function readLists(folder: string, own = false): ListTexts | null {
+  const ref = own ? 'origin/main' : PEEK_REF;
   try {
-    git(folder, ['fetch', '-q', 'origin', 'main']);
+    git(folder, own ? ['fetch', '-q', 'origin', 'main'] : ['fetch', '-q', '--refmap=', '--no-write-fetch-head', '--no-auto-maintenance', 'origin', `+refs/heads/main:${PEEK_REF}`]);
   } catch {
     return null;
   }
   let changedAt: string | null = null;
   try {
-    changedAt = git(folder, ['log', '-1', '--format=%cI', 'origin/main', '--', 'FEATURE_BACKLOG.md']) || null;
+    changedAt = git(folder, ['log', '-1', '--format=%cI', ref, '--', 'FEATURE_BACKLOG.md']) || null;
   } catch {
     /* unknown: sorted last, as on the site */
   }
-  return { backlog: gitShow(folder, 'FEATURE_BACKLOG.md'), built: gitShow(folder, 'BUILT.md'), ideas: gitShow(folder, 'IDEAS.md'), changedAt };
+  return { backlog: showAt(folder, 'FEATURE_BACKLOG.md', ref), built: showAt(folder, 'BUILT.md', ref), ideas: showAt(folder, 'IDEAS.md', ref), changedAt };
 }
 
 /** BL-71: fetches this repo's state branch. false = GitHub has no such branch (nothing saved yet). Throws when GitHub can't be read. */
@@ -670,7 +680,7 @@ async function buildBatch(o: RunOptions, r: Repo, top: TopBatch, session: string
   log(`${r.repo}: the session ended after ${Math.round((Date.now() - started) / 60_000)} min${mins(wait.ms) ? `, ${mins(wait.ms)} of them in line for the full check` : ''} (exit code ${res.code}, ${model.text}). It said:\n${words || '(nothing)'}`);
   if (model.warning) log(`${r.repo}: ${model.warning}`);
 
-  const now = readLists(r.folder);
+  const now = readLists(r.folder, true);
   const after = builtVersions(now?.built ?? null);
   const missing = ids.filter((i) => !after.has(i));
   const batch: BuiltBatch = { letter: top.letter, items: ids.map((id) => ({ id, version: after.get(id) ?? null })) };

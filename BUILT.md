@@ -2,9 +2,11 @@
 
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 New entries name their backlog ID (see CLAUDE.md, "Feature backlog, built list and ideas").
-Suite time: last ~5.9 min (2026-12-23) · longest ~8.8 min (2026-12-23)
+Suite time: last ~6 min (2026-12-23) · longest ~8.8 min (2026-12-23)
 
 ## 2026-12-23
+- The build runner no longer disturbs a chat that works in another repo (v1.72.1) (took 5 min, suite 6 min)
+  When the runner read a repo's plan while a chat was working in that folder, that chat's “git pull” could fail; now the runner reads it without touching the folder's own files. This was also why the “side by side” test failed now and then.
 - BL-80 — A stopped batch says what is finished but not pushed (v1.72.0) (took 12 min, suite 5.9 min)
   When the runner stops a batch, its line says what is left on the PC (“RK-46 is committed on this PC but not pushed (2 commits)”), names the files that are not committed, and gives the one sentence to paste that finishes it, with a copy button on the Runner page.
 - BL-79 — A repo skipped for uncommitted changes is tried again at the end of the run (v1.71.0) (took 11 min, suite 5.9 min)

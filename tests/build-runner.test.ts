@@ -167,6 +167,50 @@ describe('build runner (BL-52)', () => {
   }, 60_000);
 });
 
+describe('build runner: reading the plans never disturbs a folder somebody works in', () => {
+  it('side by side: while beta’s session works, alpha’s loop reads beta’s newest main but leaves its FETCH_HEAD and origin/main alone', async () => {
+    const a = makeRepo('alpha', backlogOf(item('AL-1', 'A'), item('AL-2', 'B', 'Blocked: waits for beta BE-7\n')));
+    const b = makeRepo('beta', backlogOf(item('BE-1', 'A')));
+    process.env.STUB_MODE = 'ship';
+    const config: RunnerConfig = { repos: [a, b].map((folder) => ({ folder })), claude: [process.execPath, STUB], parallel: true };
+    const real = claudeRunner(config, () => {});
+    const state = () => [git(b, 'rev-parse', 'origin/main'), existsSync(join(b, '.git', 'FETCH_HEAD')) ? readFileSync(join(b, '.git', 'FETCH_HEAD'), 'utf8') : null];
+    const told: string[] = [];
+    let betaWorks!: () => void;
+    let alphaDone!: () => void;
+    const working = new Promise<void>((ok) => (betaWorks = ok));
+    const done = new Promise<void>((ok) => (alphaDone = ok));
+    let before: unknown;
+    let after: unknown;
+    const sums = await runAll({
+      config,
+      log: (l) => {
+        if (l.startsWith('alpha: Done')) alphaDone();
+      },
+      runClaude: async (folder, prompt, ms, step, stop) => {
+        told.push(prompt);
+        if (folder === resolve(b)) {
+          // beta's session: its folder must stay as it is until alpha's loop has read every plan and ended
+          before = state();
+          const other = join(root, 'beta-other');
+          git(root, 'clone', '-q', join(root, 'beta-origin.git'), other);
+          writeFileSync(join(other, 'BUILT.md'), '# Built\n\n## 2026-12-14\n- BE-7 — Beta thing (v2.0.0)\n');
+          git(other, 'commit', '-qam', 'BE-7');
+          git(other, 'push', '-q', 'origin', 'main');
+          betaWorks();
+          await done;
+          after = state();
+          git(b, 'pull', '-q', '--ff-only', 'origin', 'main'); // takes BE-7 in, so its own BUILT.md line does not conflict
+        } else await working;
+        return real(folder, prompt, ms, step, stop);
+      },
+    });
+    expect(after).toEqual(before);
+    expect(told.some((t) => t.includes('AL-2'))).toBe(true); // alpha saw beta's push all the same
+    expect(sums.map((s) => [s.repo, s.built.length]).sort()).toEqual([['alpha', 2], ['beta', 1]]);
+  }, 120_000);
+});
+
 describe('build runner dry run', () => {
   it('shows the next batch, and warns about a folder a real run would stop at (not on main, changes not committed)', () => {
     const a = makeRepo('alpha', backlogOf(item('AL-1', 'A')));

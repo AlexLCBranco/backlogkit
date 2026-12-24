@@ -2,6 +2,14 @@
 
 Claude Code's end-of-run reports, newest first (rules: CLAUDE.md, "Feature backlog, built list and ideas").
 
+## 2026-12-23 — Fix: the "side by side" test that failed now and then
+
+**Fixed** (v1.72.1): the test was right, the runner was wrong. Its `git fetch` in a repo's folder overwrote FETCH_HEAD while a session was
+pulling there, so that session's `git pull` failed. Measured: 12 failures in 14 rounds with the old fetch, 0 in 13 with the new one. It could also
+hit your own chats during a run. The runner now reads the plans into a ref of its own.
+**Tests:** 595 unit (one new, it fails on the old code) + 133 Playwright passed, 3 skipped (the live-site ones).
+**To test by hand:** nothing.
+
 ## 2026-12-23 — Batch A: BL-77, BL-78, BL-79, BL-80
 
 **Built** (v1.72.0):
