@@ -6,18 +6,17 @@ Names, IDs, versions and times only.
 
 Run: running
 Started: 2026-12-24T14:33:35.034Z
-Updated: 2026-12-24T17:06:56.237Z
+Updated: 2026-12-24T17:11:56.380Z
 Ended: -
 Session time limit: 180 min
 Saved every: 10 min while a batch builds
 Last sign of life: 2026-12-24T17:06:50.745Z
-Full check: bettracker since 2026-12-24T17:06:49.657Z
 
 - rotationkit Batch A: RK-46 (guess 28 min, took 0 min) → stopped: Could not pull main: hint: Diverging branches can't be fast-forwarded, you need to either: hint: hint: git merge --no-ff hint: hint: or: hint: hint: git rebase hint: hint: Disable this message with "…
 - gauntlet Batch A: GT-118 (guess none, took 0 min) → skipped: It is not in “Will be built next” any more.
 - bettracker Batch F: BT-184, BT-185 (guess 60 min, took 34 min) [full check: waited 18 min] → built: 0.249.0
 - bettracker Batch G: BT-197 (guess 100 min, took 31 min) [full check: waited 23 min] → built: 0.250.0
-- bettracker Batch L: BT-207, BT-208 (guess 160 min) [full check: waited 6 min] → building: 2026-12-24T16:21:15.934Z
+- bettracker Batch L: BT-207, BT-208 (guess 160 min, took 44 min) [full check: waited 6 min] → built: 0.252.0
 - bettracker Batch M: BT-209 (guess 130 min) → waiting
 - bettracker Batch N: BT-211 (guess 40 min) → waiting
 - bettracker Batch O: BT-212 (guess 80 min) → waiting
