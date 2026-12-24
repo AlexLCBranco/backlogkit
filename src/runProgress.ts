@@ -2,7 +2,7 @@
 // ends, so between two reports the bars move by the clock against the guessed minutes, never by what the session is
 // really doing. Every number that is a guess says "about" or "a guess". Pure functions (the page passes the clock).
 import { ANSWERED, CONTINUED, type RunnerStatus, type StatusLine } from '../lib/runner-status.mjs';
-import { lineName, runPhase, when, type RunPhase } from './runStatus';
+import { buildClock, lineName, runPhase, when, type RunPhase } from './runStatus';
 import { needsYouSentence, stopSentence } from './runnerStop';
 
 /** A batch being built fills at most this much of its share until the runner reports it done. */
@@ -14,12 +14,14 @@ export interface ProgressRow {
   kind: RowKind;
   /** "calendarkit Batch S · CK-101" */
   name: string;
-  /** ✓ built, ▶ building, ■ stopped, – skipped; '' waiting / not reached. */
+  /** ✓ built, ▶ building, ⧗ in line for the full check, ■ stopped, – skipped; '' waiting / not reached. */
   mark: string;
   /** Its own small bar, 0 to 1. */
   fill: number;
   /** Building past its guess: the bar waits at 95% in the warning colour. */
   over: boolean;
+  /** BL-78: it stands in line for the PC's full check now. */
+  inLine: boolean;
   /** "built v1.156.0 · took 37 min (guess was 45)" */
   words: string;
 }
@@ -45,10 +47,6 @@ export interface Progress {
   rows: ProgressRow[];
 }
 
-const minutesSince = (iso: string | null, now: Date) => {
-  const t = iso ? Date.parse(iso) : NaN;
-  return Number.isNaN(t) ? null : Math.max(0, Math.floor((now.getTime() - t) / 60_000));
-};
 const fillsForSure = (k: RowKind) => k === 'built' || k === 'skipped';
 const MARKS: Partial<Record<RowKind, string>> = { built: '✓', building: '▶', stopped: '■', skipped: '–', 'cut off': '✗' };
 
@@ -66,7 +64,9 @@ function rowWords(s: RunnerStatus, l: StatusLine, now: Date, minutes: boolean): 
 function rowWordsOf(s: RunnerStatus, l: StatusLine, now: Date, minutes: boolean): { words: string; fill: number; over: boolean } {
   const g = l.guess ?? null;
   const guessWas = minutes ? (g === null ? ' (no guess)' : ` (guess was ${g})`) : '';
-  const took = typeof l.took === 'number' ? ` · took ${l.took} min${guessWas}` : '';
+  // BL-78: "took" and "so far" are building time only; the time in line for the full check is said beside it.
+  const inLine = l.waited ? ` · waited ${l.waited} min for the full check` : '';
+  const took = typeof l.took === 'number' ? ` · took ${l.took} min${guessWas}${inLine}` : '';
   switch (l.state) {
     case 'built':
       return { words: `built${l.detail ? ` v${l.detail}` : ''}${took}`, fill: 1, over: false };
@@ -82,9 +82,10 @@ function rowWordsOf(s: RunnerStatus, l: StatusLine, now: Date, minutes: boolean)
     case 'waiting':
       return { words: minutes ? `waiting · ${g === null ? 'no guess' : `guess ${g} min`}` : 'waiting', fill: 0, over: false };
     case 'building': {
-      const so = minutesSince(l.detail, now);
-      const parts = ['building'];
-      if (so !== null) parts.push(`${so} min so far${l.detail ? ` (since ${when(l.detail, now)})` : ''}`);
+      const { built: so, waiting } = buildClock(l, now);
+      const parts = [waiting ?? 'building'];
+      if (waiting && so !== null) parts.push(`built for ${so} min`);
+      else if (so !== null) parts.push(`${so} min so far${l.detail ? ` (since ${when(l.detail, now)})` : ''}${inLine}`);
       if (!minutes) return { words: parts.join(' · '), fill: 0, over: false };
       if (g === null) return { words: [...parts, 'no guess'].join(' · '), fill: 0, over: false };
       parts.push(`guess ${g} min`);
@@ -100,7 +101,7 @@ function rowWordsOf(s: RunnerStatus, l: StatusLine, now: Date, minutes: boolean)
 export function runProgress(s: RunnerStatus, now = new Date()): Progress {
   const phase = runPhase(s, now);
   const minutes = s.lines.some((l) => l.guess !== undefined);
-  const rows: ProgressRow[] = s.lines.map((l) => ({ kind: l.state, name: rowName(l), mark: MARKS[l.state] ?? '', ...rowWords(s, l, now, minutes) }));
+  const rows: ProgressRow[] = s.lines.map((l) => ({ kind: l.state, name: rowName(l), mark: l.state === 'building' && l.waitingSince ? '⧗' : (MARKS[l.state] ?? ''), inLine: l.state === 'building' && !!l.waitingSince, ...rowWords(s, l, now, minutes) }));
   const total = s.lines.length;
   const done = s.lines.filter((l) => fillsForSure(l.state)).length;
   // Each batch's share of the whole bar: its guess (a batch with none counts as the average guess); count mode: equal.
@@ -124,7 +125,7 @@ export function runProgress(s: RunnerStatus, now = new Date()): Progress {
     if (noGuess) leftText = `No guess: ${lineName(noGuess.entry)} has no time estimate.`;
     else if (ahead.length) {
       const left = Math.round(
-        ahead.reduce((a, l) => a + (l.state === 'building' ? Math.max(0, l.guess! - (minutesSince(l.detail, now) ?? 0)) : l.guess!), 0),
+        ahead.reduce((a, l) => a + (l.state === 'building' ? Math.max(0, l.guess! - (buildClock(l, now).built ?? 0)) : l.guess!), 0),
       );
       const end = new Date(now.getTime() + left * 60_000);
       leftText = `About ${left} min left · should end around ${when(end.toISOString(), now)} (a guess)`;

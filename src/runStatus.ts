@@ -52,6 +52,36 @@ const agoWords = (iso: string, now: Date) => {
   return m < 1 ? 'just now' : `${m} min ago`;
 };
 
+/** BL-78: a batch being built: the minutes it was really built, and whether it stands in line for the PC's full check. */
+export interface BuildClock {
+  /** Minutes built so far, the time in line left out; null = no start time. */
+  built: number | null;
+  /** Minutes in line before now (finished waits). */
+  waited: number;
+  /** "waiting for the full check · gauntlet has it · 34 min in line", or null when it is building. */
+  waiting: string | null;
+}
+export function buildClock(l: StatusLine, now = new Date()): BuildClock {
+  const waited = l.waited ?? 0;
+  const from = l.detail ? Date.parse(l.detail) : NaN;
+  const until = l.waitingSince ? Math.min(Date.parse(l.waitingSince), now.getTime()) : now.getTime();
+  const built = Number.isNaN(from) ? null : Math.max(0, Math.floor((until - from) / 60_000) - waited);
+  const waiting = l.waitingSince ? ['waiting for the full check', l.waitingFor && `${l.waitingFor} has it`, `${minutesAgo(l.waitingSince, now)} min in line`].filter(Boolean).join(' · ') : null;
+  return { built, waited, waiting };
+}
+
+/** BL-78: a full check that has run this long is named on the Runner page. */
+export const LONG_CHECK_MINUTES = 30;
+/** BL-78: "gauntlet's full check has been running 41 min.", as of the last report; null = none that long. */
+export function longCheckSentence(s: RunnerStatus, now = new Date()): string | null {
+  if (!s.fullCheck || runPhase(s, now) !== 'running') return null;
+  const m = Math.floor((Date.parse(s.updatedAt) - Date.parse(s.fullCheck.since)) / 60_000);
+  return m > LONG_CHECK_MINUTES ? `${s.fullCheck.repo}'s full check has been running ${m} min.` : null;
+}
+/** What to do about it (the page can't stop anything on the PC). */
+export const longCheckNote = (s: RunnerStatus, now = new Date()) =>
+  `That was at the last report (${when(s.updatedAt, now)}). Only one full check runs on the PC at a time, so the others wait for it. If ${s.fullCheck?.repo}'s chat on the PC looks stuck, close it: the next one in line then starts by itself.`;
+
 /**
  * BL-66: "Building gauntlet · Batch R · 27 min so far · last sign of life 4 min ago." while a batch builds; null for a
  * runner that does not save between (an old status file) or when nothing is being built.
@@ -60,13 +90,18 @@ export function lifeSentence(s: RunnerStatus, now = new Date()): string | null {
   if (s.state !== 'running' || !s.lastSignAt || !s.saveEveryMinutes) return null;
   const l = s.lines.find((x) => x.state === 'building');
   if (!l) return null;
-  const so = l.detail && !Number.isNaN(Date.parse(l.detail)) ? ` · ${minutesAgo(l.detail, now)} min so far` : '';
-  return `Building ${l.entry.letter ? `${l.entry.repo} · Batch ${l.entry.letter}` : lineName(l.entry)}${so} · last sign of life ${agoWords(s.lastSignAt, now)}.`;
+  const c = buildClock(l, now);
+  const name = l.entry.letter ? `${l.entry.repo} · Batch ${l.entry.letter}` : lineName(l.entry);
+  if (c.waiting) return `${name} is ${c.waiting}${c.built === null ? '' : ` · built for ${c.built} min`}.`; // BL-78
+  const so = c.built === null ? '' : ` · ${c.built} min so far`;
+  return `Building ${name}${so} · last sign of life ${agoWords(s.lastSignAt, now)}.`;
 }
 
-/** BL-66: said right after lifeSentence: what "last sign of life" is, and that it is not live. */
-export const lifeNote = (s: Pick<RunnerStatus, 'saveEveryMinutes'>) =>
-  `This is the runner's last report, not a live view: it saves one every ${s.saveEveryMinutes ?? 10} min while a batch builds. "Last sign of life" is when Claude last did a step.`;
+/** BL-66: said right after lifeSentence: what "last sign of life" is, and that it is not live. BL-78: or what it waits for. */
+export const lifeNote = (s: Pick<RunnerStatus, 'saveEveryMinutes'> & { lines?: StatusLine[] }) =>
+  s.lines?.some((l) => l.state === 'building' && l.waitingSince)
+    ? "This is the runner's last report, not a live view. The full check is the big test at the end of a batch. Only one runs on the PC at a time, so this batch waits its turn. The wait does not count as building time."
+    :  `This is the runner's last report, not a live view: it saves one every ${s.saveEveryMinutes ?? 10} min while a batch builds. "Last sign of life" is when Claude last did a step.`;
 
 /** "footykit Batch J", or "boardkit BD-9". */
 export const lineName = (e: RunEntry) => (e.letter ? `${e.repo} Batch ${e.letter}` : `${e.repo} ${e.ids[0] ?? ''}`);
@@ -109,7 +144,7 @@ export function endedSentence(s: RunnerStatus, now = new Date()): string {
 }
 
 export interface LineMark {
-  mark: '✓' | '▶' | '■' | '–' | '✗' | '↻';
+  mark: '✓' | '▶' | '■' | '–' | '✗' | '↻' | '⧗';
   /** The words beside the mark. */
   text: string;
   /** Hover: the session's last line, or why it was skipped. */
@@ -117,6 +152,8 @@ export interface LineMark {
   /** Built, stopped or skipped in this run: nothing to move. */
   done: boolean;
   building: boolean;
+  /** BL-78: building, and standing in line for the PC's full check now. */
+  inLine?: boolean;
 }
 
 /** One list line's mark from the run's report; null = waiting (no mark), not reached, or not in that run. */
@@ -126,6 +163,8 @@ export function lineMark(s: RunnerStatus, e: RunEntry, now = new Date()): LineMa
   // BL-65: a line built again after a cut-off says so.
   const cont = l.continued ? `, ${CONTINUED}` : '';
   if (l.state === 'built') return { mark: '✓', text: `${l.again ? `${ANSWERED} · built again` : 'built'}${l.detail ? ` (v${l.detail})` : ''}${cont}`, title: 'Built in the last run', done: true, building: false };
+  const c = l.state === 'building' ? buildClock(l, now) : null;
+  if (c?.waiting) return { mark: '⧗', text: `${l.again ? `${ANSWERED} · ` : ''}${c.waiting}${cont}`, title: `Built for ${c.built ?? 0} min. Now it waits its turn for the big test at the end: only one runs on the PC at a time`, done: false, building: true, inLine: true }; // BL-78
   if (l.state === 'building') return { mark: '▶', text: `${l.again ? `${ANSWERED} · ` : ''}building now${l.detail ? ` (since ${when(l.detail, now)})` : ''}${cont}`, title: 'The runner is building this one', done: false, building: true };
   if (l.state === 'stopped') {
     // BL-67: never a bare "stopped": whether the runner went on, and which IDs were not built.

@@ -10,6 +10,7 @@
   "parallel": false,
   "permissionMode": "auto",
   "sessionTimeoutMinutes": 180,
+  "sessionWaitMinutes": 180,
   "model": "claude-opus-5-5",
   "effort": "medium"
 }

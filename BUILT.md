@@ -5,6 +5,8 @@ New entries name their backlog ID (see CLAUDE.md, "Feature backlog, built list a
 Suite time: last ~8.8 min (2026-12-23) · longest ~8.8 min (2026-12-23)
 
 ## 2026-12-23
+- BL-78 — Waiting for the full check does not count against the time limit, and BacklogKit says "waiting" (v1.70.0) (took 16 min)
+  A batch that only stands in line for its big final check now says “waiting for the full check · gauntlet has it · 34 min in line · built for 9 min” in its own colour; that wait no longer gets it stopped at 180 min (only 180 min of waiting does, and it says so), and a check that runs longer than 30 min is named on the Runner page.
 - BL-77 — The full check is a real queue, and the runner's session goes first (v1.69.0) (took 4 min)
   Nothing looks different on the site: builds that wait for their big final check stand in line in the order they asked, one the runner started goes ahead of ones you started by hand, and the waiting line says who has the check and how many are ahead.
 - BL-76 — Only one full check runs on the PC at a time (v1.69.0) (took 4 min, suite 8.8 min)

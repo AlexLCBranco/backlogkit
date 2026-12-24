@@ -1,8 +1,12 @@
+// BL-78: the PC's real full-check lock and line are never looked at (this suite itself runs inside a full check).
+vi.hoisted(() => {
+  process.env.FULL_CHECK_LOCK = `${process.env.TEMP ?? '/tmp'}/bk-runner-no-check-${process.pid}/full-check.lock`;
+});
 // BL-52: the build runner, against throwaway git repos (each with its own local "GitHub" bare repo) and a stub in
 // place of `claude` (tests/build-runner-stub.mjs). The real claude is never run here.
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parseRunList } from '../lib/run-list.mjs';
@@ -11,6 +15,8 @@ import { RUN_LIST_EMPTY, checkModelPart, dryRunList, fileList, lastLine, pcCheck
 import { BUTTON_SCHEME, buttonCommand, buttonRegistered, buttonSetUp, installButton, removeButton, runLock, runnerCmd } from '../scripts/build-runner';
 import { END_FILE, agoText, buildingTitle, finalResult, modelUsed, quietLine, stillBuildingLine } from '../scripts/build-runner';
 import { CUT_OFF_TEXT, bootTime, findCutOff, leftOver, lockText, readLock, type CutOff } from '../scripts/build-runner';
+import { lockText as checkLockText } from '../scripts/full-check.mjs';
+import { lookAtLine, newWait } from '../scripts/build-runner';
 import { answerBlocked } from '../lib/moves.mjs';
 import { cutOffStatus, runnerStatusText, type RunnerStatus } from '../lib/runner-status.mjs';
 import { parseRunnerCheck, runnerCheckText } from '../lib/runner-check.mjs';
@@ -1259,4 +1265,158 @@ describe('build runner: an answer sent during the run (BL-75)', () => {
     expect(both.told).toHaveLength(3);
     expect(both.res.entries[0]).toMatchObject({ outcome: 'built', again: true });
   }, 180_000);
+});
+
+describe('build runner: standing in line for the full check (BL-78)', () => {
+  const MIN = 60_000;
+  const mins = (ms: number) => Math.floor(ms / MIN);
+  /**
+   * One session on a fake clock: each step is [minutes, who has the full check while it stands in line], or [minutes] of
+   * building. It ends when its steps are done (shipping when `ship`), or when the runner stops it.
+   */
+  const session = async (steps: [number, string?][], over: Partial<RunnerConfig> = {}) => {
+    const a = makeRepo('alpha', backlogOf(item('AL-1', 'A', '**Estimate:** build ~20 min · suite ~8 min\n')));
+    const lock = join(root, 'home', 'full-check.lock');
+    const queue = join(root, 'home', 'full-check-queue');
+    mkdirSync(queue, { recursive: true });
+    const lines: string[] = [];
+    const texts: { text: string; at: number }[] = [];
+    const titles: string[] = [];
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
+    const from = Date.now();
+    let stoppedAt: number | null = null;
+    try {
+      const running = runList({
+        config: { repos: [{ folder: a }], ...over },
+        log: (l) => lines.push(l),
+        list: parseRunList('- alpha Batch A: AL-1\n'),
+        status: (text) => texts.push({ text, at: Math.round((Date.now() - from) / MIN) }),
+        title: (x) => titles.push(x),
+        fullCheckLock: lock,
+        runClaude: (_folder, _prompt, _ms, _step, stop) =>
+          new Promise((done) => {
+            // every fake half minute: this session's ticket and the lock, as full-check.mjs would have them (the boot time
+            // is written again because the PC's uptime does not move with the fake clock)
+            let since: number | null = null;
+            const at = (m: number) => {
+              for (const [n, who] of steps) {
+                if (m < n) return who ?? null;
+                m -= n;
+              }
+              return undefined;
+            };
+            const put = () => {
+              const who = at((Date.now() - from) / MIN);
+              if (who === undefined) return end(false);
+              rmSync(lock, { force: true });
+              rmSync(join(queue, '1.ticket'), { force: true });
+              if (who === null) return void (since = null);
+              since ??= Date.now();
+              writeFileSync(join(queue, '1.ticket'), checkLockText('alpha').replace(/^since .*$/m, `since ${new Date(since).toISOString()}\nrunner yes`));
+              if (who) writeFileSync(lock, checkLockText(who));
+            };
+            const t = setInterval(put, MIN / 2);
+            const end = (timedOut: boolean) => {
+              clearInterval(t);
+              rmSync(lock, { force: true });
+              rmSync(join(queue, '1.ticket'), { force: true });
+              done({ code: timedOut ? null : 0, stdout: JSON.stringify({ type: 'result', result: 'Done.' }), stderr: '', timedOut });
+            };
+            stop!.addEventListener('abort', () => {
+              stoppedAt = Math.round((Date.now() - from) / MIN);
+              end(true);
+            });
+            put();
+          }),
+      });
+      let ended = false;
+      void running.finally(() => (ended = true));
+      for (let i = 0; i < 1000 && !ended; i++) await vi.advanceTimersByTimeAsync(MIN);
+      return { res: await running, lines, titles, stoppedAt, saves: texts.map((x) => ({ at: x.at, s: parseRunnerStatus(x.text)!, text: x.text })) };
+    } finally {
+      vi.useRealTimers();
+    }
+  };
+
+  it('waits 200 min and builds 10: not stopped at 180; the wait is not in its minutes, and it is saved when the wait starts and ends', async () => {
+    const { res, stoppedAt, saves, lines, titles } = await session([[9], [200, 'gauntlet'], [1]], { sessionWaitMinutes: 300 });
+    expect(stoppedAt).toBeNull();
+    expect(res.entries[0]!.why).toContain('AL-1 was not in BUILT.md'); // it ended by itself (this stand-in ships nothing)
+    const waiting = saves.filter((x) => x.s.lines[0]!.waitingSince);
+    expect(waiting[0]!.at).toBeLessThanOrEqual(10);
+    expect(waiting[0]!.s.lines[0]).toMatchObject({ state: 'building', waitingFor: 'gauntlet' });
+    expect(waiting[0]!.s.fullCheck?.repo).toBe('gauntlet');
+    expect(waiting[0]!.text).toMatch(/^- alpha Batch A: AL-1 \(guess 28 min\) \[full check: waiting since \S+Z; gauntlet has it\] → building: \S+Z$/m);
+    const back = saves.find((x) => x.at > 100 && !x.s.lines[0]!.waitingSince)!;
+    expect(back.s.lines[0]).toMatchObject({ state: 'building' });
+    expect(Math.abs(back.s.lines[0]!.waited! - 200)).toBeLessThanOrEqual(1);
+    const last = saves.at(-1)!.s.lines[0]!;
+    expect(last.state).toBe('stopped');
+    expect(Math.abs(last.took! - 10)).toBeLessThanOrEqual(1);
+    expect(Math.abs(last.waited! - 200)).toBeLessThanOrEqual(1);
+    expect(lines.some((l) => /^alpha · Batch A \(AL-1\) is waiting for the full check: gauntlet has it, 5 min in line\. Built for 9 min\./.test(l))).toBe(true);
+    expect(lines.some((l) => l.startsWith('No step from Claude'))).toBe(false); // in line, being quiet is right
+    expect(titles).toContain('Runner: alpha · Batch A · waiting for the full check');
+  }, 120_000);
+
+  it('only waits: stopped at the wait limit, naming who had the check longest', async () => {
+    const { res, stoppedAt, saves } = await session([[95.5, 'gauntlet'], [40, 'footykit'], [300, '']]);
+    expect(Math.abs(stoppedAt! - 180)).toBeLessThanOrEqual(1);
+    expect(res.entries[0]!.outcome).toBe('stopped');
+    expect(res.entries[0]!.why).toMatch(/^Stopped: waited 180 min for the full check \(gauntlet had it for 9[56] of them\)\./);
+    expect(saves.at(-1)!.s.lines[0]!.detail).toMatch(/^Stopped: waited 180 min for the full check/);
+  }, 120_000);
+
+  it('builds too long: still stopped at the time limit, the wait left out', async () => {
+    const { res, stoppedAt } = await session([[10], [30, 'gauntlet'], [500]], { sessionTimeoutMinutes: 60 });
+    expect(Math.abs(stoppedAt! - 90)).toBeLessThanOrEqual(1);
+    expect(res.entries[0]!.why).toMatch(/^Stopped: the session for Batch A \(AL-1\) ran longer than 60 min, so it was stopped\. \(Its (29|30) min in line for the full check are not counted\.\)/);
+  }, 120_000);
+
+  it('only this session’s own ticket counts: not one started by hand, of another repo, or from before it began', () => {
+    const home = join(root, 'home');
+    const lock = join(home, 'full-check.lock');
+    mkdirSync(join(home, 'full-check-queue'), { recursive: true });
+    const began = Date.now() - 10 * MIN;
+    const put = (repo: string, since: number, runner: string) => writeFileSync(join(home, 'full-check-queue', '1.ticket'), checkLockText(repo).replace(/^since .*$/m, `since ${new Date(since).toISOString()}\nrunner ${runner}`));
+    const look = () => {
+      const w = newWait();
+      lookAtLine(w, 'alpha', began, began, Date.now(), lock);
+      return mins(w.ms);
+    };
+    put('alpha', began + MIN, 'yes');
+    expect(look()).toBe(9);
+    put('Alpha', began + MIN, 'no');
+    expect(look()).toBe(0);
+    put('beta', began + MIN, 'yes');
+    expect(look()).toBe(0);
+    put('alpha', began - MIN, 'yes');
+    expect(look()).toBe(0);
+  });
+
+  it('a stopped session takes what it started with it, and is told it was started by the runner', async () => {
+    const out = join(root, 'child.txt');
+    const kid = join(root, 'kid.mjs');
+    writeFileSync(kid, `import { spawn } from 'node:child_process'; import { writeFileSync } from 'node:fs'
+if (process.argv[2] === 'deep') setInterval(() => {}, 1000)
+else { const c = spawn(process.execPath, [process.argv[1], 'deep'], { stdio: 'ignore' }); writeFileSync(process.argv[2], c.pid + ' ' + process.env.BACKLOGKIT_RUNNER); setInterval(() => {}, 1000) }`);
+    const stop = new AbortController();
+    const running = claudeExec({ repos: [], claude: [process.execPath, kid] })([out], root, 60_000, undefined, stop.signal);
+    while (!existsSync(out) || !readFileSync(out, 'utf8')) await new Promise((r) => setTimeout(r, 50));
+    const [pid, runner] = readFileSync(out, 'utf8').split(' ');
+    expect(runner).toBe('1');
+    stop.abort();
+    expect((await running).timedOut).toBe(true);
+    if (process.platform !== 'win32') return;
+    let alive = true;
+    for (let i = 0; i < 60 && alive; i++) {
+      try {
+        process.kill(Number(pid), 0);
+        await new Promise((r) => setTimeout(r, 50));
+      } catch {
+        alive = false;
+      }
+    }
+    expect(alive).toBe(false);
+  }, 60_000);
 });

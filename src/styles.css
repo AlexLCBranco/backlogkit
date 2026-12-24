@@ -11,6 +11,7 @@
   --ok: #4cc38a;
   --warn: #e8b04b;
   --bad: #ef6b6b;
+  --wait: #b79bff; /* BL-78: standing in line for the PC's full check */
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
@@ -578,6 +579,7 @@ button.run-add.is-on { color: var(--ok); }
 .run-mark { font-size: 12px; }
 .run-mark-built { color: var(--ok); }
 .run-mark-building { color: var(--accent); font-weight: 600; }
+.run-mark-in-line { color: var(--wait); font-weight: 600; }
 .run-mark-stopped, .run-mark-cut-off { color: var(--warn); }
 .run-mark-skipped { color: var(--muted); }
 
@@ -591,6 +593,8 @@ button.run-add.is-on { color: var(--ok); }
 .runner-bar-fill { height: 100%; background: var(--accent); transition: width 0.6s ease; }
 .runner-bar-built .runner-bar-fill, .runner-bar-skipped .runner-bar-fill { background: var(--ok); }
 .runner-bar-over .runner-bar-fill, .runner-bar-stopped .runner-bar-fill { background: var(--warn); }
+.runner-bar-in-line .runner-bar-fill { background: var(--wait); }
+.runner-long-check { margin: 0 0 12px; color: var(--warn); }
 .runner-bar-text { margin: 8px 0 2px; font-size: 18px; font-weight: 600; }
 .runner-left, .runner-stopped { margin: 2px 0; }
 .runner-stopped { color: var(--warn); }
@@ -609,6 +613,7 @@ button.run-add.is-on { color: var(--ok); }
 .runner-row-built .runner-mark { color: var(--ok); }
 .runner-row-building .runner-mark { color: var(--accent); }
 .runner-row-stopped .runner-mark, .runner-row-over .runner-mark, .runner-row-cut-off .runner-mark { color: var(--warn); }
+.runner-row-in-line .runner-mark, .runner-row-in-line .runner-words { color: var(--wait); }
 .runner-name { overflow-wrap: anywhere; }
 .runner-how { margin-top: 16px; font-size: 13px; }
 .run-see-bars { color: var(--link); white-space: nowrap; }

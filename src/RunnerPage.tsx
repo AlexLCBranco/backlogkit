@@ -4,7 +4,7 @@
 // guess. News comes from the App's once-a-minute ask while the runner works (no request of its own). Maths: runProgress.ts.
 import { useEffect, useId, useState } from 'react';
 import type { Data } from './types';
-import { cutOffSentence, endedSentence, lifeNote, lifeSentence, lineName, runningSentence, staleSentence, when } from './runStatus';
+import { cutOffSentence, endedSentence, lifeNote, lifeSentence, lineName, longCheckNote, longCheckSentence, runningSentence, staleSentence, when } from './runStatus';
 import { runProgress, type ProgressRow } from './runProgress';
 import { StartButton } from './RunListBox';
 import { CopyButton } from './CopyButton';
@@ -88,9 +88,9 @@ function StopDetails({ line, data }: { line: StatusLine; data: Data }) {
 
 function Row({ r, n, line, data, open, toggle }: { r: ProgressRow; n: number; line: StatusLine | undefined; data: Data; open: boolean; toggle: () => void }) {
   const panelId = useId();
-  const kind = r.over ? 'over' : r.kind.replace(' ', '-');
+  const kind = r.inLine ? 'in-line' : r.over ? 'over' : r.kind.replace(' ', '-');
   return (
-    <li id={runnerRowId(n)} className={`runner-row runner-row-${kind}`} data-testid="runner-row" data-kind={r.kind} data-over={r.over || undefined}>
+    <li id={runnerRowId(n)} className={`runner-row runner-row-${kind}`} data-testid="runner-row" data-kind={r.kind} data-over={r.over || undefined} data-in-line={r.inLine || undefined}>
       <span className="runner-mark" aria-hidden>{r.mark}</span>
       <span className="runner-name" data-testid="runner-row-name">
         {r.name}
@@ -134,6 +134,12 @@ export function RunnerPage({ data, now: fixed }: { data: Data; now?: Date }) {
       {p.phase === 'running' && lifeSentence(status, now) && (
         <p className="runner-life" data-testid="runner-life">
           {lifeSentence(status, now)} <span className="muted" data-testid="runner-life-note">{lifeNote(status)}</span>
+        </p>
+      )}
+      {/* BL-78: a full check that holds up the others for a long time is named. */}
+      {longCheckSentence(status, now) && (
+        <p className="runner-long-check" data-testid="runner-long-check">
+          {longCheckSentence(status, now)} <span className="muted" data-testid="runner-long-check-note">{longCheckNote(status, now)}</span>
         </p>
       )}
       {/* BL-65: a cut-off run comes with the button that goes on. */}

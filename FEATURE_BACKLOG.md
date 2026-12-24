@@ -9,20 +9,6 @@ results in one line). Everything automatable is tested automatically; no manual 
 
 ## Ready
 
-### BL-78 — Waiting for the full check does not count against the runner's time limit, and BacklogKit says "waiting"
-**In short:** A batch that is only standing in line for its final check is shown as "waiting for the full check (gauntlet has it)" instead of "building · over the guess", and that waiting time no longer gets it stopped at 180 minutes.
-**Batch:** A
-
-Same day as BL-77: the Runner bar said "building · 177 min so far · guess 28 min · over the guess by 149 min" for a 7-minute build, and the 180-minute stop then killed a session that had finished its work and was not pushed.
-
-What to build:
-- The runner reads the queue tickets and the lock (BL-77). Time a session's repo spends with a waiting ticket is taken off its clock: the 180-minute limit (`sessionTimeoutMinutes`) counts time not spent waiting. A second limit, `sessionWaitMinutes` (default 180), stops a session that has only waited that long, with its own words: "Stopped: waited 180 min for the full check (gauntlet had it for 95 of them)."
-- The status the runner reports, and so the Runner page and the Run list box, has a third state next to building and stopped: "waiting for the full check · gauntlet has it · 34 min in line", in its own colour, with the build time so far beside it ("built for 9 min"). "Over the guess" compares build time only.
-- A check that holds the lock longer than 30 min is named on the Runner page: "gauntlet's full check has been running 41 min".
-
-Tests (automatic, stand-in claude and a temp queue folder): a session that waits 200 min and builds 10 is not stopped at 180; one that only waits is stopped at the wait limit with those words; the page shows the waiting state, who has the check and both times; "over the guess" ignores waiting time.
-**Estimate:** build ~35–45 min · suite ~9 min
-
 ### BL-79 — A repo skipped for uncommitted changes is tried again at the end of the run
 **In short:** If the runner skips a repo because you are working in its folder, it comes back to it once after everything else is built, since your own session has usually committed by then.
 **Batch:** A

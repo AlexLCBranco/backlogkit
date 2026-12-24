@@ -55,7 +55,12 @@
 // note asks something) is remembered. Each time a batch ends, and once more before the run ends, main of those repos is
 // read again; when every question it stopped on is answered and the site's code says it can be built, it goes to the end of
 // this run as one new session, with the usual copy text. Once only, and the only exception to "never retry".
-import { execFileSync, spawn } from 'node:child_process';
+//
+// BL-78: standing in line for the PC's full check is not building. The runner looks at the line and the lock of
+// scripts/full-check.mjs: the time a ticket of the session it started stands there is left out of the session time limit
+// and of the minutes a batch took; a second limit (sessionWaitMinutes) stops a session that only waits. The status is
+// saved at once when a wait starts and ends. Sessions get BACKLOGKIT_RUNNER=1, so their tickets go first (BL-77).
+import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, openSync, closeSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync, writeSync } from 'node:fs';
 import { uptime } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
@@ -69,6 +74,7 @@ import { batchGuess } from '../src/runStatus';
 import { RUN_LIST, parseRunList, type RunList, type RunEntry } from '../lib/run-list.mjs';
 import { MAX_FILES, NOT_READY, RUNNER_CHECK, runnerCheckText, type CheckInput, type RepoState } from '../lib/runner-check.mjs';
 import { ANSWERED, CONTINUED, RUNNER_STATUS, SAVE_EVERY_MINUTES, cutOffLine, cutOffStatus, parseRunnerStatus, runnerStatusText, type LineState, type RunnerStatus } from '../lib/runner-status.mjs';
+import { LOCK, RUNNER_ENV, lockNow, queueNow, queueOf } from './full-check.mjs';
 import { runEntryKey } from '../lib/run-list.mjs';
 import { STATE_BRANCH, STATE_VERCEL_JSON } from '../lib/state-branch.mjs';
 import { lineName } from '../src/runStatus';
@@ -87,6 +93,8 @@ export interface RunnerConfig {
   parallel?: boolean;
   /** A session still running after this long is stopped, and so is its repo. Default 180. */
   sessionTimeoutMinutes?: number;
+  /** BL-78: a session that has stood in line for the PC's full check this long, all in all, is stopped. Default 180. */
+  sessionWaitMinutes?: number;
   /** BL-54: the model every session runs on, as Claude Code's --model takes it ("claude-opus-5-5", "opus"). Default: this PC's default. */
   model?: string;
   /** BL-54: the effort every session runs at, as Claude Code's --effort takes it ("medium"). Default: this PC's default. */
@@ -267,8 +275,11 @@ export function modelSummary(sums: { sessions?: SessionModel[] }[]): string {
 // ---- running ----
 
 export interface SessionResult { code: number | null; stdout: string; stderr: string; timedOut: boolean }
-/** onStep: BL-66, called each time the session shows a sign of life (a line of output). */
-export type RunClaude = (folder: string, prompt: string, timeoutMs: number, onStep?: () => void) => Promise<SessionResult>;
+/**
+ * onStep: BL-66, called each time the session shows a sign of life (a line of output). stop: BL-78, when it aborts the
+ * session is stopped (timedOut); timeoutMs is only the longest it can ever last.
+ */
+export type RunClaude = (folder: string, prompt: string, timeoutMs: number, onStep?: () => void, stop?: AbortSignal) => Promise<SessionResult>;
 
 export interface BuiltBatch { letter: string | null; items: { id: string; version: string | null }[] }
 export interface RepoSummary { repo: string; folder: string; built: BuiltBatch[]; stopped: string; limit?: boolean; sessions?: SessionModel[] }
@@ -426,6 +437,8 @@ export interface RunOptions {
   status?: (text: string) => void;
   /** BL-66: how often the runner says it is still building, warns about a quiet session, and saves the status. Tests use short times. */
   timing?: Partial<Timing>;
+  /** BL-78: the PC's full-check lock (its line is next to it). Default: the real one. Tests use their own. */
+  fullCheckLock?: string;
   /** BL-66: sets the window's title (main: process.title). */
   title?: (text: string) => void;
 }
@@ -456,6 +469,50 @@ export const stillBuildingLine = (repo: string, b: { letter: string | null; ids:
 export const quietLine = (quietMs: number, timeoutMinutes: number) =>
   `No step from Claude for ${mins(quietMs)} min. It may be stuck, or running a long test. The runner does not stop it; the session time limit (${timeoutMinutes} min) still does.`;
 
+/** BL-78: a session's time in line for the PC's full check. */
+export interface WaitLog {
+  /** Time in line so far, all waits together. */
+  ms: number;
+  /** The part of ms that was over before the wait going on now. */
+  before: number;
+  /** Standing in line now: since when, and which repo has the check (null: nobody right now). */
+  now: { since: number; holder: string | null; pid: number } | null;
+  /** How long each repo had the check while this session waited. */
+  holders: Map<string, number>;
+}
+export const newWait = (): WaitLog => ({ ms: 0, before: 0, now: null, holders: new Map() });
+
+/** BL-78: one look at the line at `now`; `last` = the look before. true = a wait started or ended, or another repo has the check. */
+export function lookAtLine(w: WaitLog, repo: string, started: number, last: number, now: number, lock: string): boolean {
+  // only a ticket of this very session: written by a session the runner started, after this one began
+  const t = queueNow(queueOf(lock)).find((x) => x.runner && x.since >= started && x.repo.toLowerCase() === repo.toLowerCase());
+  const was = w.now;
+  if (!t) {
+    w.now = null;
+    w.before = w.ms;
+    return !!was;
+  }
+  if (was && was.since !== t.since) w.before = w.ms; // a new wait since the last look
+  const holder = lockNow(lock)?.repo ?? null;
+  const from = was?.since === t.since ? last : t.since;
+  const ms = Math.max(0, now - from);
+  w.ms += ms;
+  if (holder) w.holders.set(holder, (w.holders.get(holder) ?? 0) + ms);
+  w.now = { since: t.since, holder, pid: t.pid };
+  return was?.since !== t.since || was?.holder !== holder;
+}
+
+/** BL-78: why a session that only waited was stopped: "Stopped: waited 180 min for the full check (gauntlet had it for 95 of them)." */
+export function waitedTooLong(w: WaitLog): string {
+  const [most] = [...w.holders].sort((a, b) => b[1] - a[1]);
+  return `Stopped: waited ${mins(w.ms)} min for the full check${most ? ` (${most[0]} had it for ${mins(most[1])} of them)` : ''}.`;
+}
+
+/** BL-78: the window's line every 5 min while a session stands in line. */
+export const inLineLine = (repo: string, b: { letter: string | null; ids: (string | null)[] }, w: { since: number; holder: string | null }, builtMs: number, now: number) =>
+  `${repo} · ${batchText(b)} is waiting for the full check: ${w.holder ? `${w.holder} has it` : 'nobody has it right now'}, ${mins(now - w.since)} min in line. Built for ${mins(builtMs)} min. The wait does not count against the time limit.`;
+export const waitingTitle = (repo: string, b: { letter: string | null; ids: (string | null)[] }) => `Runner: ${repo} · ${b.letter ? `Batch ${b.letter}` : idText(b.ids)} · waiting for the full check`;
+
 const ROOT = resolve(import.meta.dirname, '..');
 type Repo = { folder: string; repo: string };
 const configRepos = (config: RunnerConfig): Repo[] => config.repos.map((r) => ({ folder: resolve(r.folder), repo: r.name ?? basename(resolve(r.folder)) }));
@@ -484,11 +541,26 @@ function askedIds(repo: string, t: ListTexts | null, ids: string[]): string[] {
   return ids.filter((id) => items.some((i) => i.id === id && i.blocked && asksOwner(i.blockedNote?.text)));
 }
 
+/** BL-78: another repo got the check: saved at most this often (a wait that starts or ends is saved at once). */
+const WAIT_SAVE_MS = 2 * 60_000;
+
+/** BL-78: a stopped session's check must not stay in line: nobody would read its answer. Only the process its own ticket names. */
+function stopWaiter(w: WaitLog) {
+  if (!w.now || w.now.pid === process.pid) return;
+  try {
+    process.kill(w.now.pid);
+  } catch {
+    /* it went with the session */
+  }
+}
+
 /** One batch in one new session, then checks on main that every one of its IDs shipped. */
-async function buildBatch(o: RunOptions, r: Repo, top: TopBatch, session: string, sessions: SessionModel[], state: { limit: boolean }, beat?: (lastStep: Date) => void): Promise<Shipped> {
+async function buildBatch(o: RunOptions, r: Repo, top: TopBatch, session: string, sessions: SessionModel[], state: { limit: boolean }, beat?: (lastStep: Date) => void, wait: WaitLog = newWait()): Promise<Shipped> {
   const { config, runClaude, log } = o;
   const ids = top.ids as string[];
   const timeoutMs = (config.sessionTimeoutMinutes ?? 180) * 60_000;
+  const waitLimitMs = (config.sessionWaitMinutes ?? 180) * 60_000;
+  const lock = o.fullCheckLock ?? LOCK;
   log(`${r.repo}: ${session}: starting a new session for ${batchText(top)} on ${modelText(config)}`);
   log(`${r.repo}: it is told: ${top.text}`);
   const started = Date.now();
@@ -500,14 +572,39 @@ async function buildBatch(o: RunOptions, r: Repo, top: TopBatch, session: string
   let lastSaid = started;
   let lastSave = started;
   o.title?.(buildingTitle(r.repo, top, 0));
+  // BL-78: the limits count here, not in the process: the time in line is left out of the first and has its own.
+  const stop = new AbortController();
+  let waitedOut = false;
+  let lastLook = started;
+  let lastInLine = started;
   const tick = setInterval(() => {
     const now = Date.now();
-    o.title?.(buildingTitle(r.repo, top, now - started));
-    if (now - lastSaid >= t.lineMs) {
-      lastSaid = now;
-      log(stillBuildingLine(r.repo, top, now - started, now - lastStep));
+    const wasWaiting = !!wait.now;
+    let changed = false;
+    try {
+      changed = lookAtLine(wait, r.repo, started, lastLook, now, lock);
+    } catch {
+      /* the line can't be read this time: it counts as building */
     }
-    if (!warned && now - lastStep >= t.quietMs) {
+    lastLook = now;
+    const builtMs = now - started - wait.ms;
+    if (!stop.signal.aborted && (wait.ms >= waitLimitMs || builtMs >= timeoutMs)) {
+      waitedOut = wait.ms >= waitLimitMs;
+      stop.abort();
+      return;
+    }
+    o.title?.(wait.now ? waitingTitle(r.repo, top) : buildingTitle(r.repo, top, builtMs));
+    if (now - lastSaid >= t.lineMs || !!wait.now !== wasWaiting) {
+      lastSaid = now;
+      log(wait.now ? inLineLine(r.repo, top, wait.now, builtMs, now) : stillBuildingLine(r.repo, top, builtMs, now - lastStep));
+    }
+    // a wait that starts or ends is saved at once; another repo having the check, at most every 2 min
+    if (beat && changed && (!!wait.now !== wasWaiting || now - lastSave >= WAIT_SAVE_MS)) {
+      lastSave = now;
+      beat(new Date(lastStep));
+    }
+    if (wait.now) lastInLine = now; // in line, being quiet is right: no warning
+    if (!warned && now - Math.max(lastStep, lastInLine) >= t.quietMs) {
       warned = true;
       log(quietLine(now - lastStep, timeoutMin));
     }
@@ -515,14 +612,14 @@ async function buildBatch(o: RunOptions, r: Repo, top: TopBatch, session: string
       lastSave = now;
       beat(new Date(lastStep));
     }
-  }, t.tickMs);
+  }, Math.min(t.tickMs, timeoutMs, waitLimitMs));
   const onStep = () => {
     lastStep = Date.now();
     warned = false;
   };
   let res: SessionResult;
   try {
-    res = await runClaude(r.folder, top.text, timeoutMs, onStep);
+    res = await runClaude(r.folder, top.text, timeoutMs + waitLimitMs, onStep, stop.signal);
   } catch (e) {
     return { ok: false, why: `Could not start Claude Code: ${errText(e)}` };
   } finally {
@@ -532,7 +629,8 @@ async function buildBatch(o: RunOptions, r: Repo, top: TopBatch, session: string
   const words = sessionWords(res.stdout, res.stderr);
   const model = modelUsed(config, res.stdout);
   sessions.push({ repo: r.repo, batch: batchText(top), asked: modelText(config), used: model.used, warning: model.warning });
-  log(`${r.repo}: the session ended after ${Math.round((Date.now() - started) / 60_000)} min (exit code ${res.code}, ${model.text}). It said:\n${words || '(nothing)'}`);
+  if (res.timedOut) stopWaiter(wait);
+  log(`${r.repo}: the session ended after ${Math.round((Date.now() - started) / 60_000)} min${mins(wait.ms) ? `, ${mins(wait.ms)} of them in line for the full check` : ''} (exit code ${res.code}, ${model.text}). It said:\n${words || '(nothing)'}`);
   if (model.warning) log(`${r.repo}: ${model.warning}`);
 
   const now = readLists(r.folder);
@@ -545,7 +643,7 @@ async function buildBatch(o: RunOptions, r: Repo, top: TopBatch, session: string
     state.limit = true;
     return { ok: false, check, why: 'Stopped: Claude Code says the usage limit is reached. Everything stops. Start the runner again once the limit resets.' };
   }
-  if (res.timedOut) return { ok: false, check, why: `Stopped: the session for ${batchText(top)} ran longer than ${Math.round(timeoutMs / 60_000)} min, so it was stopped.` };
+  if (res.timedOut) return { ok: false, check, why: waitedOut ? waitedTooLong(wait) : `Stopped: the session for ${batchText(top)} ran longer than ${Math.round(timeoutMs / 60_000)} min, so it was stopped.${mins(wait.ms) ? ` (Its ${mins(wait.ms)} min in line for the full check are not counted.)` : ''}` };
   if (missing.length) return { ok: false, check, asked: askedIds(r.repo, now, missing), why: `Stopped: ${idText(missing)} ${missing.length === 1 ? 'was' : 'were'} not in BUILT.md after the session; it said: ${lastWords(words)}` };
   return { ok: true, batch };
 }
@@ -963,8 +1061,19 @@ export async function runList(o: RunOptions & { list: RunList }): Promise<RunLis
     let known = readAll(given); // BL-75: the lists as last read
     const plans = siteData(known);
     const status: RunnerStatus = { state: 'running', startedAt: now(), updatedAt: now(), endedAt: null, timeoutMinutes: config.sessionTimeoutMinutes ?? 180, saveEveryMinutes: Math.max(1, Math.round(timingOf(o).saveMs / 60_000)), lines: list.entries.map((entry) => ({ entry, state: 'waiting', detail: null, guess: batchGuess(plans, entry), took: null })) };
+    const checkNow = () => {
+      try {
+        const c = lockNow(o.fullCheckLock ?? LOCK);
+        return c?.since ? { repo: c.repo, since: new Date(c.since).toISOString() } : null;
+      } catch {
+        return null;
+      }
+    };
     const report = () => {
       status.updatedAt = now();
+      const c = status.state === 'running' ? checkNow() : null; // BL-78: who has the full check
+      if (c) status.fullCheck = c;
+      else delete status.fullCheck;
       o.status?.(runnerStatusText(status));
     };
     const mark = (n: number, s: LineState, detail: string | null, took: number | null = null) => Object.assign(status.lines[n]!, { state: s, detail, took });
@@ -995,7 +1104,7 @@ export async function runList(o: RunOptions & { list: RunList }): Promise<RunLis
         asked.delete(n); // once only
         back.push(n);
         const l = status.lines[n]!;
-        for (const k of ['notBuilt', 'builtIds', 'continued'] as const) delete l[k];
+        for (const k of ['notBuilt', 'builtIds', 'continued', 'waited'] as const) delete l[k];
         Object.assign(l, { state: 'waiting', detail: null, took: null, guess: batchGuess(data, { ...e, ids: v.ids }), again: true });
         log(`${label(list.entries[n]!)}: its question was answered during the run. It is built once more at the end of this run.`);
       }
@@ -1005,11 +1114,23 @@ export async function runList(o: RunOptions & { list: RunList }): Promise<RunLis
       const name = label(e);
       const began = Date.now(); // BL-63: the minutes this line really took
       let cont = false; // BL-65: this line's session continues a cut-off one
+      const wait = newWait(); // BL-78: its time in line for the PC's full check
+      /** BL-78: the line's words about that time (ended: the session is over). */
+      const markWait = (ended = false) => {
+        const l = status.lines[n]!;
+        for (const k of ['waited', 'waitingSince', 'waitingFor'] as const) delete l[k];
+        const min = mins(ended || !wait.now ? wait.ms : wait.before);
+        if (min) l.waited = min;
+        if (ended || !wait.now) return;
+        l.waitingSince = new Date(wait.now.since).toISOString();
+        if (wait.now.holder) l.waitingFor = wait.now.holder;
+      };
       const done = (outcome: EntryOutcome, why: string, built?: BuiltBatch, folder?: FolderSkip) => {
         results[n] = { label: name, outcome, why, ...(built ? { built } : {}), ...(folder ? { folder } : {}), ...(cont ? { continued: true } : {}), ...(again ? { again: true } : {}) };
         log(`${n + 1}. ${name}: ${again ? againText(outcome) : outcome}${cont ? `, ${CONTINUED}` : ''}${why ? `: ${why}` : ''}`);
         // BL-62: a batch ended. "not reached" lines are saved with the next report (the run's end at the latest).
-        mark(n, outcome, outcome === 'built' ? (built ? newestVersion(built) : null) : outcome === 'stopped' ? lastLine(why) : why || null, outcome === 'not reached' ? null : Math.round((Date.now() - began) / 60_000));
+        mark(n, outcome, outcome === 'built' ? (built ? newestVersion(built) : null) : outcome === 'stopped' ? lastLine(why) : why || null, outcome === 'not reached' ? null : Math.round((Date.now() - began - wait.ms) / 60_000));
+        markWait(true);
         if (outcome !== 'not reached') report();
       };
       if (selfEntry(e)) {
@@ -1069,9 +1190,10 @@ export async function runList(o: RunOptions & { list: RunList }): Promise<RunLis
       // BL-66: every 10 min while it builds, the status is saved again with Claude's last step.
       const beat = (lastStep: Date) => {
         status.lastSignAt = lastStep.toISOString();
+        markWait();
         report();
       };
-      const res = await buildBatch(o, r, { letter: e.letter, ids: v.ids, text }, cont ? `entry ${n + 1}, ${CONTINUED}` : again ? `entry ${n + 1}, ${ANSWERED}` : `entry ${n + 1}`, sessions, state, beat);
+      const res = await buildBatch(o, r, { letter: e.letter, ids: v.ids, text }, cont ? `entry ${n + 1}, ${CONTINUED}` : again ? `entry ${n + 1}, ${ANSWERED}` : `entry ${n + 1}`, sessions, state, beat, wait);
       if (res.ok) done('built', versionsText(res.batch), res.batch);
       else {
         stopped.set(r.repo, name);
@@ -1211,16 +1333,26 @@ export function claudeArgs(prompt: string, permissionMode = DEFAULT_PERMISSION_M
 export const modelArgs = (c: Pick<RunnerConfig, 'model' | 'effort'>) => [...(c.model ? ['--model', c.model.trim()] : []), ...(c.effort ? ['--effort', c.effort.trim().toLowerCase()] : [])];
 
 /** Runs the configured claude program with these arguments in this folder. */
-export type ExecClaude = (args: string[], cwd: string, timeoutMs: number, onOutput?: () => void) => Promise<SessionResult>;
+export type ExecClaude = (args: string[], cwd: string, timeoutMs: number, onOutput?: () => void, stop?: AbortSignal) => Promise<SessionResult>;
 
 /** BL-66: at most this much of a session's output is kept (its end, where the answer is): a stream can be long. */
 export const KEEP_OUTPUT = 4 * 1024 * 1024;
 
+/** BL-78: stops a session and what it started (a check standing in line would go on without it). */
+function stopTree(child: ChildProcess) {
+  try {
+    if (process.platform === 'win32') execFileSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true });
+    else child.kill();
+  } catch {
+    child.kill(); // it ended already
+  }
+}
+
 export function claudeExec(config: RunnerConfig): ExecClaude {
   const [program, ...pre] = Array.isArray(config.claude) ? config.claude : [config.claude ?? findClaude()];
-  return (args, cwd, timeoutMs, onOutput) =>
+  return (args, cwd, timeoutMs, onOutput, stop) =>
     new Promise((done, fail) => {
-      const child = spawn(program!, [...pre, ...args], { cwd, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+      const child = spawn(program!, [...pre, ...args], { cwd, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, env: { ...process.env, [RUNNER_ENV]: '1' } }); // BL-77: its full check goes first
       let stdout = '';
       let stderr = '';
       let timedOut = false;
@@ -1234,10 +1366,12 @@ export function claudeExec(config: RunnerConfig): ExecClaude {
         if (stderr.length > KEEP_OUTPUT) stderr = stderr.slice(-KEEP_OUTPUT);
         onOutput?.();
       });
-      const timer = setTimeout(() => {
+      const end = () => {
         timedOut = true;
-        child.kill();
-      }, timeoutMs);
+        stopTree(child);
+      };
+      const timer = setTimeout(end, timeoutMs);
+      stop?.addEventListener('abort', end, { once: true });
       child.on('error', (e) => {
         clearTimeout(timer);
         fail(e);
@@ -1310,7 +1444,7 @@ export async function prepare(config: RunnerConfig, exec: ExecClaude, log: (line
 export function claudeRunner(config: RunnerConfig, log: (line: string) => void, exec: ExecClaude = claudeExec(config)): RunClaude {
   const program = Array.isArray(config.claude) ? config.claude[0] : (config.claude ?? findClaude());
   log(`Claude Code: ${program} (permission mode: ${config.permissionMode ?? DEFAULT_PERMISSION_MODE})`);
-  return (folder, prompt, timeoutMs, onStep) => exec(claudeArgs(prompt, config.permissionMode, config), folder, timeoutMs, onStep);
+  return (folder, prompt, timeoutMs, onStep, stop) => exec(claudeArgs(prompt, config.permissionMode, config), folder, timeoutMs, onStep, stop);
 }
 
 // ---- the command ----

@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { cutOffStatus, parseRunnerStatus, runnerStatusText, type RunnerStatus, type StatusLine } from '../lib/runner-status.mjs';
 import { runProgress } from '../src/runProgress';
-import { batchGuess } from '../src/runStatus';
+import { batchGuess, lifeNote, lifeSentence, lineMark, longCheckSentence } from '../src/runStatus';
 import type { Data } from '../src/types';
 
 const at = (hhmm: string) => new Date(`2026-12-17T${hhmm}:00`).toISOString(); // local time
@@ -156,5 +156,56 @@ describe('BL-65: a cut-off run on the Runner page', () => {
     const s = five();
     s.lines[2]!.continued = true;
     expect(runProgress(s, new Date(at('02:10'))).rows[2]!.words).toBe('building · 10 min so far (since 02:00) · guess 60 min · continued after a cut-off');
+  });
+});
+
+describe('standing in line for the full check (BL-78)', () => {
+  const NOW = new Date(at('02:57'));
+  const inLine = (over: Partial<StatusLine> = {}) => {
+    const s = five('building', at('02:00'));
+    s.updatedAt = at('02:50');
+    s.saveEveryMinutes = 10;
+    s.lastSignAt = at('02:23');
+    s.fullCheck = { repo: 'gauntlet', since: at('02:09') };
+    s.lines[2] = { ...s.lines[2]!, guess: 28, waited: 14, waitingSince: at('02:23'), waitingFor: 'gauntlet', ...over };
+    return s;
+  };
+
+  it('its own state: who has the check, the minutes in line and the build time; "over the guess" counts building only', () => {
+    const p = runProgress(inLine(), NOW);
+    expect(p.rows[2]).toMatchObject({ kind: 'building', inLine: true, mark: '⧗', over: false, words: 'waiting for the full check · gauntlet has it · 34 min in line · built for 9 min · guess 28 min' });
+    expect(p.rows[2]!.fill).toBeCloseTo(9 / 28);
+    expect(p.leftText).toMatch(/^About 84 min left/); // 19 + 40 + 25
+    expect(runProgress(inLine({ waited: 0, guess: 5 }), NOW).rows[2]).toMatchObject({ over: true, words: expect.stringContaining('built for 23 min · guess 5 min · over the guess by 18 min') });
+    expect(runProgress(inLine({ waitingFor: undefined }), NOW).rows[2]!.words).toContain('waiting for the full check · 34 min in line');
+  });
+
+  it('after the wait: building again, the wait said beside it; a finished batch says both', () => {
+    const s = inLine({ waited: 48 });
+    delete s.lines[2]!.waitingSince;
+    delete s.lines[2]!.waitingFor;
+    expect(runProgress(s, NOW).rows[2]).toMatchObject({ inLine: false, over: false, words: 'building · 9 min so far (since 02:00) · waited 48 min for the full check · guess 28 min' });
+    s.lines[2] = { ...s.lines[2]!, state: 'built', detail: '1.2.0', took: 9 };
+    expect(runProgress(s, NOW).rows[2]!.words).toBe('built v1.2.0 · took 9 min (guess was 28) · waited 48 min for the full check');
+  });
+
+  it('the Run list box: the mark and the sentence; the file keeps it all, and a cut-off run forgets who had the check', () => {
+    const s = inLine();
+    expect(lineMark(s, s.lines[2]!.entry, NOW)).toMatchObject({ mark: '⧗', inLine: true, building: true, text: 'waiting for the full check · gauntlet has it · 34 min in line' });
+    expect(lifeSentence(s, NOW)).toBe('gauntlet · Batch Q is waiting for the full check · gauntlet has it · 34 min in line · built for 9 min.');
+    expect(lifeNote(s)).toContain('Only one runs on the PC at a time');
+    expect(parseRunnerStatus(runnerStatusText(s))).toEqual(s);
+    const cut = parseRunnerStatus(runnerStatusText(cutOffStatus(s)!))!;
+    expect(cut.fullCheck).toBeUndefined();
+    expect(cut.lines[2]).toMatchObject({ state: 'cut off', waited: 14 });
+    // never anything but a repo's name
+    expect(runnerStatusText({ ...s, fullCheck: { repo: 'C:\\Users\\me', since: at('02:09') } })).not.toContain('Users');
+  });
+
+  it('a full check that runs longer than 30 min is named, as of the last report', () => {
+    expect(longCheckSentence(inLine(), NOW)).toBe("gauntlet's full check has been running 41 min.");
+    expect(longCheckSentence({ ...inLine(), fullCheck: { repo: 'gauntlet', since: at('02:20') } }, NOW)).toBeNull(); // 30, not longer
+    expect(longCheckSentence({ ...inLine(), state: 'ended', endedAt: at('02:55') }, NOW)).toBeNull();
+    expect(longCheckSentence(five(), NOW)).toBeNull();
   });
 });

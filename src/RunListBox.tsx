@@ -290,7 +290,7 @@ function SeeBars() {
 function RunMark({ m, stale }: { m: LineMark | null; stale: boolean }) {
   if (!m) return null;
   const text = stale && m.building ? 'building at the last report' : m.text;
-  const kind = m.building ? 'building' : m.mark === '✓' ? 'built' : m.mark === '■' ? 'stopped' : m.mark === '✗' ? 'cut-off' : 'skipped';
+  const kind = m.inLine && !stale ? 'in-line' : m.building ? 'building' : m.mark === '✓' ? 'built' : m.mark === '■' ? 'stopped' : m.mark === '✗' ? 'cut-off' : 'skipped';
   return (
     <span className={`run-mark run-mark-${kind}`} data-testid="run-mark" data-mark={kind} title={m.title}>
       {m.mark} {text}

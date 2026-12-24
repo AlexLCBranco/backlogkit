@@ -29,7 +29,15 @@ export interface StatusLine {
   notBuilt?: string[]
   /** BL-67: the same check: its IDs that are in BUILT.md. */
   builtIds?: string[]
+  /** BL-78: whole minutes its session stood in line for the PC's full check (while it stands there now: before that). */
+  waited?: number
+  /** BL-78: building: it stands in line now, since when (ISO). */
+  waitingSince?: string
+  /** BL-78: the repo that has the full check while it waits; missing = nobody has it right now. */
+  waitingFor?: string
 }
+/** BL-78: who has the PC's full check, and since when (ISO). */
+export interface FullCheckNow { repo: string; since: string }
 export interface RunnerStatus {
   state: 'running' | 'ended' | 'cut off'
   /** BL-65: a cut-off run: the time of its last report (when it was cut off). Only when state is 'cut off'. */
@@ -42,6 +50,8 @@ export interface RunnerStatus {
   saveEveryMinutes?: number
   /** BL-66: when Claude last did a step in the session being built (ISO), as of the last save; missing = an old runner. */
   lastSignAt?: string
+  /** BL-78: who had the PC's full check at the last report; missing = nobody. */
+  fullCheck?: FullCheckNow
   lines: StatusLine[]
 }
 export function scrub(text: string | null | undefined): string

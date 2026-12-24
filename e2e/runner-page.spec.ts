@@ -229,6 +229,26 @@ test.describe('The Runner page (BL-63)', () => {
     await expect(page.getByTestId('runner-how')).toContainText('The runner tells this page only when a batch starts and when it ends.');
   });
 
+  test('BL-78: standing in line for the full check: its own words and colour, never "over the guess"; a check of 41 min is named; also on the Run list', async ({ page }) => {
+    const s = running({ saveEveryMinutes: 10, updatedAt: iso('02:28'), lastSignAt: iso('02:09'), fullCheck: { repo: 'gauntlet', since: iso('01:47') } });
+    s.lines[2] = { ...s.lines[2]!, guess: 12, waitingSince: iso('02:09'), waitingFor: 'gauntlet' };
+    await site(page, () => ({ 'RUNNER_STATUS.md': runnerStatusText(s), 'RUNNER_CHECK.md': check }));
+    await page.goto('/#/run');
+    await expect(words(page).nth(2)).toHaveText('waiting for the full check · gauntlet has it · 21 min in line · built for 9 min · guess 12 min');
+    const row = page.getByTestId('runner-row').nth(2);
+    await expect(row).toHaveAttribute('data-in-line', 'true');
+    await expect(row).not.toHaveAttribute('data-over');
+    const colour = (n: number) => words(page).nth(n).evaluate((el) => getComputedStyle(el).color);
+    expect(await colour(2)).toBe('rgb(183, 155, 255)');
+    expect(await colour(3)).not.toBe('rgb(183, 155, 255)');
+    await expect(page.getByTestId('runner-life')).toContainText('alpha · Batch B is waiting for the full check · gauntlet has it · 21 min in line · built for 9 min.');
+    await expect(page.getByTestId('runner-long-check')).toContainText("gauntlet's full check has been running 41 min.");
+    if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
+    await page.goto('/#/');
+    await expect(page.getByTestId('run-mark').nth(1)).toHaveText('⧗ waiting for the full check · gauntlet has it · 21 min in line');
+    await expect(page.getByTestId('run-mark').nth(1)).toHaveAttribute('data-mark', 'in-line');
+  });
+
   test('phone width: rows stack, bars full width, no sideways scroll', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await site(page, () => ({ 'RUNNER_STATUS.md': runnerStatusText(running()) }));
