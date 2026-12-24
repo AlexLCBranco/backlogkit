@@ -49,6 +49,7 @@ Ideas only (not planned), by repo.
 - I-22 — Cup › Schedule › one team: the team's group table and its knockout path beside the list of games; owner picked the list alone for now from a mock of both (2026-12-20, chat) [why: later]
 - I-23 — Cup › History, a year's Groups page: the "Knockout rounds" strip is a tiny bracket in a half-empty box; private site only (2026-12-20, chat) [why: later]
 - I-24 — The Cup Simulator between the Final and the next Cup: every result is real, so there is nothing to pick and the page still says "pick the games to come"; ideas from chat: a "replay this Cup" mode where every game can be picked, or the sub-tab hidden until the next Cup; also its results on top are seven columns of small grey text. Owner: "the cup already fucking ended this tab in general will barely be used at all" (2026-12-20, chat) [why: later]
+- I-27 — Links to more outside sites the owner keeps open: pbpstats.com, and from his bookmarks StatDunk and RealGM NBA player stats. Owner, 2026-12-24: "these websites should have links maybe lets talk it through", then of these: "the others idk". pbpstats.com could not be opened from chat that day. Not here any more: "runthesims" (owner, same day: "is paid never mind"); NBA Nightly (CK-177, bettracker BT-210); PropsMadness and Radar NBA (statmuse-builder SM-38, SM-39); StatsHub is in CK-165 (2026-12-24) [why: decision]
 
 ## cartolakit
 
