@@ -6,11 +6,11 @@ Names, IDs, versions and times only.
 
 Run: running
 Started: 2026-12-24T14:33:35.034Z
-Updated: 2026-12-24T20:32:22.794Z
+Updated: 2026-12-24T20:32:38.654Z
 Ended: -
 Session time limit: 180 min
 Saved every: 10 min while a batch builds
-Last sign of life: 2026-12-24T20:23:35.297Z
+Last sign of life: 2026-12-24T20:32:38.654Z
 
 - rotationkit Batch A: RK-46 (guess 28 min, took 0 min) → stopped: Could not pull main: hint: Diverging branches can't be fast-forwarded, you need to either: hint: hint: git merge --no-ff hint: hint: or: hint: hint: git rebase hint: hint: Disable this message with "…
 - gauntlet Batch A: GT-118 (guess none, took 0 min) → skipped: It is not in “Will be built next” any more.
@@ -22,6 +22,6 @@ Last sign of life: 2026-12-24T20:23:35.297Z
 - bettracker Batch O: BT-212 (guess 80 min, took 50 min) [full check: waited 16 min] → built: 0.255.0
 - bettracker Batch P: BT-213 (guess 75 min, took 24 min) → built: 0.256.0
 - selfchat SC-57 (guess none, took 9 min) → built: 3.29.0
-- rotationkit Batch B: RK-47 (guess 40 min) → waiting
-- statmuse-builder Batch A: SM-38, SM-39 (guess 45 min) → waiting
+- rotationkit Batch B: RK-47 (guess 40 min) → not reached: rotationkit stopped at rotationkit · Batch A · RK-46.
+- statmuse-builder Batch A: SM-38, SM-39 (guess 45 min) → building: 2026-12-24T20:32:38.654Z
 - gauntlet Batch Q: GT-122 (guess 20 min) → waiting
