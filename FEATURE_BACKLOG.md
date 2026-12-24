@@ -9,6 +9,23 @@ results in one line). Everything automatable is tested automatically; no manual 
 
 ## Ready
 
+### BL-81 — Run list: take a whole repo off the list in one click
+**In short:** The run list gets one chip per repo with its count, and one click on it takes all of that repo's batches off the list, with an undo.
+**Batch:** A
+**Why (owner, 2026-12-24, on a run list of 21 lines, 11 of them calendarkit, each with its own Remove):** "i should have the option of taking a repos batches from the runner list easier".
+**Read in the code (Claude chat):** `src/RunListBox.tsx`: the list has "Add every batch that can be built", "Clear" (everything) and, per line, ▲ ▼ and Remove. Nothing works on one repo.
+**What:**
+1. Over the lines, one row of chips, one per repo on the list, in the list's order: "calendarkit 11 ✕ · bettracker 4 ✕ · gauntlet 3 ✕". The ✕ takes every line of that repo off in ONE save of `RUN_LIST.md`, never one save a line.
+2. Right after it a line "calendarkit: 11 batches taken off · Undo" stays until the next change to the list; Undo puts them back where each one was.
+3. A click on the chip's name (not the ✕) lights that repo's lines in the list, so he sees what would go.
+4. In "Can be built, not in the list", the same per repo the other way: "Add all of calendarkit (3)".
+5. One more button by "Clear", only when it has something to do: "Take off the 2 that can't be built" (lines that are built, gone from "Will be built next", or stopped), also one save.
+6. The sentence "If you start the runner now it builds…" follows at once, as after any change. Whatever today's rule is for changing the list while the runner runs holds for these buttons too.
+
+Claude chat's additions, not the owner's words: parts 4 and 5. Say so in the report.
+**Tests:** unit on the run-list functions: taking a repo off keeps the others' order; Undo restores each line's place; the can't-be-built set. e2e: a list with three repos: ✕ on one, its lines are gone in one save and the count line is right; Undo brings them back; "Add all of …" adds only that repo's.
+**Estimate:** build ~40 min · suite ~5 min
+
 ## Held (needs the owner's "go"; never built from "build the backlog")
 
 ### BL-56 — BacklogKit shows what the build runner's last run did
