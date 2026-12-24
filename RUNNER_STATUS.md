@@ -4,39 +4,24 @@ What the build runner on the PC last reported. The runner writes this file (when
 every 10 min while a batch builds, when a batch ends, when the run ends); BacklogKit shows it in the Run list box.
 Names, IDs, versions and times only.
 
-Run: ended
-Started: 2026-12-24T02:38:58.862Z
-Updated: 2026-12-24T14:16:45.605Z
-Ended: 2026-12-24T14:16:45.605Z
+Run: running
+Started: 2026-12-24T14:33:35.034Z
+Updated: 2026-12-24T14:33:35.034Z
+Ended: -
 Session time limit: 180 min
 Saved every: 10 min while a batch builds
-Last sign of life: 2026-12-24T14:06:53.824Z
+Full check: calendarkit since 2026-12-24T14:33:20.558Z
 
-- rotationkit Batch A: RK-46 (guess 28 min, took 0 min) → stopped: Could not pull main: hint: Diverging branches can't be fast-forwarded, you need to either: hint: hint: git merge --no-ff hint: hint: or: hint: hint: git rebase hint: hint: Disable this message with "…
-- gauntlet Batch A: GT-118 (guess none, took 0 min) → skipped: It is not in “Will be built next” any more.
-- gauntlet Batch I: GT-102 (guess none, took 74 min) → built
-- gauntlet Batch J: GT-105 (guess 40 min, took 75 min) → built
-- gauntlet Batch K: GT-107, GT-108, GT-109 (guess 90 min, took 88 min) → built
-- gauntlet Batch N: GT-114, GT-115, GT-116, GT-117 (guess 103 min, took 78 min) → built
-- bettracker Batch H: BT-187, BT-188, BT-189 (guess 108 min, took 24 min) → built: 0.241.1
-- bettracker Batch I: BT-190, BT-191, BT-192 (guess 123 min, took 21 min) → built: 0.243.0
-- bettracker Batch J: BT-193, BT-194 (guess 63 min, took 24 min) → built: 0.245.0
-- bettracker Batch K: BT-195, BT-196 (guess 125 min, took 26 min) → built: 0.247.0
-- footykit Batch A: FK-143 (guess 80 min, took 31 min) → built: 0.151.0
-- calendarkit Batch M: CK-150, CK-151 (guess none, took 0 min) → stopped: Could not pull main: hint: Diverging branches can't be fast-forwarded, you need to either: hint: hint: git merge --no-ff hint: hint: or: hint: hint: git rebase hint: hint: Disable this message with "…
-- calendarkit Batch N: CK-152 (guess none) → not reached: calendarkit stopped at calendarkit · Batch M · CK-150, CK-151.
-- calendarkit Batch O: CK-153, CK-154 (guess none) → not reached: calendarkit stopped at calendarkit · Batch M · CK-150, CK-151.
-- calendarkit Batch P: CK-155 (guess none) → not reached: calendarkit stopped at calendarkit · Batch M · CK-150, CK-151.
-- calendarkit Batch Q: CK-156, CK-157, CK-158 (guess none) → not reached: calendarkit stopped at calendarkit · Batch M · CK-150, CK-151.
-- calendarkit Batch R: CK-159, CK-160 (guess none) → not reached: calendarkit stopped at calendarkit · Batch M · CK-150, CK-151.
-- calendarkit Batch S: CK-161, CK-162 (guess none) → not reached: calendarkit stopped at calendarkit · Batch M · CK-150, CK-151.
-- calendarkit Batch T: CK-163, CK-164 (guess none) → not reached: calendarkit stopped at calendarkit · Batch M · CK-150, CK-151.
-- calendarkit Batch U: CK-165, CK-166 (guess none) → not reached: calendarkit stopped at calendarkit · Batch M · CK-150, CK-151.
-- calendarkit Batch V: CK-167 (guess none) → not reached: calendarkit stopped at calendarkit · Batch M · CK-150, CK-151.
-- calendarkit Batch W: CK-168 (guess none) → not reached: calendarkit stopped at calendarkit · Batch M · CK-150, CK-151.
-- calendarkit Batch X: CK-169 (guess none) → not reached: calendarkit stopped at calendarkit · Batch M · CK-150, CK-151.
-- calendarkit Batch Y: CK-170, CK-171 (guess 55 min) → not reached: calendarkit stopped at calendarkit · Batch M · CK-150, CK-151.
-- calendarkit Batch Z: CK-172, CK-173 (guess 65 min) → not reached: calendarkit stopped at calendarkit · Batch M · CK-150, CK-151.
-- gauntlet Batch L: GT-111 (guess 88 min, took 61 min) → built
-- gauntlet Batch O: GT-119 (guess 35 min, took 65 min) → built
-- gauntlet Batch P: GT-120, GT-121 (guess 178 min, took 130 min) → built
+- rotationkit Batch A: RK-46 (guess 28 min) → waiting
+- gauntlet Batch A: GT-118 (guess none) → waiting
+- bettracker Batch F: BT-184, BT-185 (guess 60 min) → waiting
+- bettracker Batch G: BT-197 (guess 100 min) → waiting
+- bettracker Batch L: BT-207, BT-208 (guess 160 min) → waiting
+- bettracker Batch M: BT-209 (guess 130 min) → waiting
+- bettracker Batch N: BT-211 (guess 40 min) → waiting
+- bettracker Batch O: BT-212 (guess 80 min) → waiting
+- bettracker Batch P: BT-213 (guess 75 min) → waiting
+- selfchat SC-57 (guess none) → waiting
+- rotationkit Batch B: RK-47 (guess 40 min) → waiting
+- statmuse-builder Batch A: SM-38, SM-39 (guess 45 min) → waiting
+- gauntlet Batch Q: GT-122 (guess 20 min) → waiting
