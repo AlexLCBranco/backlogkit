@@ -5,7 +5,6 @@ Picked in BacklogKit ("Will be built next" → Run list). The site writes this f
 
 - rotationkit Batch A: RK-46
 - gauntlet Batch A: GT-118
-- calendarkit Batch V: CK-167
 - calendarkit Batch W: CK-168
 - calendarkit Batch X: CK-169
 - calendarkit Batch Y: CK-170, CK-171
