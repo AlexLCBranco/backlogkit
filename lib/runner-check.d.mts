@@ -1,5 +1,6 @@
 export const RUNNER_CHECK: string
 export const MAX_FILES: number
+export function safeFile(line: string): string
 export type NotReady = 'no-config' | 'missing' | 'branch' | 'dirty' | 'not-git'
 export const NOT_READY: Record<NotReady, string>
 export type ModelState = 'accepted' | 'refused' | 'unchecked' | 'default'

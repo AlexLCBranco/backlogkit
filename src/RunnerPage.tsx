@@ -10,7 +10,7 @@ import { StartButton } from './RunListBox';
 import { CopyButton } from './CopyButton';
 import { ItemsButton, ItemsPanel, useOpenItems } from './ItemsInfo';
 import { INSTALL_COMMAND, START_HOW } from './pcCheck';
-import type { StatusLine } from '../lib/runner-status.mjs';
+import { leftBehind, type StatusLine } from '../lib/runner-status.mjs';
 import { builtSentence, goToCard, LAST_WORDS, lastWords, NO_QUESTION, runnerRowId, stopNeeds, WAITING_ANSWER } from './runnerStop';
 
 export const RUNNER_NEVER = 'The runner has not run yet.';
@@ -46,9 +46,22 @@ function StopDetails({ line, data }: { line: StatusLine; data: Data }) {
   const built = builtSentence(line);
   const needs = stopNeeds(data, line);
   const said = lastWords(line.detail);
-  if (!built && !said) return null;
+  const left = leftBehind(line.entry, line.left);
+  if (!built && !said && !left) return null;
   return (
     <div className="runner-stop" data-testid="runner-stop">
+      {/* BL-80: what is finished on the PC but not on GitHub, with the sentence that finishes it. */}
+      {left && (
+        <div className="runner-stop-left" data-testid="runner-stop-left">
+          <p>
+            {left.text} To finish: open Claude Code in {line.entry.repo} and say <q data-testid="runner-stop-say">{left.say}</q> <CopyButton text={left.say} label={`Copy what to say in ${line.entry.repo}`} />
+          </p>
+          {line.left?.files?.map((f, i) => (
+            <code key={i} className="run-pc-file" data-testid="runner-stop-file">{f}</code>
+          ))}
+          {!!line.left?.more && <span className="muted">and {line.left.more} more</span>}
+        </div>
+      )}
       {built && <p className="runner-stop-built" data-testid="runner-stop-built">{built}</p>}
       {needs.map((n) => (
         <p key={n.id} className="runner-stop-need" data-testid="runner-stop-need" data-id={n.id}>

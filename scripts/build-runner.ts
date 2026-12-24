@@ -63,6 +63,10 @@
 //
 // BL-79: a second look. A repo skipped because its folder was not ready (changes not committed, not on main) is looked at once
 // more after everything else: ready now → its entries are built as usual, in list order; else the skip stands.
+//
+// BL-80: when a session ends without shipping, the runner looks at what it left in the folder: commits not pushed, which
+// of the batch's IDs are in BUILT.md there, files not committed. The batch's line says so, with the sentence to paste that
+// finishes it. The runner never pushes a repo's code itself.
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, openSync, closeSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync, writeSync } from 'node:fs';
 import { uptime } from 'node:os';
@@ -76,7 +80,7 @@ import { SELF_REFUSAL, SELF_REPO, entryLabel, pageBatches, runEntryView } from '
 import { batchGuess } from '../src/runStatus';
 import { RUN_LIST, parseRunList, type RunList, type RunEntry } from '../lib/run-list.mjs';
 import { MAX_FILES, NOT_READY, RUNNER_CHECK, runnerCheckText, type CheckInput, type RepoState } from '../lib/runner-check.mjs';
-import { ANSWERED, CONTINUED, LATE, RUNNER_STATUS, SAVE_EVERY_MINUTES, cutOffLine, cutOffStatus, parseRunnerStatus, runnerStatusText, type LineState, type RunnerStatus } from '../lib/runner-status.mjs';
+import { ANSWERED, CONTINUED, LATE, RUNNER_STATUS, SAVE_EVERY_MINUTES, cutOffLine, cutOffStatus, leftSentence, parseRunnerStatus, runnerStatusText, type Left, type LineState, type RunnerStatus } from '../lib/runner-status.mjs';
 import { LOCK, RUNNER_ENV, lockNow, queueNow, queueOf } from './full-check.mjs';
 import { runEntryKey } from '../lib/run-list.mjs';
 import { STATE_BRANCH, STATE_VERCEL_JSON } from '../lib/state-branch.mjs';
@@ -333,13 +337,43 @@ export function readRunList(root: string): RunList | null {
   return parseRunList(gitShow(root, RUN_LIST, STATE_BRANCH));
 }
 
+/** BL-64: the changed files, as `git status --porcelain` gives them (not trimmed: the first column can be a space). */
+const changedFiles = (folder: string) => execFileSync('git', ['-C', folder, 'status', '--porcelain'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).split(/\r?\n/).filter((l) => l.trim());
+
+/** BL-80: at most this many commits are named in the window. */
+export const MAX_COMMITS = 5;
+/** BL-80: what a session left in its folder that is not on main (fetched just before); null = nothing, or it can't be read. */
+export function leftOnPc(folder: string, ids: string[]): { left: Left; commits: string[] } | null {
+  try {
+    const commits = git(folder, ['log', '--format=%s', 'origin/main..HEAD']).split(/\r?\n/).filter(Boolean);
+    const files = changedFiles(folder);
+    if (!commits.length && !files.length) return null;
+    let there: string | null = null;
+    try {
+      there = git(folder, ['show', 'HEAD:BUILT.md']);
+    } catch {
+      /* no BUILT.md */
+    }
+    const [here, main] = [builtVersions(there), builtVersions(gitShow(folder, 'BUILT.md'))];
+    return { left: { commits: commits.length, ids: ids.filter((i) => here.has(i) && !main.has(i)), ...(files.length ? { files } : {}) }, commits };
+  } catch {
+    return null;
+  }
+}
+/** BL-80: the window's and the summary's lines about it: the sentence, the commits' first lines, the changed files. */
+export const leftLines = (e: RunEntry, l: { left: Left; commits: string[] }): string[] => [
+  leftSentence(e, l.left)!,
+  ...l.commits.slice(0, MAX_COMMITS).map((c) => `  not pushed: ${c}`),
+  ...(l.commits.length > MAX_COMMITS ? [`  and ${l.commits.length - MAX_COMMITS} more`] : []),
+  ...fileList(l.left.files).map((f) => (f.startsWith('and ') ? `  ${f}` : `  not committed: ${f}`)),
+];
+
 /** BL-58: why a real run would not build in this folder: the reason's key (for RUNNER_CHECK.md) and the window's sentence; null = fine. */
 export function folderState(folder: string): { state: 'branch' | 'dirty' | 'not-git'; text: string; files?: string[] } | null {
   try {
     const branch = git(folder, ['rev-parse', '--abbrev-ref', 'HEAD']);
     if (branch !== 'main') return { state: 'branch', text: `The folder is on branch "${branch}", not main. Switch it to main and start again.` };
-    // BL-64: the changed files, as `git status --porcelain` gives them (not trimmed: the first column can be a space).
-    const files = execFileSync('git', ['-C', folder, 'status', '--porcelain'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).split(/\r?\n/).filter((l) => l.trim());
+    const files = changedFiles(folder);
     if (files.length) return { state: 'dirty', text: 'The folder has changes that are not committed. Commit or remove them and start again.', files };
     return null;
   } catch (e) {
@@ -535,7 +569,7 @@ function readAll(repos: Repo[]): Map<string, ListTexts> {
 /** BL-67: after a session, each ID of the batch checked against BUILT.md (left out when no session ran). */
 type Checked = { notBuilt: string[]; builtIds: string[] };
 /** asked: BL-75, the IDs it did not build whose Blocked note now asks the owner something (left out: it stopped for another reason). */
-type Shipped = { ok: true; batch: BuiltBatch } | { ok: false; why: string; check?: Checked; asked?: string[] };
+type Shipped = { ok: true; batch: BuiltBatch } | { ok: false; why: string; check?: Checked; asked?: string[]; /** BL-80 */ left?: { left: Left; commits: string[] } };
 
 /** BL-75: which of these IDs are planned with a Blocked note that asks the owner something. */
 function askedIds(repo: string, t: ListTexts | null, ids: string[]): string[] {
@@ -642,12 +676,14 @@ async function buildBatch(o: RunOptions, r: Repo, top: TopBatch, session: string
   const batch: BuiltBatch = { letter: top.letter, items: ids.map((id) => ({ id, version: after.get(id) ?? null })) };
   if (!missing.length) log(`${r.repo}: ${batchText(top)} shipped.`);
   const check: Checked = { notBuilt: missing, builtIds: ids.filter((i) => after.has(i)) };
+  const found = missing.length || res.timedOut ? leftOnPc(r.folder, ids) : null;
+  const left = found ? { left: found } : {};
   if (saysLimit(words)) {
     state.limit = true;
-    return { ok: false, check, why: 'Stopped: Claude Code says the usage limit is reached. Everything stops. Start the runner again once the limit resets.' };
+    return { ok: false, check, ...left, why: 'Stopped: Claude Code says the usage limit is reached. Everything stops. Start the runner again once the limit resets.' };
   }
-  if (res.timedOut) return { ok: false, check, why: waitedOut ? waitedTooLong(wait) : `Stopped: the session for ${batchText(top)} ran longer than ${Math.round(timeoutMs / 60_000)} min, so it was stopped.${mins(wait.ms) ? ` (Its ${mins(wait.ms)} min in line for the full check are not counted.)` : ''}` };
-  if (missing.length) return { ok: false, check, asked: askedIds(r.repo, now, missing), why: `Stopped: ${idText(missing)} ${missing.length === 1 ? 'was' : 'were'} not in BUILT.md after the session; it said: ${lastWords(words)}` };
+  if (res.timedOut) return { ok: false, check, ...left, why: waitedOut ? waitedTooLong(wait) : `Stopped: the session for ${batchText(top)} ran longer than ${Math.round(timeoutMs / 60_000)} min, so it was stopped.${mins(wait.ms) ? ` (Its ${mins(wait.ms)} min in line for the full check are not counted.)` : ''}` };
+  if (missing.length) return { ok: false, check, ...left, asked: askedIds(r.repo, now, missing), why: `Stopped: ${idText(missing)} ${missing.length === 1 ? 'was' : 'were'} not in BUILT.md after the session; it said: ${lastWords(words)}` };
   return { ok: true, batch };
 }
 
@@ -699,7 +735,7 @@ export async function runAll(o: RunOptions): Promise<RepoSummary[]> {
         if (res.ok) sum.built.push(res.batch);
         else {
           if (state.limit) sum.limit = true;
-          return stop(res.why);
+          return stop([res.why, ...(res.left ? leftLines({ repo, letter: top.letter, ids }, res.left) : [])].join('\n  '));
         }
       }
     } finally {
@@ -734,7 +770,7 @@ export const RUN_LIST_UNREAD = 'Could not read the run list from GitHub (git fet
 
 export type EntryOutcome = 'built' | 'skipped' | 'stopped' | 'not reached';
 /** folder: BL-64, set when the entry was skipped because its repo's folder is not ready. again: BL-75, its question was answered during the run. late: BL-79, skipped at first, its folder was ready at the end. */
-export interface EntryResult { label: string; outcome: EntryOutcome; why: string; built?: BuiltBatch; folder?: FolderSkip; continued?: boolean; again?: boolean; late?: boolean }
+export interface EntryResult { label: string; outcome: EntryOutcome; why: string; built?: BuiltBatch; folder?: FolderSkip; continued?: boolean; again?: boolean; late?: boolean; /** BL-80: what it left on the PC, line by line. */ left?: string[] }
 /** folders: BL-64, the listed repos skipped for their folder, in list order. cutOff: BL-65, what the run did about a cut-off run. */
 export interface RunListResult { entries: EntryResult[]; sessions: SessionModel[]; started: boolean; folders?: FolderSkip[]; cutOff?: string }
 
@@ -1111,7 +1147,7 @@ export async function runList(o: RunOptions & { list: RunList }): Promise<RunLis
         asked.delete(n); // once only
         back.push(n);
         const l = status.lines[n]!;
-        for (const k of ['notBuilt', 'builtIds', 'continued', 'waited'] as const) delete l[k];
+        for (const k of ['notBuilt', 'builtIds', 'continued', 'waited', 'left'] as const) delete l[k];
         Object.assign(l, { state: 'waiting', detail: null, took: null, guess: batchGuess(data, { ...e, ids: v.ids }), again: true });
         log(`${label(list.entries[n]!)}: its question was answered during the run. It is built once more at the end of this run.`);
       }
@@ -1206,7 +1242,12 @@ export async function runList(o: RunOptions & { list: RunList }): Promise<RunLis
         stopped.set(r.repo, name);
         if (res.check) Object.assign(status.lines[n]!, res.check); // BL-67: which IDs are in BUILT.md, which are not
         if (!again && res.asked?.length) asked.set(n, res.asked); // BL-75
+        if (res.left) status.lines[n]!.left = res.left.left; // BL-80
         done('stopped', res.why);
+        if (res.left) {
+          results[n]!.left = leftLines({ ...e, repo: r.repo, ids: v.ids }, res.left);
+          for (const l of results[n]!.left!) log(l);
+        }
       }
       lookForAnswers(); // BL-75: a batch ended
     };
@@ -1261,7 +1302,7 @@ export function runListSummary(r: RunListResult): string {
   const line = (e: EntryResult, n: number) =>
     e.folder
       ? [`  ${n + 1}. ${e.label}: skipped: ${e.why}`, ...fileList(e.folder.files).map((l) => `       ${l}`)]
-      : [`  ${n + 1}. ${e.label}: ${outcomeText(e)}${e.continued ? `, ${CONTINUED}` : ''}${e.why ? ` (${e.why.replace(/\.$/, '')})` : ''}`];
+      : [`  ${n + 1}. ${e.label}: ${outcomeText(e)}${e.continued ? `, ${CONTINUED}` : ''}${e.why ? ` (${e.why.replace(/\.$/, '')})` : ''}`, ...(e.left ?? []).map((l) => `       ${l}`)];
   const fix = whatToDo(r);
   // BL-65: what the run did about a cut-off run, under the heading.
   return [r.started || !r.folders?.length ? 'Run list' : 'Run list: Nothing started.', ...(r.cutOff ? [r.cutOff] : []), ...r.entries.flatMap(line), ...(fix ? [fix] : [])].join('\n');

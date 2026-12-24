@@ -20,7 +20,7 @@ import { lookAtLine, newWait } from '../scripts/build-runner';
 import { answerBlocked } from '../lib/moves.mjs';
 import { cutOffStatus, runnerStatusText, type RunnerStatus } from '../lib/runner-status.mjs';
 import { parseRunnerCheck, runnerCheckText } from '../lib/runner-check.mjs';
-import { parseRunnerStatus, scrub } from '../lib/runner-status.mjs';
+import { leftSentence, parseRunnerStatus, scrub } from '../lib/runner-status.mjs';
 import { checkModel, claudeArgs, claudeExec, claudeRunner, dryRun, modelName, modelSummary, modelText, prepare, sameModel, lastWords, readConfig, runAll, saysLimit, sessionWords, summaryText, topBatch, type RunnerConfig } from '../scripts/build-runner';
 
 const STUB = resolve(__dirname, 'build-runner-stub.mjs');
@@ -1480,4 +1480,81 @@ describe('build runner: a second look at skipped folders (BL-79)', () => {
     expect(lines.filter((l) => l.includes('looked again'))).toEqual(['beta: looked again at the end: its folder is still not ready, so it stays skipped.']);
     expect(runListSummary(res)).toContain('What to do: beta: switch its folder to main. gamma: add its folder');
   }, 120_000);
+});
+
+describe('build runner: a stopped batch says what is finished but not pushed (BL-80)', () => {
+  /** One session that does `work` in the folder and then is stopped (or just ends). */
+  const go = async (work: (folder: string) => void, timedOut = true) => {
+    const a = makeRepo('alpha', backlogOf(item('AL-1', 'A'), item('AL-2', 'B')));
+    const texts: string[] = [];
+    const lines: string[] = [];
+    const res = await runList({
+      config: { repos: [{ folder: a }] },
+      log: (l) => lines.push(l),
+      list: parseRunList('- alpha Batch A: AL-1\n'),
+      status: (t) => texts.push(t),
+      runClaude: async (folder) => {
+        work(folder);
+        return { code: null, stdout: '', stderr: '', timedOut };
+      },
+    });
+    return { a, res, lines, sum: runListSummary(res), text: texts.at(-1)!, line: parseRunnerStatus(texts.at(-1)!)!.lines[0]! };
+  };
+  const commit = (f: string, message: string) => {
+    git(f, 'add', '-A');
+    git(f, 'commit', '-qm', message);
+  };
+  const SAY = "AL-1 is committed on this PC but not pushed (2 commits). To finish: open Claude Code in alpha and say 'AL-1 is committed locally but not pushed. Run the full check and push.'";
+
+  it('stopped with 2 commits not pushed and its ID in BUILT.md there: says so, with the sentence to paste; nothing is pushed', async () => {
+    const { a, res, lines, sum, text, line } = await go((f) => {
+      writeFileSync(join(f, 'BUILT.md'), '# Built\n\n## 2026-12-23\n- AL-1 — Thing (v1.1.0)\n');
+      commit(f, 'AL-1: the secret thing');
+      writeFileSync(join(f, 'x.txt'), 'x');
+      commit(f, 'Fix one phone test');
+    });
+    expect(res.entries[0]!.outcome).toBe('stopped');
+    expect(line.left).toEqual({ commits: 2, ids: ['AL-1'] });
+    expect(leftSentence(line.entry, line.left)).toBe(SAY);
+    expect(lines).toContain(SAY);
+    expect(lines).toContain('  not pushed: Fix one phone test');
+    expect(sum).toContain(SAY);
+    expect(text).toContain('\n  not pushed: 2 commits; finished: AL-1\n');
+    expect(text).not.toContain('secret'); // the file is public: never a commit's words
+    expect(git(a, 'rev-list', '--count', 'origin/main..main')).toBe('2');
+  }, 60_000);
+
+  it('stopped with nothing committed and nothing changed: no such line', async () => {
+    const { res, sum, line, text } = await go(() => {});
+    expect(res.entries[0]!.left).toBeUndefined();
+    expect(line.left).toBeUndefined();
+    expect(sum + text).not.toMatch(/To finish|not pushed/);
+  }, 60_000);
+
+  it('stopped with files not committed: says so and names 15 at most; also when the session just ended', async () => {
+    const { lines, text, line } = await go((f) => {
+      for (let i = 1; i <= 17; i++) writeFileSync(join(f, `f${String(i).padStart(2, '0')}.txt`), 'x');
+    }, false);
+    expect(lines).toContain("17 changed files on this PC are not committed. To finish: open Claude Code in alpha and say 'Batch A (AL-1) stopped half way. Some changed files are not committed: read them first. Finish the batch, run the full check and push.'");
+    expect(lines).toContain('  not committed: ?? f15.txt');
+    expect(lines).not.toContain('  not committed: ?? f16.txt');
+    expect(lines).toContain('  and 2 more');
+    expect(text).toContain('  changed: ?? f15.txt\n  and 2 more\n');
+    expect(line.left).toMatchObject({ commits: 0, ids: [], more: 2 });
+    expect(line.left!.files).toHaveLength(15);
+    expect(leftSentence(line.entry, line.left)).toContain('17 changed files on this PC');
+  }, 60_000);
+
+  it('6 commits, none finishing an item, and a changed file: 5 are named, and both are said', async () => {
+    const { lines } = await go((f) => {
+      for (let i = 1; i <= 6; i++) {
+        writeFileSync(join(f, 'x.txt'), String(i));
+        commit(f, `step ${i}`);
+      }
+      writeFileSync(join(f, 'x.txt'), 'more');
+    });
+    expect(lines).toContain("6 commits on this PC are not pushed. No item of this batch is finished in them. 1 changed file is not committed. To finish: open Claude Code in alpha and say 'Batch A (AL-1) stopped half way. 6 commits are not pushed. Some changed files are not committed: read them first. Finish the batch, run the full check and push.'");
+    expect(lines.filter((l) => l.startsWith('  not pushed: step'))).toHaveLength(5);
+    expect(lines).toContain('  and 1 more');
+  }, 60_000);
 });

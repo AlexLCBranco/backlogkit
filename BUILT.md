@@ -5,7 +5,9 @@ New entries name their backlog ID (see CLAUDE.md, "Feature backlog, built list a
 Suite time: last ~8.8 min (2026-12-23) · longest ~8.8 min (2026-12-23)
 
 ## 2026-12-23
-- BL-79 — A repo skipped for uncommitted changes is tried again at the end of the run (v1.71.0) (took 1 min)
+- BL-80 — A stopped batch says what is finished but not pushed (v1.72.0) (took 12 min)
+  When the runner stops a batch, its line says what is left on the PC (“RK-46 is committed on this PC but not pushed (2 commits)”), names the files that are not committed, and gives the one sentence to paste that finishes it, with a copy button on the Runner page.
+- BL-79 — A repo skipped for uncommitted changes is tried again at the end of the run (v1.71.0) (took 11 min)
   If the runner skips a repo because its folder has changes that are not committed (or is not on main), it looks again once after everything else and builds it if it is ready (“Skipped at first · folder was ready at the end · built”); before a run, the Run list box says “gauntlet: changes not committed, the runner will skip it and look again at the end”.
 - BL-78 — Waiting for the full check does not count against the time limit, and BacklogKit says "waiting" (v1.70.0) (took 16 min)
   A batch that only stands in line for its big final check now says “waiting for the full check · gauntlet has it · 34 min in line · built for 9 min” in its own colour; that wait no longer gets it stopped at 180 min (only 180 min of waiting does, and it says so), and a check that runs longer than 30 min is named on the Runner page.

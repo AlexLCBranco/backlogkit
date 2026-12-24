@@ -1,7 +1,7 @@
 // BL-62: what the Run list box says about the build runner's run, from RUNNER_STATUS.md (the runner writes it at four
 // moments: a run starts, a batch starts, a batch ends, the run ends). The page can't watch the PC: it always says
 // "last report <time>", never "live", and a "running" report that is too old turns into "no word since". Pure functions.
-import { ANSWERED, CONTINUED, LATE, type RunnerStatus, type StatusLine } from '../lib/runner-status.mjs';
+import { ANSWERED, CONTINUED, LATE, leftBehind, leftSentence, type RunnerStatus, type StatusLine } from '../lib/runner-status.mjs';
 import { runEntryKey, type RunEntry } from '../lib/run-list.mjs';
 import type { Data } from './types';
 import { builtSentence, LAST_WORDS, lastWords, stopSentence } from './runnerStop';
@@ -172,7 +172,8 @@ export function lineMark(s: RunnerStatus, e: RunEntry, now = new Date()): LineMa
     // BL-67: never a bare "stopped": whether the runner went on, and which IDs were not built.
     const said = lastWords(l.detail);
     const built = builtSentence(l);
-    return { mark: '■', text: `${stopSentence(s, l)}${cont}`, title: [built, said && `${LAST_WORDS}: ${said.text}`].filter(Boolean).join(' ') || 'This batch stopped', done: true, building: false };
+    const left = leftBehind(l.entry, l.left); // BL-80
+    return { mark: '■', text: `${stopSentence(s, l)}${cont}${left ? ` · ${left.short}` : ''}`, title: [leftSentence(l.entry, l.left), built, said && `${LAST_WORDS}: ${said.text}`].filter(Boolean).join(' ') || 'This batch stopped', done: true, building: false };
   }
   if (l.state === 'cut off') return { mark: '✗', text: 'cut off', title: 'The run was cut off while this was being built (the PC went off or the runner was closed). Start the runner to go on: it builds this again first.', done: false, building: false };
   if (l.state === 'skipped') return { mark: '–', text: `${back}skipped`, title: l.detail ? `Skipped: ${l.detail}` : 'Skipped', done: true, building: false };

@@ -605,6 +605,8 @@ button.run-add.is-on { color: var(--ok); }
 /* BL-67: under a stopped row: not built IDs, what waits on you, the last words (folded) */
 .runner-stop { grid-column: 2 / -1; display: grid; gap: 4px; font-size: 13px; }
 .runner-stop p { margin: 0; }
+.runner-stop-left { display: grid; gap: 2px; justify-items: start; color: var(--warn); }
+.runner-stop-left q { color: var(--text); }
 .runner-stop-built { color: var(--text); }
 .runner-stop-q { color: var(--text); font-style: italic; }
 .runner-stop-words summary { cursor: pointer; color: var(--muted); }

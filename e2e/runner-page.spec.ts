@@ -249,6 +249,24 @@ test.describe('The Runner page (BL-63)', () => {
     await expect(page.getByTestId('run-mark').nth(1)).toHaveAttribute('data-mark', 'in-line');
   });
 
+  test('BL-80: a stopped batch with work left on the PC: what is finished, the sentence to copy, the files; the Run list says it too', async ({ page, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    const s = running();
+    s.lines[2] = { ...s.lines[2]!, state: 'stopped', detail: 'Stopped: too long.', took: 180, notBuilt: ['AL-4'], builtIds: [], left: { commits: 2, ids: ['AL-4'], files: ['?? notes.txt'] } };
+    await site(page, () => ({ 'RUNNER_STATUS.md': runnerStatusText(s), 'RUNNER_CHECK.md': check }));
+    await page.goto('/#/run');
+    const say = 'AL-4 is committed locally but not pushed. Some changed files are not committed: read them first. Run the full check and push.';
+    await expect(page.getByTestId('runner-stop-left')).toContainText('AL-4 is committed on this PC but not pushed (2 commits). 1 changed file is not committed. To finish: open Claude Code in alpha and say');
+    await expect(page.getByTestId('runner-stop-say')).toHaveText(say);
+    await expect(page.getByTestId('runner-stop-file')).toHaveText(['?? notes.txt']);
+    await expect(page.getByTestId('runner-stop-need')).toHaveCount(0); // it waits for the push, not for an answer
+    if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
+    await page.getByRole('button', { name: 'Copy what to say in alpha' }).click();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(say);
+    await page.goto('/#/');
+    await expect(page.getByTestId('run-mark').nth(1)).toContainText('AL-4 is committed on this PC but not pushed');
+  });
+
   test('phone width: rows stack, bars full width, no sideways scroll', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await site(page, () => ({ 'RUNNER_STATUS.md': runnerStatusText(running()) }));

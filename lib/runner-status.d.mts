@@ -33,6 +33,8 @@ export interface StatusLine {
   notBuilt?: string[]
   /** BL-67: the same check: its IDs that are in BUILT.md. */
   builtIds?: string[]
+  /** BL-80: a stopped batch: the work it left on the PC; missing = none, or an old file. */
+  left?: Left
   /** BL-78: whole minutes its session stood in line for the PC's full check (while it stands there now: before that). */
   waited?: number
   /** BL-78: building: it stands in line now, since when (ISO). */
@@ -40,6 +42,10 @@ export interface StatusLine {
   /** BL-78: the repo that has the full check while it waits; missing = nobody has it right now. */
   waitingFor?: string
 }
+/** BL-80: what a stopped batch left on the PC: commits not pushed, its IDs in BUILT.md there, changed files (git status lines; more: how many are not listed). */
+export interface Left { commits: number; ids: string[]; files?: string[]; more?: number }
+export function leftBehind(entry: RunEntry, left: Left | null | undefined): { short: string; text: string; say: string } | null
+export function leftSentence(entry: RunEntry, left: Left | null | undefined): string | null
 /** BL-78: who has the PC's full check, and since when (ISO). */
 export interface FullCheckNow { repo: string; since: string }
 export interface RunnerStatus {

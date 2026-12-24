@@ -72,7 +72,8 @@ export function stopNeeds(data: Pick<Data, 'projects'>, l: StatusLine): StopNeed
   const repo = p?.repo ?? l.entry.repo;
   const report = p?.github?.url ? `${p.github.url}/blob/${p.github.defaultBranch ?? 'main'}/REPORTS.md` : null;
   const items = (p?.planned ?? []).flatMap((s) => s.items);
-  return (l.notBuilt ?? []).map((id) => {
+  // BL-80: an item that is finished on the PC waits for the push, not for an answer
+  return (l.notBuilt ?? []).filter((id) => !l.left?.ids.includes(id)).map((id) => {
     const i = items.find((x) => x.id === id);
     const note = i?.blocked ? i.blockedNote?.text : null;
     if (note && asksOwner(note)) return { id, question: askLines(note).questions.join(' '), card: stuckCardId(repo, id), report };

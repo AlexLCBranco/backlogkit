@@ -9,17 +9,6 @@ results in one line). Everything automatable is tested automatically; no manual 
 
 ## Ready
 
-### BL-80 — A stopped batch says what is finished but not pushed
-**In short:** When the runner stops a batch, its line tells you if the work is already committed on the PC and only the push is missing, with the one sentence to paste to finish it.
-**Batch:** A
-
-2026-12-23: "stopped (the session for Batch A (RK-46) ran longer than 180 min)" hid that RK-46 was committed (v0.28.0) and in BUILT.md, only not pushed; the owner had to ask in Claude chat.
-
-What to build: when a session is stopped or ends without shipping, the runner compares the folder with `origin/main`: commits not pushed (their first lines, 5 at most), which of the batch's IDs are already in BUILT.md there, and whether files are changed and not committed. The batch's line in the window, in RUNNER_STATUS.md and on the site adds: "RK-46 is committed on this PC but not pushed (2 commits). To finish: open Claude Code in rotationkit and say 'RK-46 is committed locally but not pushed. Run the full check and push.'" The runner itself never pushes a repo's code.
-
-Tests (automatic, throwaway repos, stand-in claude): stopped with 2 unpushed commits and the ID in BUILT.md → that line and sentence; stopped with nothing committed → no such line; stopped with uncommitted files → says so and names them (15 at most).
-**Estimate:** build ~20–30 min · suite ~9 min
-
 ## Held (needs the owner's "go"; never built from "build the backlog")
 
 ### BL-56 — BacklogKit shows what the build runner's last run did
