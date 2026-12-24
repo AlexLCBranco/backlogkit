@@ -6,14 +6,15 @@ Names, IDs, versions and times only.
 
 Run: running
 Started: 2026-12-24T22:19:23.961Z
-Updated: 2026-12-24T22:36:33.578Z
+Updated: 2026-12-24T22:36:48.587Z
 Ended: -
 Session time limit: 180 min
 Saved every: 10 min while a batch builds
 Last sign of life: 2026-12-24T22:28:37.785Z
+Full check: statmuse-builder since 2026-12-24T22:36:33.831Z
 
 - gauntlet Batch A: GT-118 (guess none, took 0 min) → skipped: It is not in “Will be built next” any more.
-- statmuse-builder Batch A: SM-38, SM-39 (guess 45 min) [full check: waiting since 2026-12-24T22:28:43.393Z] → building: 2026-12-24T22:20:24.970Z
+- statmuse-builder Batch A: SM-38, SM-39 (guess 45 min) [full check: waited 7 min] → building: 2026-12-24T22:20:24.970Z
 - bettracker Batch H: BT-198 (guess 100 min) → waiting
 - bettracker Batch I: BT-199, BT-203, BT-210 (guess 95 min) → waiting
 - bettracker Batch J: BT-200, BT-201, BT-202, BT-205 (guess 130 min) → waiting
