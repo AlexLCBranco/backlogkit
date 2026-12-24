@@ -25,15 +25,17 @@ describe('PC line (pcLines)', () => {
     const c = check([{ repo: 'footykit', state: 'ready' }, { repo: 'selfchat', state: 'no-config' }, { repo: 'gauntlet', state: 'dirty' }]);
     expect(pcLines(c, ['footykit', 'selfchat', 'gauntlet'], now)).toEqual([
       { text: "PC not ready: selfchat: no folder in the runner's config · checked today 21:40", warn: true },
-      { text: 'PC not ready: gauntlet: the folder has changes that are not committed · checked today 21:40', warn: true },
+      { text: 'gauntlet: changes not committed, the runner will skip it and look again at the end · checked today 21:40', warn: true }, // BL-79
     ]);
+    expect(pcLines(check([{ repo: 'gauntlet', state: 'branch' }]), ['gauntlet'], now)[0]!.text).toBe('gauntlet: not on main, the runner will skip it and look again at the end · checked today 21:40');
+    expect(pcLines(check([{ repo: 'gauntlet', state: 'missing' }]), ['gauntlet'], now)[0]!.text).toMatch(/^PC not ready: gauntlet: the folder does not exist/);
   });
   it('BL-64: a not-committed folder lists its changed files (15 at most, then the count), read back from the file', () => {
     const files = Array.from({ length: 17 }, (_, i) => `?? f${i + 1}.txt`);
     const c = check([{ repo: 'gauntlet', state: 'dirty', files: [' M src/App.tsx', ...files] }]);
     const [line] = pcLines(c, ['gauntlet'], now);
-    expect(line!.text).toBe('PC not ready: gauntlet: the folder has changes that are not committed · checked today 21:40');
-    expect(line!.filesHead).toBe("The runner skips gauntlet's batches (the other repos still run) until these changed files are committed or removed:");
+    expect(line!.text).toBe('gauntlet: changes not committed, the runner will skip it and look again at the end · checked today 21:40');
+    expect(line!.filesHead).toBe('Commit or remove these changed files in gauntlet, and the runner builds it in its turn:');
     expect(line!.files).toEqual([' M src/App.tsx', ...files.slice(0, 14), 'and 3 more']);
     // a ready repo gets no file lines, and files are only written for a not-committed folder
     expect(runnerCheckText({ checkedAt: at(21).toISOString(), model: { text: 'x', state: 'default' }, listed: [], button: false, repos: [{ repo: 'a', state: 'branch', files: ['?? x'] }] })).not.toContain('changed:');

@@ -1,7 +1,7 @@
 // BL-63: the Runner page's numbers, from RUNNER_STATUS.md. The runner reports only when a batch starts and when it
 // ends, so between two reports the bars move by the clock against the guessed minutes, never by what the session is
 // really doing. Every number that is a guess says "about" or "a guess". Pure functions (the page passes the clock).
-import { ANSWERED, CONTINUED, type RunnerStatus, type StatusLine } from '../lib/runner-status.mjs';
+import { ANSWERED, CONTINUED, LATE, type RunnerStatus, type StatusLine } from '../lib/runner-status.mjs';
 import { buildClock, lineName, runPhase, when, type RunPhase } from './runStatus';
 import { needsYouSentence, stopSentence } from './runnerStop';
 
@@ -57,6 +57,7 @@ function rowWords(s: RunnerStatus, l: StatusLine, now: Date, minutes: boolean): 
   const w = rowWordsOf(s, l, now, minutes);
   // BL-75: a batch that came back after an answer says so ("stopped again" is said by stopSentence).
   if (l.again && l.state !== 'stopped') w.words = `${ANSWERED} · ${l.state === 'built' ? w.words.replace(/^built/, 'built again') : w.words}`;
+  else if (l.late && l.state !== 'stopped') w.words = `${LATE} · ${w.words}`; // BL-79
   // BL-65: a line built again after a cut-off says so.
   return l.continued ? { ...w, words: `${w.words} · ${CONTINUED}` } : w;
 }

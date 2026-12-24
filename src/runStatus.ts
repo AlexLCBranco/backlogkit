@@ -1,7 +1,7 @@
 // BL-62: what the Run list box says about the build runner's run, from RUNNER_STATUS.md (the runner writes it at four
 // moments: a run starts, a batch starts, a batch ends, the run ends). The page can't watch the PC: it always says
 // "last report <time>", never "live", and a "running" report that is too old turns into "no word since". Pure functions.
-import { ANSWERED, CONTINUED, type RunnerStatus, type StatusLine } from '../lib/runner-status.mjs';
+import { ANSWERED, CONTINUED, LATE, type RunnerStatus, type StatusLine } from '../lib/runner-status.mjs';
 import { runEntryKey, type RunEntry } from '../lib/run-list.mjs';
 import type { Data } from './types';
 import { builtSentence, LAST_WORDS, lastWords, stopSentence } from './runnerStop';
@@ -162,10 +162,12 @@ export function lineMark(s: RunnerStatus, e: RunEntry, now = new Date()): LineMa
   if (!l) return null;
   // BL-65: a line built again after a cut-off says so.
   const cont = l.continued ? `, ${CONTINUED}` : '';
-  if (l.state === 'built') return { mark: '✓', text: `${l.again ? `${ANSWERED} · built again` : 'built'}${l.detail ? ` (v${l.detail})` : ''}${cont}`, title: 'Built in the last run', done: true, building: false };
+  const late = l.late ? `${LATE} · ` : ''; // BL-79
+  const back = l.again ? `${ANSWERED} · ` : late;
+  if (l.state === 'built') return { mark: '✓', text: `${l.again ? `${ANSWERED} · built again` : `${late}built`}${l.detail ? ` (v${l.detail})` : ''}${cont}`, title: 'Built in the last run', done: true, building: false };
   const c = l.state === 'building' ? buildClock(l, now) : null;
-  if (c?.waiting) return { mark: '⧗', text: `${l.again ? `${ANSWERED} · ` : ''}${c.waiting}${cont}`, title: `Built for ${c.built ?? 0} min. Now it waits its turn for the big test at the end: only one runs on the PC at a time`, done: false, building: true, inLine: true }; // BL-78
-  if (l.state === 'building') return { mark: '▶', text: `${l.again ? `${ANSWERED} · ` : ''}building now${l.detail ? ` (since ${when(l.detail, now)})` : ''}${cont}`, title: 'The runner is building this one', done: false, building: true };
+  if (c?.waiting) return { mark: '⧗', text: `${back}${c.waiting}${cont}`, title: `Built for ${c.built ?? 0} min. Now it waits its turn for the big test at the end: only one runs on the PC at a time`, done: false, building: true, inLine: true }; // BL-78
+  if (l.state === 'building') return { mark: '▶', text: `${back}building now${l.detail ? ` (since ${when(l.detail, now)})` : ''}${cont}`, title: 'The runner is building this one', done: false, building: true };
   if (l.state === 'stopped') {
     // BL-67: never a bare "stopped": whether the runner went on, and which IDs were not built.
     const said = lastWords(l.detail);
@@ -173,9 +175,10 @@ export function lineMark(s: RunnerStatus, e: RunEntry, now = new Date()): LineMa
     return { mark: '■', text: `${stopSentence(s, l)}${cont}`, title: [built, said && `${LAST_WORDS}: ${said.text}`].filter(Boolean).join(' ') || 'This batch stopped', done: true, building: false };
   }
   if (l.state === 'cut off') return { mark: '✗', text: 'cut off', title: 'The run was cut off while this was being built (the PC went off or the runner was closed). Start the runner to go on: it builds this again first.', done: false, building: false };
-  if (l.state === 'skipped') return { mark: '–', text: `${l.again ? `${ANSWERED} · ` : ''}skipped`, title: l.detail ? `Skipped: ${l.detail}` : 'Skipped', done: true, building: false };
+  if (l.state === 'skipped') return { mark: '–', text: `${back}skipped`, title: l.detail ? `Skipped: ${l.detail}` : 'Skipped', done: true, building: false };
   // BL-75: it stopped on a question, the answer came, and it waits for its turn at the end of the run (or the run ended first).
   if (l.again) return l.state === 'waiting' ? { mark: '↻', text: `${ANSWERED} · built at the end of this run`, title: 'You answered its question, so the runner builds it once more', done: false, building: false } : { mark: '–', text: `${ANSWERED} · not reached`, title: l.detail ?? 'The run ended first', done: false, building: false };
+  if (l.late && l.state === 'waiting') return { mark: '↻', text: `${late}built at the end of this run`, title: 'Its folder is ready now, so the runner builds it after all', done: false, building: false };
   return null;
 }
 

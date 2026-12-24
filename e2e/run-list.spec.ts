@@ -223,7 +223,7 @@ test.describe('PC check in the Run list box (BL-58)', () => {
     await page.goto('/');
     const lines = box(page).getByTestId('pc-line');
     await expect(lines).toHaveCount(1);
-    await expect(lines).toContainText(/^PC not ready: alpha: the folder has changes that are not committed · checked (today|yesterday) \d\d:\d\d/);
+    await expect(lines).toContainText(/^alpha: changes not committed, the runner will skip it and look again at the end · checked (today|yesterday) \d\d:\d\d/);
     await expect(lines).toHaveAttribute('data-warn', 'true');
     await expect(lines.getByRole('button', { name: 'Copy the check command: scripts\\build-runner.cmd --check' })).toBeVisible();
   });
@@ -234,7 +234,7 @@ test.describe('PC check in the Run list box (BL-58)', () => {
     });
     await page.goto('/');
     const files = box(page).getByTestId('pc-files');
-    await expect(files).toContainText("The runner skips alpha's batches (the other repos still run) until these changed files are committed or removed:");
+    await expect(files).toContainText('Commit or remove these changed files in alpha, and the runner builds it in its turn:');
     await expect(files.getByTestId('pc-file')).toHaveText(['M src/App.tsx', '?? notes.txt', 'and 4 more']);
     await expect(box(page).getByTestId('pc-line').getByRole('button', { name: 'Copy the check command: scripts\\build-runner.cmd --check' })).toBeVisible();
   });

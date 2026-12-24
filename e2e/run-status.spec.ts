@@ -145,7 +145,7 @@ test.describe('The runner’s run in the Run list box (BL-62)', () => {
     let files: Record<string, string> = { 'RUNNER_STATUS.md': runnerStatusText(running()), 'RUNNER_CHECK.md': check(false, ago(10)) };
     const asked = await site(page, () => files);
     await page.goto('/');
-    await expect(box(page).getByTestId('pc-line')).toContainText('PC not ready: alpha');
+    await expect(box(page).getByTestId('pc-line')).toContainText('alpha: changes not committed, the runner will skip it');
     expect(asked.n).toBe(1);
     // the runner reports again, and the PC was checked again (ready)
     files = { 'RUNNER_STATUS.md': runnerStatusText({ ...running(0), state: 'ended', endedAt: ago(0) }), 'RUNNER_CHECK.md': check(true, ago(0)) };

@@ -209,3 +209,22 @@ describe('standing in line for the full check (BL-78)', () => {
     expect(longCheckSentence(five(), NOW)).toBeNull();
   });
 });
+
+describe('skipped at first, built at the end (BL-79)', () => {
+  it('the row, the list mark and a stop say so; a stop of an earlier line knows the runner went on', () => {
+    const s = five();
+    s.lines[0] = { ...s.lines[0]!, late: true };
+    s.lines[4] = { ...s.lines[4]!, state: 'stopped', detail: 'No.' };
+    s.lines[2]!.state = 'built';
+    s.lines[2]!.detail = '1.0.0';
+    s.lines[3]!.state = 'built';
+    s.lines[3]!.detail = '1.0.0';
+    const NOW = new Date(at('02:30'));
+    expect(runProgress(s, NOW).rows[0]!.words).toBe('Skipped at first · folder was ready at the end · built v1.156.0 · took 37 min (guess was 45)');
+    expect(lineMark(s, s.lines[0]!.entry, NOW)!.text).toBe('Skipped at first · folder was ready at the end · built (v1.156.0)');
+    expect(runProgress(s, NOW).rows[4]!.words).toMatch(/^This batch stopped · the runner went on to the next one/);
+    s.lines[0] = { ...s.lines[0]!, state: 'stopped', detail: 'No.' };
+    expect(runProgress(s, NOW).rows[0]!.words).toMatch(/^Skipped at first · folder was ready at the end · This batch stopped · the run ended here/);
+    expect(parseRunnerStatus(runnerStatusText(s))).toEqual(s);
+  });
+});

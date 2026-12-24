@@ -60,6 +60,9 @@
 // scripts/full-check.mjs: the time a ticket of the session it started stands there is left out of the session time limit
 // and of the minutes a batch took; a second limit (sessionWaitMinutes) stops a session that only waits. The status is
 // saved at once when a wait starts and ends. Sessions get BACKLOGKIT_RUNNER=1, so their tickets go first (BL-77).
+//
+// BL-79: a second look. A repo skipped because its folder was not ready (changes not committed, not on main) is looked at once
+// more after everything else: ready now → its entries are built as usual, in list order; else the skip stands.
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, openSync, closeSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync, writeSync } from 'node:fs';
 import { uptime } from 'node:os';
@@ -73,7 +76,7 @@ import { SELF_REFUSAL, SELF_REPO, entryLabel, pageBatches, runEntryView } from '
 import { batchGuess } from '../src/runStatus';
 import { RUN_LIST, parseRunList, type RunList, type RunEntry } from '../lib/run-list.mjs';
 import { MAX_FILES, NOT_READY, RUNNER_CHECK, runnerCheckText, type CheckInput, type RepoState } from '../lib/runner-check.mjs';
-import { ANSWERED, CONTINUED, RUNNER_STATUS, SAVE_EVERY_MINUTES, cutOffLine, cutOffStatus, parseRunnerStatus, runnerStatusText, type LineState, type RunnerStatus } from '../lib/runner-status.mjs';
+import { ANSWERED, CONTINUED, LATE, RUNNER_STATUS, SAVE_EVERY_MINUTES, cutOffLine, cutOffStatus, parseRunnerStatus, runnerStatusText, type LineState, type RunnerStatus } from '../lib/runner-status.mjs';
 import { LOCK, RUNNER_ENV, lockNow, queueNow, queueOf } from './full-check.mjs';
 import { runEntryKey } from '../lib/run-list.mjs';
 import { STATE_BRANCH, STATE_VERCEL_JSON } from '../lib/state-branch.mjs';
@@ -730,8 +733,8 @@ export const RUN_LIST_EMPTY = 'The run list is empty. Pick batches in BacklogKit
 export const RUN_LIST_UNREAD = 'Could not read the run list from GitHub (git fetch failed in the backlogkit folder). Nothing started.';
 
 export type EntryOutcome = 'built' | 'skipped' | 'stopped' | 'not reached';
-/** folder: BL-64, set when the entry was skipped because its repo's folder is not ready. again: BL-75, its question was answered during the run. */
-export interface EntryResult { label: string; outcome: EntryOutcome; why: string; built?: BuiltBatch; folder?: FolderSkip; continued?: boolean; again?: boolean }
+/** folder: BL-64, set when the entry was skipped because its repo's folder is not ready. again: BL-75, its question was answered during the run. late: BL-79, skipped at first, its folder was ready at the end. */
+export interface EntryResult { label: string; outcome: EntryOutcome; why: string; built?: BuiltBatch; folder?: FolderSkip; continued?: boolean; again?: boolean; late?: boolean }
 /** folders: BL-64, the listed repos skipped for their folder, in list order. cutOff: BL-65, what the run did about a cut-off run. */
 export interface RunListResult { entries: EntryResult[]; sessions: SessionModel[]; started: boolean; folders?: FolderSkip[]; cutOff?: string }
 
@@ -986,6 +989,10 @@ function newestVersion(b: BuiltBatch): string | null {
 
 /** BL-75: how the window names what became of a batch whose question was answered during the run. */
 const againText = (o: EntryOutcome) => `${ANSWERED} · ${o === 'built' || o === 'stopped' ? `${o} again` : o}`;
+/** What became of an entry, with why it came back when it did (BL-75, BL-79). */
+const outcomeText = (e: Pick<EntryResult, 'outcome' | 'again' | 'late'>) => (e.again ? againText(e.outcome) : e.late ? `${LATE} · ${e.outcome}` : e.outcome);
+/** BL-79: folders that may well be ready later in the run (the owner's own chat commits its work). */
+const looksAgain = (f: FolderSkip) => f.state === 'dirty' || f.state === 'branch';
 
 /** BL-62: a stopped batch's reason as its status line shows it: the session's last line, else the reason itself. */
 export function lastLine(why: string): string {
@@ -1040,7 +1047,7 @@ export async function runList(o: RunOptions & { list: RunList }): Promise<RunLis
     });
     return withCut({ entries, sessions, started: false, folders });
   }
-  for (const f of folders) sayFolder('Skipped, the other repos go on: ', f);
+  for (const f of folders) sayFolder(`Skipped, the other repos go on${looksAgain(f) ? ' (the runner looks at it again at the end)' : ''}: `, f);
   const locks: (() => void)[] = [];
   let finished = false; // BL-66: the run went through its list (the window's title says "finished", else "stopped")
   let statusEnd: (() => void) | null = null; // BL-62: set once the run has really started
@@ -1109,8 +1116,8 @@ export async function runList(o: RunOptions & { list: RunList }): Promise<RunLis
         log(`${label(list.entries[n]!)}: its question was answered during the run. It is built once more at the end of this run.`);
       }
     };
-    /** One entry of the list; again: BL-75, its second and last time. */
-    const work = async (n: number, e: RunEntry, again = false): Promise<void> => {
+    /** One entry of the list; again: BL-75, its second and last time; late: BL-79, its folder was ready at the end. */
+    const work = async (n: number, e: RunEntry, again = false, late = false): Promise<void> => {
       const name = label(e);
       const began = Date.now(); // BL-63: the minutes this line really took
       let cont = false; // BL-65: this line's session continues a cut-off one
@@ -1126,8 +1133,8 @@ export async function runList(o: RunOptions & { list: RunList }): Promise<RunLis
         if (wait.now.holder) l.waitingFor = wait.now.holder;
       };
       const done = (outcome: EntryOutcome, why: string, built?: BuiltBatch, folder?: FolderSkip) => {
-        results[n] = { label: name, outcome, why, ...(built ? { built } : {}), ...(folder ? { folder } : {}), ...(cont ? { continued: true } : {}), ...(again ? { again: true } : {}) };
-        log(`${n + 1}. ${name}: ${again ? againText(outcome) : outcome}${cont ? `, ${CONTINUED}` : ''}${why ? `: ${why}` : ''}`);
+        results[n] = { label: name, outcome, why, ...(built ? { built } : {}), ...(folder ? { folder } : {}), ...(cont ? { continued: true } : {}), ...(again ? { again: true } : late ? { late: true } : {}) };
+        log(`${n + 1}. ${name}: ${outcomeText(results[n]!)}${cont ? `, ${CONTINUED}` : ''}${why ? `: ${why}` : ''}`);
         // BL-62: a batch ended. "not reached" lines are saved with the next report (the run's end at the latest).
         mark(n, outcome, outcome === 'built' ? (built ? newestVersion(built) : null) : outcome === 'stopped' ? lastLine(why) : why || null, outcome === 'not reached' ? null : Math.round((Date.now() - began - wait.ms) / 60_000));
         markWait(true);
@@ -1193,7 +1200,7 @@ export async function runList(o: RunOptions & { list: RunList }): Promise<RunLis
         markWait();
         report();
       };
-      const res = await buildBatch(o, r, { letter: e.letter, ids: v.ids, text }, cont ? `entry ${n + 1}, ${CONTINUED}` : again ? `entry ${n + 1}, ${ANSWERED}` : `entry ${n + 1}`, sessions, state, beat, wait);
+      const res = await buildBatch(o, r, { letter: e.letter, ids: v.ids, text }, cont ? `entry ${n + 1}, ${CONTINUED}` : again ? `entry ${n + 1}, ${ANSWERED}` : late ? `entry ${n + 1}, ${LATE}` : `entry ${n + 1}`, sessions, state, beat, wait);
       if (res.ok) done('built', versionsText(res.batch), res.batch);
       else {
         stopped.set(r.repo, name);
@@ -1205,12 +1212,36 @@ export async function runList(o: RunOptions & { list: RunList }): Promise<RunLis
     };
     for (const [n, e] of list.entries.entries()) await work(n, e);
     // BL-75: the answered batches, after everything else; one more look before the run ends.
-    for (;;) {
-      if (!back.length) lookForAnswers();
-      const n = back.shift();
-      if (n === undefined) break;
-      await work(n, list.entries[n]!, true);
+    const answered = async () => {
+      for (;;) {
+        if (!back.length) lookForAnswers();
+        const n = back.shift();
+        if (n === undefined) break;
+        await work(n, list.entries[n]!, true);
+      }
+    };
+    await answered();
+    // BL-79: the repos skipped for their folder, once more, in list order.
+    for (const f of folders.filter(looksAgain)) {
+      if (state.limit) break;
+      const r = folderOf(list.entries.find((e) => skipOf(e) === f)!);
+      if (folderState(r.folder)) {
+        log(`${f.repo}: looked again at the end: its folder is still not ready, so it stays skipped.`);
+        continue;
+      }
+      const unlock = lock(r.folder, r.repo, log);
+      if (!unlock) {
+        log(`${f.repo}: looked again at the end: another runner is building this repo right now, so it stays skipped.`);
+        continue;
+      }
+      locks.push(unlock);
+      log(`${f.repo}: looked again at the end: its folder is ready now. Its batches are built after all.`);
+      const mine = [...list.entries.entries()].filter(([, e]) => skipOf(e) === f);
+      folders.splice(folders.indexOf(f), 1);
+      for (const [n] of mine) Object.assign(status.lines[n]!, { state: 'waiting', detail: null, took: null, late: true });
+      for (const [n, e] of mine) await work(n, e, false, true);
     }
+    await answered(); // a batch of these may have asked something, answered meanwhile
     if (!state.limit) finished = true;
     return withCut({ entries: results, sessions, started: true, folders });
   } finally {
@@ -1230,7 +1261,7 @@ export function runListSummary(r: RunListResult): string {
   const line = (e: EntryResult, n: number) =>
     e.folder
       ? [`  ${n + 1}. ${e.label}: skipped: ${e.why}`, ...fileList(e.folder.files).map((l) => `       ${l}`)]
-      : [`  ${n + 1}. ${e.label}: ${e.again ? againText(e.outcome) : e.outcome}${e.continued ? `, ${CONTINUED}` : ''}${e.why ? ` (${e.why.replace(/\.$/, '')})` : ''}`];
+      : [`  ${n + 1}. ${e.label}: ${outcomeText(e)}${e.continued ? `, ${CONTINUED}` : ''}${e.why ? ` (${e.why.replace(/\.$/, '')})` : ''}`];
   const fix = whatToDo(r);
   // BL-65: what the run did about a cut-off run, under the heading.
   return [r.started || !r.folders?.length ? 'Run list' : 'Run list: Nothing started.', ...(r.cutOff ? [r.cutOff] : []), ...r.entries.flatMap(line), ...(fix ? [fix] : [])].join('\n');
@@ -1254,7 +1285,7 @@ export function dryRunList(config: RunnerConfig, list: RunList, log: (line: stri
     const r = given.find((x) => x.repo.toLowerCase() === e.repo.toLowerCase());
     if (e.repo.toLowerCase() === SELF_REPO || (r && isSelf(r, self))) return log(`${head}: refused: ${SELF_REFUSAL}`);
     const f = folders.find((x) => x.repo.toLowerCase() === e.repo.toLowerCase());
-    if (f) return log(`${head}: would be skipped: ${f.repo}: ${NOT_READY[f.state]}`);
+    if (f) return log(`${head}: would be skipped: ${f.repo}: ${NOT_READY[f.state]}${looksAgain(f) ? ' (and looked at again at the end of the run)' : ''}`);
     if (!r || !lists.has(r.repo)) return log(`${head}: can't be read here (no folder in the config, or git fetch failed).`);
     const v = runEntryView(data, { ...e, repo: r.repo });
     if (v.state === 'built') return log(`${head}: skipped: already built${v.version ? ` (v${v.version})` : ''}.`);

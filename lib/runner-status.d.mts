@@ -7,6 +7,8 @@ export const RUN_STATES: RunnerStatus['state'][]
 export const CONTINUED: string
 /** BL-75: 'Answered during the run' */
 export const ANSWERED: string
+/** BL-79: 'Skipped at first · folder was ready at the end' */
+export const LATE: string
 /** BL-66: 10 */
 export const SAVE_EVERY_MINUTES: number
 export const LINE_STATES: LineState[]
@@ -25,6 +27,8 @@ export interface StatusLine {
   continued?: boolean
   /** BL-75: it stopped on a question that was answered during the run, so it came back (once). */
   again?: boolean
+  /** BL-79: skipped at first for its folder, which was ready when the runner looked again at the end of the run. */
+  late?: boolean
   /** BL-67: a batch stopped after its session: its IDs the runner did not find in BUILT.md; missing = not checked (an old file). */
   notBuilt?: string[]
   /** BL-67: the same check: its IDs that are in BUILT.md. */

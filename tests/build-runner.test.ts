@@ -409,7 +409,7 @@ describe('build runner: the run list (BL-55)', () => {
       ['beta · Batch B · BE-2', 'skipped', 'beta: the folder has changes that are not committed'],
       ['gamma · Batch A · GA-1', 'built', 'GA-1 v1.0.1'],
     ]);
-    expect(lines).toContain('Skipped, the other repos go on: beta: The folder has changes that are not committed. Commit or remove them and start again.');
+    expect(lines).toContain('Skipped, the other repos go on (the runner looks at it again at the end): beta: The folder has changes that are not committed. Commit or remove them and start again.');
     expect(lines).toContain('   M FEATURE_BACKLOG.md'); // the window: two spaces, then git's own line
     expect(lines).toContain('  ?? scratch.txt');
     expect(lines.some((l) => /not reached/.test(l))).toBe(false);
@@ -1419,4 +1419,65 @@ else { const c = spawn(process.execPath, [process.argv[1], 'deep'], { stdio: 'ig
     }
     expect(alive).toBe(false);
   }, 60_000);
+});
+
+describe('build runner: a second look at skipped folders (BL-79)', () => {
+  const LIST = '- alpha Batch A: AL-1\n- beta Batch A: BE-1\n- beta Batch B: BE-2\n- gamma Batch A: GA-1\n';
+  const repos = () => [makeRepo('alpha', backlogOf(item('AL-1', 'A'))), makeRepo('beta', backlogOf(item('BE-1', 'A'), item('BE-2', 'B'))), makeRepo('gamma', backlogOf(item('GA-1', 'A')))];
+  /** Runs the list with the shipping stub; `on(nth session)` runs before each session. */
+  const go = async (folders: string[], list: string, on: (call: number) => void = () => {}) => {
+    process.env.STUB_MODE = 'ship';
+    const config: RunnerConfig = { repos: folders.map((folder) => ({ folder })), claude: [process.execPath, STUB] };
+    const real = claudeRunner(config, () => {});
+    const told: string[] = [];
+    const texts: string[] = [];
+    const lines: string[] = [];
+    const res = await runList({
+      config,
+      log: (l) => lines.push(l),
+      list: parseRunList(list),
+      status: (t) => texts.push(t),
+      runClaude: async (folder, prompt, ms, step, stop) => {
+        told.push(`${folder.split(/[\\/]/).pop()}: ${prompt}`);
+        on(told.length);
+        return real(folder, prompt, ms, step, stop);
+      },
+    });
+    return { res, told: told.map((t) => t.split(/[.:]/)[0]), texts, lines };
+  };
+
+  it('dirty at its turn, committed by the end: built at the end, in list order, and its lines say so', async () => {
+    const f = repos();
+    writeFileSync(join(f[1]!, 'mine.txt'), 'x');
+    const { res, told, texts, lines } = await go(f, LIST, (n) => {
+      if (n !== 2) return; // the owner's own chat commits while gamma is built
+      git(f[1]!, 'add', '-A');
+      git(f[1]!, 'commit', '-qm', 'mine');
+      git(f[1]!, 'push', '-q', 'origin', 'main');
+    });
+    expect(told).toEqual(['alpha', 'gamma', 'beta', 'beta']);
+    expect(res.entries.map((e) => [e.outcome, !!e.late])).toEqual([['built', false], ['built', true], ['built', true], ['built', false]]);
+    expect(res.folders).toEqual([]);
+    const sum = runListSummary(res);
+    expect(sum).toMatch(/^ {2}2\. beta · Batch A · BE-1: Skipped at first · folder was ready at the end · built \(BE-1 v1\.0\.1\)$/m);
+    expect(sum).not.toContain('What to do:');
+    expect(texts.at(-1)).toMatch(/^- beta Batch A: BE-1 \(guess none, took \d+ min\) \[skipped at first, folder ready at the end\] → built: 1\.0\.1$/m);
+    expect(parseRunnerStatus(texts.at(-1)!)!.lines.map((l) => !!l.late)).toEqual([false, true, true, false]);
+    // while the others were built, the page had them as skipped, with why
+    expect(parseRunnerStatus(texts[4]!)!.lines[1]).toMatchObject({ state: 'skipped', detail: 'beta: the folder has changes that are not committed' });
+    expect(lines).toContain('beta: looked again at the end: its folder is ready now. Its batches are built after all.');
+    expect(existsSync(join(f[1]!, '.git', 'backlogkit-runner.lock'))).toBe(false);
+  }, 120_000);
+
+  it('still not ready: skipped once, not twice; no folder in the config is not looked at again', async () => {
+    const f = repos();
+    git(f[1]!, 'checkout', '-q', '-b', 'side');
+    const { res, told, lines } = await go([f[0]!, f[1]!], LIST);
+    expect(told).toEqual(['alpha']);
+    expect(res.entries.map((e) => e.outcome)).toEqual(['built', 'skipped', 'skipped', 'skipped']);
+    expect(res.entries.some((e) => e.late)).toBe(false);
+    expect(lines.filter((l) => l.includes(': skipped: beta')).length).toBe(2); // one line per entry, once
+    expect(lines.filter((l) => l.includes('looked again'))).toEqual(['beta: looked again at the end: its folder is still not ready, so it stays skipped.']);
+    expect(runListSummary(res)).toContain('What to do: beta: switch its folder to main. gamma: add its folder');
+  }, 120_000);
 });

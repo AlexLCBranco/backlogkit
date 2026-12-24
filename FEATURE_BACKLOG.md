@@ -9,17 +9,6 @@ results in one line). Everything automatable is tested automatically; no manual 
 
 ## Ready
 
-### BL-79 — A repo skipped for uncommitted changes is tried again at the end of the run
-**In short:** If the runner skips a repo because you are working in its folder, it comes back to it once after everything else is built, since your own session has usually committed by then.
-**Batch:** A
-
-2026-12-23: all five gauntlet entries were skipped ("the folder has changes that are not committed") while one of the owner's own sessions was working in gauntlet; the run ended and nothing came back to them. BL-64 made the skip; this adds the second look.
-
-What to build: after the last entry, each repo skipped for its folder (changes not committed, not on main) is checked once more, in list order. Ready now → its entries are built as usual and their lines say "Skipped at first · folder was ready at the end · built". Still not ready → the skip stands, with the files as today. Once only, like BL-75's "again"; "never retry" keeps its other meaning. The run list box's PC line (BL-58) says before a run, per repo: "gauntlet: changes not committed, the runner will skip it and look again at the end".
-
-Tests (automatic, throwaway repos): a repo dirty at its turn and clean at the end is built at the end with that line; one still dirty stays skipped once, not twice; a repo skipped for another reason (no folder in the config) is not looked at again.
-**Estimate:** build ~20–30 min · suite ~9 min
-
 ### BL-80 — A stopped batch says what is finished but not pushed
 **In short:** When the runner stops a batch, its line tells you if the work is already committed on the PC and only the push is missing, with the one sentence to paste to finish it.
 **Batch:** A
