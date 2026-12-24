@@ -6,13 +6,13 @@ Names, IDs, versions and times only.
 
 Run: running
 Started: 2026-12-24T02:38:58.862Z
-Updated: 2026-12-24T02:39:04.597Z
+Updated: 2026-12-24T02:39:19.534Z
 Ended: -
 Session time limit: 180 min
 Saved every: 10 min while a batch builds
 
 - rotationkit Batch A: RK-46 (guess 28 min, took 0 min) → stopped: Could not pull main: hint: Diverging branches can't be fast-forwarded, you need to either: hint: hint: git merge --no-ff hint: hint: or: hint: hint: git rebase hint: hint: Disable this message with "…
-- gauntlet Batch A: GT-118 (guess none) → waiting
+- gauntlet Batch A: GT-118 (guess none, took 0 min) → skipped: It is not in “Will be built next” any more.
 - gauntlet Batch I: GT-102 (guess none) → waiting
 - gauntlet Batch J: GT-105 (guess 40 min) → waiting
 - gauntlet Batch K: GT-107, GT-108, GT-109 (guess 90 min) → waiting
