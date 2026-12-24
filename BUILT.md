@@ -5,6 +5,8 @@ New entries name their backlog ID (see CLAUDE.md, "Feature backlog, built list a
 Suite time: last ~8.8 min (2026-12-23) · longest ~8.8 min (2026-12-23)
 
 ## 2026-12-23
+- BL-77 — The full check is a real queue, and the runner's session goes first (v1.69.0) (took 4 min)
+  Nothing looks different on the site: builds that wait for their big final check stand in line in the order they asked, one the runner started goes ahead of ones you started by hand, and the waiting line says who has the check and how many are ahead.
 - BL-76 — Only one full check runs on the PC at a time (v1.69.0) (took 4 min, suite 8.8 min)
   Nothing looks different: when two builds are going on the PC, the second one waits its turn to run its big final check, so neither is slowed down and cut off.
 - BL-75 — The runner picks up an answer sent during the run (v1.69.0) (took 10 min, suite 8.8 min)

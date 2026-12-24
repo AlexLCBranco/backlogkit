@@ -9,20 +9,6 @@ results in one line). Everything automatable is tested automatically; no manual 
 
 ## Ready
 
-### BL-77 — The full check is a real queue, and the runner's session goes first
-**In short:** When several builds on the PC want to run their big final check, they take turns in the order they asked, and a build started by the runner goes ahead of ones you started by hand, so a runner batch is never left waiting for hours.
-**Batch:** A
-
-Owner's rule of 2026-12-23: "there should be a rule to prevent this from happening cause im gonna keep running multiple repos at the same time". What happened that day: the runner's rotationkit Batch A built RK-46 in 7 minutes (commit 18:50), fixed one phone test (commit 19:51), then touched nothing until the runner stopped it at 180 min (21:43), with both commits never pushed. The owner had 2 to 3 sessions of his own going all day; at 21:11 the lock was taken by gauntlet. Who held it between 19:52 and 21:11 is not known. Today `scripts/full-check.mjs` has no order: every waiter polls every 2 s and whoever sees the lock free first takes it, so one waiter can lose every time.
-
-What to build, in `scripts/full-check.mjs` (then copied to every repo the way BL-76's copy went out; the report names any repo still on the old copy):
-- A waiter writes a ticket (process id, PC start time, repo, when it started waiting, runner or not) in `~/.backlogkit/full-check-queue/`. The lock goes to the first ticket in line, never to a newcomer. A ticket whose process is gone or that is older than the PC's last start is dropped (same test as the lock's).
-- The runner sets `BACKLOGKIT_RUNNER=1` for the sessions it starts. A ticket with it goes ahead of every ticket without it (among runner tickets: first come first). It never interrupts a check that is already running.
-- The once-a-minute waiting line says the place in line: "waiting for the full check: gauntlet has it, 1 more ahead of you".
-
-Tests (automatic, with the lock and queue in a temp folder and short poll times): three waiters get the lock in the order they asked; a late runner ticket passes two waiting manual ones but not the running check; a dead waiter's ticket is dropped and the line moves on; 20 rounds of two repos re-queueing never leave a third one waiting more than two turns.
-**Estimate:** build ~30–40 min · suite ~9 min
-
 ### BL-78 — Waiting for the full check does not count against the runner's time limit, and BacklogKit says "waiting"
 **In short:** A batch that is only standing in line for its final check is shown as "waiting for the full check (gauntlet has it)" instead of "building · over the guess", and that waiting time no longer gets it stopped at 180 minutes.
 **Batch:** A

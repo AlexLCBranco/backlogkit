@@ -2,7 +2,7 @@
 // scripts/check-copies.mjs (every repo's copy is the same).
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir, uptime } from 'node:os';
 import { join, resolve } from 'node:path';
 // @ts-expect-error a plain script with no types
@@ -24,11 +24,13 @@ setTimeout(() => { appendFileSync('log.txt', name + ' end\\n'); process.exit(Num
 });
 afterEach(() => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }));
 
-const start = (args: string[], repo = 'alpha') => {
+const start = (args: string[], repo = 'alpha', runner = false) => {
   const cwd = join(dir, repo); // not a git repo: the folder's name is the repo's
   mkdirSync(cwd, { recursive: true });
   const env: NodeJS.ProcessEnv = { ...process.env, FULL_CHECK_LOCK: lock, FULL_CHECK_POLL_MS: '50', FULL_CHECK_SAY_MS: '200', GIT_CEILING_DIRECTORIES: dir };
   delete env.FULL_CHECK_INSIDE; // this suite may itself run inside a full check
+  delete env.BACKLOGKIT_RUNNER; // … or in a session the runner started
+  if (runner) env.BACKLOGKIT_RUNNER = '1';
   const child = spawn(process.execPath, [SCRIPT, ...args], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
   let out = '';
   child.stdout.on('data', (d) => (out += d));
@@ -58,12 +60,12 @@ describe('one full check at a time (BL-76)', () => {
     expect(l).toHaveLength(6);
     for (let i = 0; i < 6; i += 2) expect(l[i + 1]).toBe(l[i]!.replace('start', 'end')); // never two at once
     const first = l[0]!.split(' ')[0]!;
-    const waiting = all.filter((r) => /Waiting for/.test(r.out));
+    const waiting = all.filter((r) => /waiting for/.test(r.out));
     expect(waiting).toHaveLength(2);
     for (const r of waiting) {
-      expect(r.out).toContain(`Waiting for ${first}'s full check to end (0 min so far).`);
+      expect(r.out).toContain(`waiting for the full check: ${first} has it, `);
       expect(r.out).toMatch(/Ended with exit code 0 after 0 min \(waited 0 min for \w+(, then \w+)?'s check\)\./);
-      expect(r.out.match(/Waiting for/g)!.length).toBeGreaterThan(1); // said again while it waits
+      expect(r.out.match(/waiting for/g)!.length).toBeGreaterThan(1); // said again while it waits
     }
     expect(existsSync(lock)).toBe(false);
   }, 60_000);
@@ -83,7 +85,7 @@ describe('one full check at a time (BL-76)', () => {
   it('a lock of a running process holds', async () => {
     writeFileSync(lock, lockOf(process.pid, boot()));
     const w = start([job('alpha', 0)]);
-    await until(() => w.out().includes("Waiting for beta's full check"));
+    await until(() => w.out().includes('waiting for the full check: beta has it, you are next (0 min so far)'));
     expect(log()).toEqual([]);
     rmSync(lock);
     expect((await w.ended).code).toBe(0);
@@ -122,12 +124,106 @@ describe('one full check at a time (BL-76)', () => {
   it('a wrapped command inside a wrapped command does not wait for itself', async () => {
     const r = await start([`node "${SCRIPT}" "node -e 0"`]).ended;
     expect(r.code).toBe(0);
-    expect(r.out).not.toContain('Waiting');
+    expect(r.out).not.toContain('waiting');
   }, 60_000);
 
   it('no command, or a command not in one pair of quotes: says how to use it, runs nothing', async () => {
     for (const args of [[], ['npm', 'test'], ['--limit', 'x', 'npm test']]) expect(await start(args).ended).toMatchObject({ code: 2, out: expect.stringContaining('Use: node scripts/full-check.mjs') });
   }, 60_000);
+});
+
+describe('the line (BL-77)', () => {
+  const queue = () => join(dir, 'home', 'full-check-queue');
+  const tickets = () => (existsSync(queue()) ? readdirSync(queue()).filter((n) => n.endsWith('.ticket')) : []);
+  const order = () => log().filter((l) => l.endsWith(' start')).map((l) => l.split(' ')[0]);
+  const hold = () => writeFileSync(lock, lockOf(process.pid, boot())); // beta (this process) runs a check
+  const ticket = (name: string, pid: number, b: number) => {
+    mkdirSync(queue(), { recursive: true });
+    writeFileSync(join(queue(), `${name}.ticket`), `pid ${pid}\nboot ${new Date(b).toISOString()}\nrepo ${name}\nsince 2026-01-01T00:00:00.000Z\nrunner no\n`);
+  };
+  /** Starts one that waits, and waits until it stands in line. */
+  const waiter = async (repo: string, runner = false, ms = 100) => {
+    const w = start([job(repo, ms)], repo, runner);
+    await until(() => tickets().includes(`${w.child.pid}.ticket`));
+    return w;
+  };
+
+  it('three waiters get the lock in the order they asked, and each says its place', async () => {
+    hold();
+    const all = [await waiter('one'), await waiter('two'), await waiter('three')];
+    await until(() => all[2]!.out().includes('waiting for the full check: beta has it, 2 more ahead of you'));
+    expect(all[1]!.out()).toContain('waiting for the full check: beta has it, 1 more ahead of you');
+    expect(all[0]!.out()).toContain('waiting for the full check: beta has it, you are next');
+    rmSync(lock);
+    expect((await Promise.all(all.map((w) => w.ended))).map((r) => r.code)).toEqual([0, 0, 0]);
+    expect(order()).toEqual(['one', 'two', 'three']);
+    expect(tickets()).toEqual([]);
+  }, 60_000);
+
+  it('a late runner ticket passes two waiting ones started by hand, never the running check; runner tickets keep their own order', async () => {
+    const running = start([job('running', 4_000)], 'running');
+    await until(() => log().length === 1);
+    const all = [await waiter('hand1'), await waiter('hand2'), await waiter('runner1', true), await waiter('runner2', true)];
+    expect(log()).toEqual(['running start']);
+    await Promise.all([running, ...all].map((w) => w.ended));
+    expect(log().slice(0, 2)).toEqual(['running start', 'running end']);
+    expect(order()).toEqual(['running', 'runner1', 'runner2', 'hand1', 'hand2']);
+  }, 60_000);
+
+  it('a dead waiter’s ticket, one from before the PC’s last start and an unreadable one are dropped, and the line moves on', async () => {
+    ticket('dead', await deadPid(), boot());
+    ticket('old', process.pid, boot() - 3_600_000);
+    writeFileSync(join(queue(), 'junk.ticket'), '');
+    hold();
+    const killed = await waiter('killed');
+    const next = start([job('next', 0)], 'next');
+    await until(() => next.out().includes('1 more ahead of you'));
+    killed.child.kill('SIGKILL');
+    await killed.ended;
+    rmSync(lock);
+    expect((await next.ended).code).toBe(0);
+    expect(order()).toEqual(['next']);
+    expect(tickets()).toEqual([]);
+  }, 60_000);
+
+  it('a live ticket ahead is respected even while nobody has the lock; without the runner it would be a newcomer’s', async () => {
+    ticket('ahead', process.pid, boot());
+    const w = start([job('late', 0)], 'late');
+    await until(() => w.out().includes('waiting for the full check: nobody has it right now, 1 more ahead of you'));
+    expect(log()).toEqual([]);
+    rmSync(join(queue(), 'ahead.ticket'));
+    expect((await w.ended).code).toBe(0);
+  }, 60_000);
+
+  it('20 rounds of two repos asking again and again never leave a third one waiting more than two turns', async () => {
+    hold();
+    let left = 20;
+    const again = async (repo: string, first: ReturnType<typeof start>) => {
+      await first.ended;
+      while (left-- > 0) await start([job(repo, 20)], repo).ended;
+    };
+    const a = await waiter('a', false, 20);
+    const b = await waiter('b', false, 20);
+    const loops = [again('a', a), again('b', b)];
+    let third = await waiter('third', false, 20);
+    rmSync(lock);
+    const turns: number[] = [];
+    while (left > 0) {
+      await third.ended;
+      turns.push(0);
+      const from = order().length;
+      third = start([job('third', 20)], 'third');
+      await until(() => tickets().length > 0 || order().length > from);
+    }
+    await Promise.all([...loops, third.ended]);
+    const o = order();
+    expect(o.length).toBeGreaterThanOrEqual(22);
+    expect(turns.length).toBeGreaterThan(3);
+    const at = o.flatMap((r, i) => (r === 'third' ? [i] : []));
+    expect(at[0]).toBeLessThanOrEqual(2);
+    // from the moment it stands in line at most two others go first; one more may start while it is still starting up
+    for (let i = 1; i < at.length; i++) expect(at[i]! - at[i - 1]! - 1).toBeLessThanOrEqual(3);
+  }, 110_000);
 });
 
 describe('every repo’s copy is the same (BL-76)', () => {
