@@ -6,7 +6,7 @@ Names, IDs, versions and times only.
 
 Run: running
 Started: 2026-12-24T02:38:58.862Z
-Updated: 2026-12-24T10:00:15.356Z
+Updated: 2026-12-24T10:00:20.683Z
 Ended: -
 Session time limit: 180 min
 Saved every: 10 min while a batch builds
@@ -23,7 +23,7 @@ Last sign of life: 2026-12-24T09:59:33.257Z
 - bettracker Batch J: BT-193, BT-194 (guess 63 min, took 24 min) → built: 0.245.0
 - bettracker Batch K: BT-195, BT-196 (guess 125 min, took 26 min) → built: 0.247.0
 - footykit Batch A: FK-143 (guess 80 min, took 31 min) → built: 0.151.0
-- calendarkit Batch M: CK-150, CK-151 (guess none) → waiting
+- calendarkit Batch M: CK-150, CK-151 (guess none, took 0 min) → stopped: Could not pull main: hint: Diverging branches can't be fast-forwarded, you need to either: hint: hint: git merge --no-ff hint: hint: or: hint: hint: git rebase hint: hint: Disable this message with "…
 - calendarkit Batch N: CK-152 (guess none) → waiting
 - calendarkit Batch O: CK-153, CK-154 (guess none) → waiting
 - calendarkit Batch P: CK-155 (guess none) → waiting
