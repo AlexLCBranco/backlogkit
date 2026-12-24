@@ -6,7 +6,7 @@ Names, IDs, versions and times only.
 
 Run: running
 Started: 2026-12-23T17:07:03.532Z
-Updated: 2026-12-24T00:44:25.655Z
+Updated: 2026-12-24T00:44:35.356Z
 Ended: -
 Session time limit: 180 min
 Saved every: 10 min while a batch builds
@@ -22,5 +22,5 @@ Last sign of life: 2026-12-23T23:42:21.458Z
 - gauntlet Batch A: GT-118 (guess none, took 0 min) → skipped: gauntlet: the folder has changes that are not committed
 - gauntlet Batch I: GT-102 (guess none, took 0 min) → skipped: gauntlet: the folder has changes that are not committed
 - gauntlet Batch J: GT-105 (guess 40 min, took 0 min) → skipped: gauntlet: the folder has changes that are not committed
-- gauntlet Batch K: GT-107, GT-108, GT-109 (guess 90 min) → waiting
+- gauntlet Batch K: GT-107, GT-108, GT-109 (guess 90 min, took 0 min) → skipped: gauntlet: the folder has changes that are not committed
 - gauntlet Batch N: GT-114, GT-115, GT-116, GT-117 (guess 103 min) → waiting
