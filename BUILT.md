@@ -2,16 +2,16 @@
 
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 New entries name their backlog ID (see CLAUDE.md, "Feature backlog, built list and ideas").
-Suite time: last ~8.8 min (2026-12-23) · longest ~8.8 min (2026-12-23)
+Suite time: last ~5.9 min (2026-12-23) · longest ~8.8 min (2026-12-23)
 
 ## 2026-12-23
-- BL-80 — A stopped batch says what is finished but not pushed (v1.72.0) (took 12 min)
+- BL-80 — A stopped batch says what is finished but not pushed (v1.72.0) (took 12 min, suite 5.9 min)
   When the runner stops a batch, its line says what is left on the PC (“RK-46 is committed on this PC but not pushed (2 commits)”), names the files that are not committed, and gives the one sentence to paste that finishes it, with a copy button on the Runner page.
-- BL-79 — A repo skipped for uncommitted changes is tried again at the end of the run (v1.71.0) (took 11 min)
+- BL-79 — A repo skipped for uncommitted changes is tried again at the end of the run (v1.71.0) (took 11 min, suite 5.9 min)
   If the runner skips a repo because its folder has changes that are not committed (or is not on main), it looks again once after everything else and builds it if it is ready (“Skipped at first · folder was ready at the end · built”); before a run, the Run list box says “gauntlet: changes not committed, the runner will skip it and look again at the end”.
-- BL-78 — Waiting for the full check does not count against the time limit, and BacklogKit says "waiting" (v1.70.0) (took 16 min)
+- BL-78 — Waiting for the full check does not count against the time limit, and BacklogKit says "waiting" (v1.70.0) (took 16 min, suite 5.9 min)
   A batch that only stands in line for its big final check now says “waiting for the full check · gauntlet has it · 34 min in line · built for 9 min” in its own colour; that wait no longer gets it stopped at 180 min (only 180 min of waiting does, and it says so), and a check that runs longer than 30 min is named on the Runner page.
-- BL-77 — The full check is a real queue, and the runner's session goes first (v1.69.0) (took 4 min)
+- BL-77 — The full check is a real queue, and the runner's session goes first (v1.69.0) (took 4 min, suite 5.9 min)
   Nothing looks different on the site: builds that wait for their big final check stand in line in the order they asked, one the runner started goes ahead of ones you started by hand, and the waiting line says who has the check and how many are ahead.
 - BL-76 — Only one full check runs on the PC at a time (v1.69.0) (took 4 min, suite 8.8 min)
   Nothing looks different: when two builds are going on the PC, the second one waits its turn to run its big final check, so neither is slowed down and cut off.

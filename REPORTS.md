@@ -2,6 +2,31 @@
 
 Claude Code's end-of-run reports, newest first (rules: CLAUDE.md, "Feature backlog, built list and ideas").
 
+## 2026-12-23 — Batch A: BL-77, BL-78, BL-79, BL-80
+
+**Built** (v1.72.0):
+- BL-77: the full check is a real queue: first come first served, and a session the runner started goes ahead of ones started by hand
+  (never ahead of a check that is running). The new `scripts/full-check.mjs` is on GitHub in all 11 other repos; none is on the old copy.
+- BL-78: standing in line is not building. The 180-minute limit leaves it out, a second limit (`sessionWaitMinutes`, 180) stops a session
+  that only waits, and the Runner page and the Run list say who has the check, the minutes in line and the build time.
+- BL-79: a repo skipped for its folder (changes not committed, not on main) is looked at once more at the end of the run.
+- BL-80: a stopped batch says what is committed but not pushed and which files are not committed, with the sentence to paste.
+  Commit messages show only in the runner's window: the status file is public.
+
+**Tests:** 594 unit + 133 Playwright passed, 3 skipped (the live-site ones). In the 11 other repos no app code changed: only their list check ran,
+where they have one, not their full suites.
+
+**Needs your attention:**
+- rotationkit's RK-46 (v0.28.0) is still only on this PC: 2 commits not pushed. The queue script went to rotationkit's main meanwhile,
+  so that folder must take main in first; until then the runner can't build rotationkit.
+- The runner's own test file is slow: run in one go it did not end in 400 s while calendarkit's check was running, so the unit tests ran
+  in parts side by side (5 min). A plain `npm test` here may come close to the 10-minute limit.
+- BL-79 and BL-80 were partly written while BL-78's tests ran, so their minutes overlap: the whole batch took about 30 min.
+- A run or a chat that is already open uses the old copy until it takes main in; an old copy does not stand in line.
+
+**To test by hand:** nothing.
+**Still waiting:** nothing in Ready. BL-56 is held until you say "go".
+
 ## 2026-12-23 — Batch A: BL-75, BL-76
 
 **Built** (v1.69.0):
