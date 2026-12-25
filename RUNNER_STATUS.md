@@ -6,7 +6,7 @@ Names, IDs, versions and times only.
 
 Run: running
 Started: 2026-12-25T10:40:26.519Z
-Updated: 2026-12-25T20:27:29.634Z
+Updated: 2026-12-25T20:28:32.469Z
 Ended: -
 Session time limit: 180 min
 Saved every: 10 min while a batch builds
@@ -22,4 +22,4 @@ Last sign of life: 2026-12-25T20:27:03.712Z
 - gauntlet Batch I: GT-103 (guess none, took 67 min) [full check: waited 5 min] → built
 - gauntlet Batch R: GT-123 (guess 35 min, took 85 min) → built
 - gauntlet Batch S: GT-124 (guess 100 min, took 124 min) → built
-- gauntlet Batch T: GT-95 (guess 85 min) → building: 2026-12-25T19:27:22.646Z
+- gauntlet Batch T: GT-95 (guess 85 min, took 61 min) → built
