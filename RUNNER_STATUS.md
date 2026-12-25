@@ -4,14 +4,13 @@ What the build runner on the PC last reported. The runner writes this file (when
 every 10 min while a batch builds, when a batch ends, when the run ends); BacklogKit shows it in the Run list box.
 Names, IDs, versions and times only.
 
-Run: running
+Run: ended
 Started: 2026-12-24T22:19:23.961Z
-Updated: 2026-12-25T05:14:22.415Z
-Ended: -
+Updated: 2026-12-25T05:14:28.915Z
+Ended: 2026-12-25T05:14:28.915Z
 Session time limit: 180 min
 Saved every: 10 min while a batch builds
 Last sign of life: 2026-12-25T05:12:56.606Z
-Full check: calendarkit since 2026-12-25T05:09:08.476Z
 
 - gauntlet Batch A: GT-118 (guess none, took 0 min) → skipped: It is not in “Will be built next” any more.
 - statmuse-builder Batch A: SM-38, SM-39 (guess 45 min, took 16 min) [full check: waited 7 min] → built: 0.54.0
