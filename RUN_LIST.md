@@ -3,7 +3,6 @@
 The batches the build runner builds, top to bottom, one new Claude Code session each.
 Picked in BacklogKit ("Will be built next" → Run list). The site writes this file; the runner only reads it.
 
-- gauntlet Batch A: GT-118
 - bettracker Batch L: BT-214, BT-215
 - bettracker Batch M: BT-216, BT-217, BT-218
 - bettracker Batch N: BT-219
