@@ -6,17 +6,17 @@ Names, IDs, versions and times only.
 
 Run: running
 Started: 2026-12-25T10:40:26.519Z
-Updated: 2026-12-25T13:02:09.717Z
+Updated: 2026-12-25T13:02:29.837Z
 Ended: -
 Session time limit: 180 min
 Saved every: 10 min while a batch builds
-Last sign of life: 2026-12-25T12:59:27.447Z
+Last sign of life: 2026-12-25T13:02:29.837Z
 Full check: calendarkit since 2026-12-25T12:59:01.114Z
 
 - bettracker Batch L: BT-214, BT-215 (guess 140 min, took 33 min) → built: 0.267.0
 - bettracker Batch M: BT-216, BT-217, BT-218 (guess 170 min, took 46 min) [full check: waited 20 min] → built: 0.270.0
 - bettracker Batch N: BT-219 (guess 35 min, took 43 min) → built: 0.271.0
-- footykit Batch A: FK-144, FK-145 (guess 175 min) → waiting
+- footykit Batch A: FK-144, FK-145 (guess 175 min) → building: 2026-12-25T13:02:29.837Z
 - footykit Batch B: FK-146 (guess 65 min) → waiting
 - footykit Batch C: FK-147 (guess 65 min) → waiting
 - statmuse-builder Batch B: SM-40 (guess 30 min) → waiting
