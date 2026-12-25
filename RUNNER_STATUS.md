@@ -6,12 +6,12 @@ Names, IDs, versions and times only.
 
 Run: running
 Started: 2026-12-25T22:08:16.158Z
-Updated: 2026-12-25T23:37:44.370Z
+Updated: 2026-12-25T23:47:44.714Z
 Ended: -
 Session time limit: 180 min
 Saved every: 10 min while a batch builds
-Last sign of life: 2026-12-25T23:28:36.002Z
-Full check: rotationkit since 2026-12-25T23:29:41.436Z
+Last sign of life: 2026-12-25T23:45:46.555Z
+Full check: rotationkit since 2026-12-25T23:46:45.742Z
 
 - bettracker Batch Q: BT-221, BT-222, BT-223, BT-224 (guess 160 min, took 43 min) → built: 0.277.0
 - bettracker Batch R: BT-225, BT-226 (guess 90 min, took 26 min) [not built: BT-225, BT-226] → stopped: …e drops "of which" when the ladders money is more than the Open amount shown. - "1u = H$" is now in the Open box. - Squares open Hoops Junkie and have no team logos, which would add requests. - Long…
