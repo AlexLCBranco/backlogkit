@@ -6,7 +6,7 @@ Names, IDs, versions and times only.
 
 Run: running
 Started: 2026-12-25T10:40:26.519Z
-Updated: 2026-12-25T17:17:57.553Z
+Updated: 2026-12-25T17:22:50.141Z
 Ended: -
 Session time limit: 180 min
 Saved every: 10 min while a batch builds
@@ -21,6 +21,6 @@ Full check: calendarkit since 2026-12-25T16:53:22.329Z
 - footykit Batch C: FK-147 (guess 65 min, took 25 min) → built: 0.155.0
 - statmuse-builder Batch B: SM-40 (guess 30 min, took 4 min) [not built: SM-40] → stopped: …I didn't run the full check or the live checks, because only `FEATURE_BACKLOG.md` and `PROJECT.md` changed. The lists and version checks passed, and the notes are pushed. - `PROJECT.md` isn't one of…
 - gauntlet Batch I: GT-103 (guess none, took 67 min) [full check: waited 5 min] → built
-- gauntlet Batch R: GT-123 (guess 35 min) → building: 2026-12-25T15:57:48.126Z
+- gauntlet Batch R: GT-123 (guess 35 min, took 85 min) → built
 - gauntlet Batch S: GT-124 (guess 100 min) → waiting
 - gauntlet Batch T: GT-95 (guess 85 min) → waiting
