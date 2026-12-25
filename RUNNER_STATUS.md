@@ -4,21 +4,22 @@ What the build runner on the PC last reported. The runner writes this file (when
 every 10 min while a batch builds, when a batch ends, when the run ends); BacklogKit shows it in the Run list box.
 Names, IDs, versions and times only.
 
-Run: ended
-Started: 2026-12-24T22:19:23.961Z
-Updated: 2026-12-25T05:14:28.915Z
-Ended: 2026-12-25T05:14:28.915Z
+Run: running
+Started: 2026-12-25T10:40:26.519Z
+Updated: 2026-12-25T10:40:26.519Z
+Ended: -
 Session time limit: 180 min
 Saved every: 10 min while a batch builds
-Last sign of life: 2026-12-25T05:12:56.606Z
+Full check: calendarkit since 2026-12-25T10:17:41.981Z
 
-- gauntlet Batch A: GT-118 (guess none, took 0 min) → skipped: It is not in “Will be built next” any more.
-- statmuse-builder Batch A: SM-38, SM-39 (guess 45 min, took 16 min) [full check: waited 7 min] → built: 0.54.0
-- bettracker Batch H: BT-198 (guess 100 min, took 30 min) [full check: waited 4 min] → built: 0.257.0
-- bettracker Batch I: BT-199, BT-203, BT-210 (guess 95 min, took 39 min) [full check: waited 5 min] → built: 0.260.0
-- bettracker Batch J: BT-200, BT-201, BT-202, BT-205 (guess 130 min, took 44 min) [full check: waited 13 min] → built: 0.263.0
-- bettracker Batch K: BT-204, BT-206 (guess 130 min, took 46 min) [full check: waited 26 min] → built: 0.265.1
-- selfchat SC-58 (guess none, took 14 min) [full check: waited 25 min] → built: 3.30.0
-- rotationkit Batch C: RK-48 (guess 130 min, took 0 min) [skipped at first, folder ready at the end] → skipped: already built (v0.30.0).
-- gauntlet Batch L: GT-112 (guess 40 min, took 67 min) → built
-- gauntlet Batch M: GT-113 (guess 35 min, took 67 min) [full check: waited 6 min] → built
+- bettracker Batch L: BT-214, BT-215 (guess 140 min) → waiting
+- bettracker Batch M: BT-216, BT-217, BT-218 (guess 170 min) → waiting
+- bettracker Batch N: BT-219 (guess 35 min) → waiting
+- footykit Batch A: FK-144, FK-145 (guess 175 min) → waiting
+- footykit Batch B: FK-146 (guess 65 min) → waiting
+- footykit Batch C: FK-147 (guess 65 min) → waiting
+- statmuse-builder Batch B: SM-40 (guess 30 min) → waiting
+- gauntlet Batch I: GT-103 (guess none) → waiting
+- gauntlet Batch R: GT-123 (guess 35 min) → waiting
+- gauntlet Batch S: GT-124 (guess 100 min) → waiting
+- gauntlet Batch T: GT-95 (guess 85 min) → waiting
