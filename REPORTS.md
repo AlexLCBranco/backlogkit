@@ -2,6 +2,18 @@
 
 Claude Code's end-of-run reports, newest first (rules: CLAUDE.md, "Feature backlog, built list and ideas").
 
+## 2026-12-25 — Batch A: BL-81
+
+**Built** (v1.73.0): BL-81, the Run list has one chip per repo with its count. ✕ takes all of that repo's batches off in one save; the line
+"calendarkit: 11 batches taken off · Undo" stays until the list changes again. A click on the name lights that repo's lines.
+**Claude chat's additions, not the owner's words:** "Add all of calendarkit (3)" (part 4) and "Take off the 2 that can't be built" (part 5).
+**Good to know:** stuck lines stay with "Take off the 2 that can't be built" (the spec names built, gone and stopped lines only). While the
+runner runs, ✕ leaves the lines it is building or has done, like Remove does. The chips sit beside the "If you start the runner now…" sentence
+when they fit, so the top batch box stays on the first screen.
+**Tests:** 601 unit + 139 Playwright passed, 3 skipped (the live-site ones). Unit and browser tests ran side by side, 8.4 min; waited 11 min for
+calendarkit's check.
+**Blocked / ideas added:** none. **To test by hand:** nothing.
+
 ## 2026-12-23 — Fix: the "side by side" test that failed now and then
 
 **Fixed** (v1.72.1): the test was right, the runner was wrong. Its `git fetch` in a repo's folder overwrote FETCH_HEAD while a session was
