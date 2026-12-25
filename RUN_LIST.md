@@ -10,7 +10,6 @@ Picked in BacklogKit ("Will be built next" → Run list). The site writes this f
 - footykit Batch A: FK-144, FK-145
 - footykit Batch B: FK-146
 - footykit Batch C: FK-147
-- calendarkit Batch AA: CK-176, CK-177
 - calendarkit Batch AB: CK-178, CK-179
 - calendarkit Batch AC: CK-180, CK-181
 - calendarkit Batch AD: CK-182, CK-183, CK-184
