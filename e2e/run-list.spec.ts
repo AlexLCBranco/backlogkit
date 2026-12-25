@@ -393,3 +393,90 @@ test.describe('Run list folds (BL-61)', () => {
     await expect(box(page).getByTestId('left-out-add')).toHaveCount(0);
   });
 });
+
+// BL-81: a whole repo off the list (or onto it) in one click.
+test.describe('Run list, one repo at once (BL-81)', () => {
+  test.skip(live, 'local only');
+  const THREE = '# Run list\n\n- alpha Batch B: AL-4\n- gamma Batch A: GA-1\n- alpha Batch A: AL-1, AL-2\n- beta Batch A: BE-1, BE-2\n- alpha AL-5\n';
+  const ALL = ['alpha · Batch B · AL-4', 'gamma · Batch A · GA-1', 'alpha · Batch A · AL-1, AL-2', 'beta · Batch A · BE-1, BE-2', 'alpha · AL-5'];
+  const chip = (page: Page, repo: string) => box(page).locator(`[data-testid="run-chip"][data-repo="${repo}"]`);
+  const line = (page: Page) => box(page).getByTestId('run-taken-off');
+
+  test('✕ takes the repo’s lines off in one save, the line says so, and Undo puts each one back in its place', async ({ page }) => {
+    const { sent } = await site(page, THREE);
+    await page.goto('/');
+    await expect(box(page).getByTestId('run-chip-name')).toHaveText(['alpha 3', 'gamma 1', 'beta 1']);
+    await expect(line(page)).toHaveCount(0);
+    await chip(page, 'alpha').getByTestId('run-chip-off').click();
+    await expect(line(page)).toHaveText('alpha: 3 batches taken off · Undo');
+    await expect.poll(() => entries(page)).toEqual([ALL[1], ALL[3]]);
+    expect(sent.map((s) => s.lines)).toEqual([['- gamma Batch A: GA-1', '- beta Batch A: BE-1, BE-2']]);
+    await expect(box(page).getByTestId('run-now')).toHaveText("If you start the runner now it builds nothing: every batch on the list is built or can't be built now.");
+    // it stays when the message at the bottom is closed
+    await page.getByRole('button', { name: 'Close this message' }).click();
+    await expect(line(page)).toBeVisible();
+    await box(page).getByTestId('run-taken-off-undo').click();
+    await expect.poll(() => entries(page)).toEqual(ALL);
+    await expect(line(page)).toHaveCount(0);
+    await expect(box(page).getByTestId('run-now')).toHaveText('If you start the runner now it builds 4 batches, starting with alpha Batch B. 1 will be skipped.');
+    expect(sent).toHaveLength(1);
+  });
+
+  test('the line goes away at the next change to the list, and shows also when the list is empty now', async ({ page }) => {
+    await site(page, '- alpha Batch A: AL-1, AL-2\n');
+    await page.goto('/');
+    await chip(page, 'alpha').getByTestId('run-chip-off').click();
+    await expect(line(page)).toHaveText('alpha: 1 batch taken off · Undo');
+    await expect(box(page).getByTestId('run-chip')).toHaveCount(0);
+    await addButton(page, 'alpha', 'B').click();
+    await expect.poll(() => entries(page)).toEqual(['alpha · Batch B · AL-4']);
+    await expect(line(page)).toHaveCount(0);
+  });
+
+  test('a click on the name lights that repo’s lines and changes nothing; a visitor has the names but no ✕', async ({ page }) => {
+    const { sent } = await site(page, THREE);
+    await page.goto('/');
+    const lit = box(page).locator('[data-testid="run-entry"][data-lit]');
+    await chip(page, 'alpha').getByTestId('run-chip-name').click();
+    await expect(lit.getByTestId('run-label')).toHaveText([ALL[0]!, ALL[2]!, ALL[4]!]);
+    await chip(page, 'beta').getByTestId('run-chip-name').click();
+    await expect(lit.getByTestId('run-label')).toHaveText([ALL[3]!]);
+    await chip(page, 'beta').getByTestId('run-chip-name').click();
+    await expect(lit).toHaveCount(0);
+    expect(sent).toHaveLength(0);
+    await page.addInitScript(() => localStorage.removeItem('backlogkit.owner'));
+    await page.reload();
+    await expect(box(page).getByTestId('run-chip-name')).toHaveCount(3);
+    await expect(box(page).getByTestId('run-chip-off')).toHaveCount(0);
+  });
+
+  test('"Add all of …" adds only that repo’s batches, in one save', async ({ page }) => {
+    const omega = { 'FEATURE_BACKLOG.md': '## Ready\n\n### OM-1 — One\n**In short:** One.\n**Batch:** A\nText.\n' };
+    const { sent } = await site(page, '- alpha Batch B: AL-4\n', { omega });
+    await page.goto('/');
+    await box(page).getByTestId('fold-left-out').click();
+    const add = (repo: string) => box(page).locator(`[data-testid="left-out-add-repo"][data-repo="${repo}"]`);
+    await expect(add('omega')).toHaveText('Add all of omega (1)');
+    await expect(add('alpha')).toHaveText('Add all of alpha (2)');
+    await add('alpha').click();
+    await expect(page.getByTestId('notice')).toContainText('alpha: 2 batches added to the run list.');
+    await expect.poll(() => entries(page)).toEqual(['alpha · Batch B · AL-4', 'alpha · Batch A · AL-1, AL-2', 'alpha · AL-5']);
+    await expect(box(page).getByTestId('left-out-label')).toHaveText(['omega · Batch A · OM-1']);
+    await expect(add('alpha')).toHaveCount(0);
+    expect(sent).toHaveLength(1);
+  });
+
+  test('"Take off the 2 that can’t be built": built and gone lines, one save, with Undo; no button when there is nothing to take', async ({ page }) => {
+    const built = { alpha: { ...BATCH_FILES.alpha, 'BUILT.md': '# Built\n\n## 2026-12-14\n- AL-9 — Older (v1.4.0)\n' } };
+    const { sent } = await site(page, '- alpha Batch Q: AL-9\n- gamma Batch A: GA-1\n- alpha Batch Z: AL-77\n- alpha Batch A: AL-1, AL-2\n', built);
+    await page.goto('/');
+    await expect(box(page).getByTestId('run-cant')).toHaveText("Take off the 2 that can't be built");
+    await box(page).getByTestId('run-cant').click();
+    await expect(line(page)).toHaveText("2 batches that can't be built taken off · Undo");
+    await expect.poll(() => entries(page)).toEqual(['gamma · Batch A · GA-1', 'alpha · Batch A · AL-1, AL-2']);
+    await expect(box(page).getByTestId('run-cant')).toHaveCount(0);
+    expect(sent).toHaveLength(1);
+    await box(page).getByTestId('run-taken-off-undo').click();
+    await expect.poll(() => entries(page)).toEqual(['alpha · Batch Q · AL-9', 'gamma · Batch A · GA-1', 'alpha · Batch Z · AL-77', 'alpha · Batch A · AL-1, AL-2']);
+  });
+});

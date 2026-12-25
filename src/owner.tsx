@@ -35,8 +35,8 @@ export interface Owner {
   canMove: boolean;
   /** The owner has unlocked moves in this browser. */
   unlocked: boolean;
-  /** Runs a move; resolves to an error text, or null when it worked. */
-  move: (req: MoveRequest) => Promise<string | null>;
+  /** Runs a move; resolves to an error text, or null when it worked. onSaved (BL-81): called with the answer once it is saved. */
+  move: (req: MoveRequest, onSaved?: (a: Pick<MoveAnswer, 'undo' | 'runList'>) => void) => Promise<string | null>;
   unlock: (password: string) => Promise<string | null>;
   lock: () => void;
   /** BL-27: the sentence shown after a batch move (bottom of the window), or null. */
@@ -105,7 +105,7 @@ export function useOwnerState(data: Data | null, setData: (f: (d: Data | null) =
       save(null);
       setPassword(null);
     },
-    async move(req) {
+    async move(req, onSaved) {
       if (!password) return 'Not unlocked';
       const r = await post(password, req);
       if (r.status === 401) {
@@ -120,6 +120,7 @@ export function useOwnerState(data: Data | null, setData: (f: (d: Data | null) =
         return error;
       }
       setData((d) => (d ? applyMove(d, r.body as MoveAnswer) : d));
+      onSaved?.(r.body);
       if (told) setNotice({ text: r.body.message ?? 'Saved.', undo: r.body.undo ?? null, error: false });
       return null;
     },

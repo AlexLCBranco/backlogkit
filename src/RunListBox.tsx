@@ -2,8 +2,8 @@
 // picks batches here; the build runner on the PC builds exactly those, in this order. Every change saves the whole
 // list at once (RUN_LIST.md, api/move.ts "run-list"), shows one plain sentence with Undo, and needs no reload.
 // Logic: runList.ts.
-import { createContext, useContext, useId, useMemo, useState, type ReactNode } from 'react';
-import { useOwner } from './owner';
+import { createContext, useContext, useEffect, useId, useMemo, useState, type ReactNode } from 'react';
+import { useOwner, type UndoRef } from './owner';
 import { Info } from './SessionsToRun';
 import { CopyButton } from './CopyButton';
 import { ItemsButton, ItemsPanel, useOpenItems } from './ItemsInfo';
@@ -20,16 +20,22 @@ import {
   RUN_START,
   SELF_REFUSAL,
   addAll,
+  addEntries,
   addEntry,
   addProblem,
   batchOfEntry,
+  byRepo,
+  cantBeBuilt,
+  cantOffSentence,
   cleanList,
   entryLabel,
   entryOf,
   hasEntry,
   moveEntry,
   projectBatches,
+  removeEntries,
   removeEntry,
+  repoOffSentence,
   runEntryView,
   runListLines,
   runNowSentence,
@@ -49,10 +55,16 @@ interface RunListCtx {
   list: RunEntry[];
   /** Saves this whole list; `say` is the sentence shown once it is saved. */
   save: (next: RunEntry[], say: string) => Promise<void>;
+  /** BL-81: takes these lines off in one save; `say` then stays under the chips, with Undo, until the list changes again. */
+  takeOff: (keys: ReadonlySet<string>, say: string) => Promise<void>;
+  off: TakenOff | null;
+  undoOff: () => Promise<void>;
   busy: boolean;
   /** BL-73: the line whose "i" panel is open (its key). */
   items: ReturnType<typeof useOpenItems>;
 }
+/** sig: the list right after it was taken off; the line goes away as soon as the list is anything else. */
+interface TakenOff { say: string; undo: UndoRef | null; sig: string }
 const Ctx = createContext<RunListCtx | null>(null);
 
 const nth = (n: number) => `number ${n}`;
@@ -63,15 +75,30 @@ export function RunListProvider({ data, sort, children }: { data: Data; sort: So
   const [busy, setBusy] = useState(false);
   const items = useOpenItems();
   const list = data.runList?.entries ?? [];
-  const save = async (next: RunEntry[], say: string) => {
+  const [off, setOff] = useState<TakenOff | null>(null);
+  const sig = runListLines(list).join('\n');
+  useEffect(() => {
+    if (off && off.sig !== sig) setOff(null);
+  }, [off, sig]);
+  const save = async (next: RunEntry[], say: string, sticky = false) => {
     const clean = cleanList(data, next);
     const left = next.filter((e) => !hasEntry(clean, e)).map((e) => runEntryView(data, e)).filter((v) => v.state === 'built');
     const note = left.length ? `${say} Built, so off the list: ${left.map((v) => v.label).join('; ')}.` : say;
     setBusy(true);
-    await o.move({ action: 'run-list', lines: runListLines(clean), note });
+    await o.move({ action: 'run-list', lines: runListLines(clean), note }, (a) => sticky && setOff({ say, undo: a.undo ?? null, sig: runListLines(a.runList ?? clean).join('\n') }));
     setBusy(false);
   };
-  return <Ctx.Provider value={{ data, sort, list, save, busy, items }}>{children}</Ctx.Provider>;
+  const takeOff = (keys: ReadonlySet<string>, say: string) => {
+    items.close();
+    return save(removeEntries(list, keys), say, true);
+  };
+  const undoOff = async () => {
+    if (!off?.undo) return;
+    setBusy(true);
+    await o.move({ action: 'undo', ...off.undo });
+    setBusy(false);
+  };
+  return <Ctx.Provider value={{ data, sort, list, save, takeOff, off, undoOff, busy, items }}>{children}</Ctx.Provider>;
 }
 
 const useRunList = () => useContext(Ctx);
@@ -117,8 +144,9 @@ export function RunListBox() {
       return null;
     }
   });
+  const [lit, setLit] = useState<string | null>(null); // BL-81: the repo whose lines are lit
   if (!ctx) return null;
-  const { list, save, busy, data, sort, items } = ctx;
+  const { list, save, takeOff, off, undoOff, busy, data, sort, items } = ctx;
   // BL-73: moving a line closes the open "i" panel.
   const move = (v: RunEntryView, by: -1 | 1, place: number) => {
     items.close();
@@ -142,6 +170,20 @@ export function RunListBox() {
   };
   // BL-61: a stuck line whose blocker a line above it builds: the line that frees it.
   const freedBy = new Map(unstick.items.filter((u) => !u.warn).map((u) => [u.ownKey, u.line]));
+  // BL-62: while the runner works, the line it builds and the ones it has done can not be moved or removed.
+  const lockedBy = (e: RunEntry): LineMark | null => {
+    const m = running ? markOf(e) : null;
+    return m && (m.building || m.done) ? m : null;
+  };
+  // BL-81: one chip per repo, and the lines that can't be built (never a line the runner holds).
+  const chips = byRepo(views).map((g) => {
+    const free = g.items.filter((v) => !lockedBy(v.entry));
+    // a built line leaves the list with any save, so it does not "stay"
+    return { ...g, free, stay: g.items.filter((v) => lockedBy(v.entry) && v.state !== 'built').length };
+  });
+  const stopped = new Set(views.filter((v) => markOf(v.entry)?.mark === '■').map((v) => v.key));
+  const cant = cantBeBuilt(views, stopped).filter((v) => !lockedBy(v.entry));
+  const keysOf = (vs: RunEntryView[]) => new Set(vs.map((v) => v.key));
   const more = addAll(data, list, sort);
   const added = more.length - list.length;
   // BL-61: a greyed button says why it is grey (the title sits on a wrapper: a disabled button shows no tooltip in every browser).
@@ -173,10 +215,17 @@ export function RunListBox() {
             <button type="button" className="move" data-testid="run-clear" disabled={busy} title="Take everything off the run list. Nothing leaves the plan." onClick={() => void save([], 'The run list is empty now.')}>
               Clear
             </button>
+            {cant.length > 0 && (
+              <button type="button" className="move" data-testid="run-cant" disabled={busy} title={`Built already, not in the plan any more, or stopped in the last run: ${cant.map((v) => v.label).join('; ')}`} onClick={() => void takeOff(keysOf(cant), cantOffSentence(cant.length))}>
+                Take off the {cant.length} that can't be built
+              </button>
+            )}
           </span>
         )}
         {folds.heads}
       </div>
+      {/* BL-81: the sentence and the chips share a row when they fit, so the top batch box stays on the first screen (BL-45 / BL-50). */}
+      <div className="run-now-row">
       {/* BL-57: what a double-click would build now, from the same views as the entries below. */}
       {running && status ? (
         // BL-62: while the runner reports it is working, its words replace "If you start the runner now…" and Start.
@@ -198,15 +247,54 @@ export function RunListBox() {
         {data.runnerCheck?.button && <StartButton empty={!list.length} />}
       </p>
       )}
+      {/* BL-81: a whole repo off the list in one click; its name lights its lines. */}
+      {(chips.length > 0 || off) && (
+        <div className="run-chips" data-testid="run-chips">
+          {chips.map((c) => {
+            const on = lit === c.repo.toLowerCase();
+            const n = c.free.length;
+            const why = n ? `Take ${n === 1 ? 'the 1 batch' : `all ${n} batches`} of ${c.repo} off the run list. ${n === 1 ? 'It stays' : 'They stay'} in the plan.` : 'The runner is building these now or has done them in this run';
+            return (
+              <span key={c.repo.toLowerCase()} className={`run-chip${on ? ' is-on' : ''}`} data-testid="run-chip" data-repo={c.repo}>
+                <button type="button" className="run-chip-name" data-testid="run-chip-name" aria-pressed={on} title={on ? 'Click again to stop showing its lines' : `Show which lines are ${c.repo}'s`} onClick={() => setLit(on ? null : c.repo.toLowerCase())}>
+                  {c.repo} {c.items.length}
+                </button>
+                {can && (
+                  <button type="button" className="run-chip-off" data-testid="run-chip-off" disabled={busy || !n} aria-label={why} title={why} onClick={() => {
+                    if (on) setLit(null);
+                    void takeOff(keysOf(c.free), repoOffSentence(c.repo, n, c.stay));
+                  }}>
+                    ✕
+                  </button>
+                )}
+              </span>
+            );
+          })}
+          {off && (
+            <span className="run-taken-off" data-testid="run-taken-off" role="status">
+              {off.say}
+              {can && off.undo && (
+                <>
+                  {' · '}
+                  <button type="button" className="linkish" data-testid="run-taken-off-undo" disabled={busy} title="Put them back where each one was" onClick={() => void undoOff()}>
+                    Undo
+                  </button>
+                </>
+              )}
+            </span>
+          )}
+        </div>
+      )}
+      </div>
       {views.length > 0 && (
         <ol className="run-entries">
           {views.map((v, n) => {
-            // BL-62: while the runner works, the line it builds and the ones it has done can not be moved or removed.
-            const m = markOf(v.entry);
-            const locked = running && !!m && (m.building || m.done);
+            const m = lockedBy(v.entry);
+            const locked = !!m;
+            const isLit = lit === v.entry.repo.toLowerCase();
             const lockedWhy = m?.building ? 'The runner is building this one now' : 'The runner has done this one in this run';
             return (
-            <li key={v.key} className={`run-entry run-is-${v.state}`} data-testid="run-entry" data-key={v.key}>
+            <li key={v.key} className={`run-entry run-is-${v.state}${isLit ? ' run-is-lit' : ''}`} data-testid="run-entry" data-lit={isLit || undefined} data-key={v.key}>
               <span className="run-label" data-testid="run-label">{v.label}</span>
               <ItemsButton open={items.open === v.key} toggle={() => items.toggle(v.key)} panelId={panelId} />
               <StateBadge v={v} after={freedBy.get(v.key)} />
@@ -475,6 +563,19 @@ function FoldBodies({ out, unstick, left, un }: { out: ReturnType<typeof leftOut
           <h4>
             {LEFT_OUT_TITLE} <span className="muted count">({out.batches.length})</span>
           </h4>
+          {/* BL-81: all of one repo's at once. */}
+          {can && out.batches.length > 0 && (
+            <p className="run-add-repos">
+              {byRepo(out.batches).map((g) => {
+                const n = g.items.length;
+                return (
+                  <button key={g.repo.toLowerCase()} type="button" className="move" data-testid="left-out-add-repo" data-repo={g.repo} disabled={busy} title={`Put ${g.repo}'s batches below at the bottom of the run list`} onClick={() => void save(addEntries(list, g.items.map((b) => b.entry)), `${g.repo}: ${n} ${n === 1 ? 'batch' : 'batches'} added to the run list.`)}>
+                    Add all of {g.repo} ({n})
+                  </button>
+                );
+              })}
+            </p>
+          )}
           {out.batches.length ? (
             <ul className="run-fold-list">
               {out.batches.map((b) => (

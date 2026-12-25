@@ -507,6 +507,21 @@ describe('/api/move run-list (BL-55)', () => {
     expect(gh.file('backlogkit', 'RUN_LIST.md')).toBeUndefined();
   });
 
+  it('BL-81: a whole repo taken off is one commit, and its Undo puts every line back in its own place', async () => {
+    const lines = ['- calendarkit Batch A: CK-1', '- gauntlet Batch N: GT-60', '- calendarkit Batch B: CK-2, CK-3', '- boardkit BD-9', '- calendarkit CK-4'];
+    const gh = fakeGithub({ backlogkit: {} }, { stateBranch: { 'RUN_LIST.md': `# Run list\n\n${lines.join('\n')}\n` } });
+    vi.stubGlobal('fetch', gh.fetchImpl);
+    const { POST } = await import('../api/move');
+    const before = gh.file(STATE, 'RUN_LIST.md');
+    const commits = gh.log(STATE).length;
+    const off = await (await POST(post({ action: 'run-list', lines: [lines[1], lines[3]], note: 'calendarkit: 3 batches taken off' }))).json();
+    expect(off.runList.map((e: { repo: string }) => e.repo)).toEqual(['gauntlet', 'boardkit']);
+    expect(gh.log(STATE)).toHaveLength(commits + 1);
+    const back = await (await POST(post({ action: 'undo', ...off.undo }))).json();
+    expect(back.runList.map((e: { ids: string[] }) => e.ids[0])).toEqual(['CK-1', 'GT-60', 'CK-2', 'BD-9', 'CK-4']);
+    expect(gh.file(STATE, 'RUN_LIST.md')).toBe(before);
+  });
+
   it('BL-71: an Undo after the list changed again is refused; an Undo naming any other branch or repo is refused; no state branch → one plain sentence', async () => {
     const gh = fakeGithub({ backlogkit: {}, demo: demo() }, { stateBranch: {} });
     vi.stubGlobal('fetch', gh.fetchImpl);

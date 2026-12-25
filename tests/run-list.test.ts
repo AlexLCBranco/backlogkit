@@ -6,7 +6,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parseRunList, runEntryKey, runListLine, runListText } from '../lib/run-list.mjs';
-import { addAll, addEntry, cleanList, moveEntry, pageBatches, removeEntry, runEntryView, runNowSentence, RUN_NOW_EMPTY, RUN_NOW_NONE, SELF_REFUSAL } from '../src/runList';
+import { addAll, addEntries, addEntry, byRepo, cantBeBuilt, cantOffSentence, cleanList, leftOut, removeEntries, repoOffSentence, moveEntry, pageBatches, removeEntry, runEntryView, runNowSentence, RUN_NOW_EMPTY, RUN_NOW_NONE, SELF_REFUSAL } from '../src/runList';
 import { DEFAULT_SORT } from '../src/sort';
 import { BATCH_FILES, batchData } from './batch-fixtures';
 import { changedFiles, decide, onlyRunList } from '../scripts/ignore-build.mjs';
@@ -76,6 +76,49 @@ describe('run list entries (src/runList.ts)', () => {
     // saving: built entries leave the list, ready ones take the IDs they have now
     const list = parseRunList('- alpha Batch Q: AL-8, AL-9\n- alpha Batch A: AL-1\n- gamma Batch A: GA-1\n').entries;
     expect(cleanList(data, list).map(runListLine)).toEqual(['- alpha Batch A: AL-1, AL-2', '- gamma Batch A: GA-1']);
+  });
+});
+
+describe('one repo at once (BL-81)', () => {
+  const LIST = '- alpha Batch B: AL-4\n- gamma Batch A: GA-1\n- alpha Batch A: AL-1, AL-2\n- beta Batch A: BE-1, BE-2\n- Alpha AL-5\n';
+  const wrap = (text: string) => parseRunList(text).entries.map((entry) => ({ entry }));
+
+  it('the chips: one per repo with its count, in the list’s order (a repo’s name in capitals is the same repo)', () => {
+    expect(byRepo(wrap(LIST)).map((g) => [g.repo, g.items.length])).toEqual([['alpha', 3], ['gamma', 1], ['beta', 1]]);
+    expect(byRepo([])).toEqual([]);
+  });
+
+  it('taking a repo off keeps the others’ order, also after the save cleans the list', async () => {
+    const list = parseRunList(LIST).entries;
+    const alpha = new Set(byRepo(wrap(LIST))[0]!.items.map((x) => runEntryKey(x.entry)));
+    const next = removeEntries(list, alpha);
+    expect(next.map(runListLine)).toEqual(['- gamma Batch A: GA-1', '- beta Batch A: BE-1, BE-2']);
+    expect(cleanList(await batchData(), next)).toEqual(next);
+  });
+
+  it('"Add all of alpha": only that repo’s left-out batches, at the bottom, none twice', async () => {
+    const files = { ...BATCH_FILES, omega: { 'FEATURE_BACKLOG.md': '## Ready\n\n### OM-1 — One\n**In short:** One.\n**Batch:** A\n' } };
+    const data = await batchData(files);
+    const list = parseRunList('- alpha Batch B: AL-4\n').entries;
+    const groups = byRepo(leftOut(data, list, DEFAULT_SORT).batches);
+    expect(groups.map((g) => [g.repo, g.items.length]).sort()).toEqual([['alpha', 2], ['omega', 1]]);
+    const alpha = groups.find((g) => g.repo === 'alpha')!.items.map((b) => b.entry);
+    expect(addEntries(list, alpha).map(runListLine)).toEqual(['- alpha Batch B: AL-4', '- alpha Batch A: AL-1, AL-2', '- alpha AL-5']);
+    expect(addEntries(addEntries(list, alpha), alpha)).toHaveLength(3);
+  });
+
+  it('the lines that can’t be built: built, gone, or stopped in the last run; a stuck one is not one of them', async () => {
+    const data = await batchData({ ...BATCH_FILES, alpha: { ...BATCH_FILES.alpha, 'BUILT.md': '# Built\n\n## 2026-12-14\n- AL-9 — Older (v1.1.0)\n' } });
+    const views = parseRunList('- alpha Batch Q: AL-9\n- alpha Batch Z: AL-77\n- alpha Batch A: AL-1, AL-2\n- alpha Batch B: AL-4\n- gamma Batch A: GA-1\n').entries.map((e) => runEntryView(data, e));
+    expect(views.map((v) => v.state)).toEqual(['built', 'gone', 'ready', 'ready', 'blocked']);
+    expect(cantBeBuilt(views, new Set()).map((v) => v.key)).toEqual(['alpha:batch:Q', 'alpha:batch:Z']);
+    expect(cantBeBuilt(views, new Set(['alpha:batch:B'])).map((v) => v.key)).toEqual(['alpha:batch:Q', 'alpha:batch:Z', 'alpha:batch:B']);
+  });
+
+  it('the sentences', () => {
+    expect(repoOffSentence('calendarkit', 11)).toBe('calendarkit: 11 batches taken off');
+    expect(repoOffSentence('alpha', 1, 1)).toBe('alpha: 1 batch taken off. 1 stays: the runner is on it or has done it in this run');
+    expect(cantOffSentence(2)).toBe("2 batches that can't be built taken off");
   });
 });
 

@@ -60,6 +60,31 @@ test.describe('The runner’s run in the Run list box (BL-62)', () => {
     await expect(row(page, 2).getByTestId('run-remove')).toBeEnabled();
   });
 
+  test('BL-81: while running, a repo’s ✕ leaves the lines the runner holds; after the run a stopped line counts as one that can’t be built', async ({ page }) => {
+    const sent: { lines: string[]; note: string }[] = [];
+    let status = running();
+    await site(page, () => ({ 'RUNNER_STATUS.md': runnerStatusText(status) }));
+    await page.route('**/api/move', async (r) => {
+      sent.push(r.request().postDataJSON());
+      await r.fulfill({ status: 409, json: { error: 'not saved in this test' } });
+    });
+    await page.goto('/');
+    const off = box(page).getByTestId('run-chip-off');
+    await expect(off).toHaveAttribute('title', 'Take the 1 batch of alpha off the run list. It stays in the plan.');
+    await expect(box(page).getByTestId('run-cant')).toHaveCount(0);
+    await off.click();
+    await expect.poll(() => sent.length).toBe(1);
+    expect(sent[0]!.lines).toEqual(['- alpha Batch A: AL-1, AL-2', '- alpha Batch B: AL-4']);
+    expect(sent[0]!.note).toBe('alpha: 1 batch taken off. 2 stay: the runner is on them or has done them in this run');
+    await expect(box(page).getByTestId('run-taken-off')).toHaveCount(0); // it was not saved
+    status = { ...status, state: 'ended', endedAt: ago(1), lines: [status.lines[0]!, { ...status.lines[1]!, state: 'stopped', detail: 'No.' }, status.lines[2]!] };
+    await page.reload();
+    await expect(box(page).getByTestId('run-cant')).toHaveText("Take off the 1 that can't be built");
+    await box(page).getByTestId('run-cant').click();
+    await expect.poll(() => sent.length).toBe(2);
+    expect(sent[1]!.lines).toEqual(['- alpha Batch A: AL-1, AL-2', '- alpha AL-5']);
+  });
+
   test('no word for longer than the session limit + 10 min: says so, and the Start button comes back', async ({ page }) => {
     const s = running(31); // limit 20 + 10
     await site(page, () => ({ 'RUNNER_STATUS.md': runnerStatusText(s), 'RUNNER_CHECK.md': check(true, ago(31)) }));

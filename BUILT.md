@@ -4,6 +4,10 @@ Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never 
 New entries name their backlog ID (see CLAUDE.md, "Feature backlog, built list and ideas").
 Suite time: last ~6 min (2026-12-23) · longest ~8.8 min (2026-12-23)
 
+## 2026-12-25
+- BL-81 — Run list: take a whole repo off the list in one click (v1.73.0) (took 6 min, suite 6 min)
+  The Run list has one chip per repo with its count (“calendarkit 11 ✕”): ✕ takes all of that repo's batches off at once, with an Undo that puts each one back in its place, and a click on the name lights its lines; new buttons add all of one repo's batches, or take off the ones that can't be built.
+
 ## 2026-12-23
 - The build runner no longer disturbs a chat that works in another repo (v1.72.1) (took 5 min, suite 6 min)
   When the runner read a repo's plan while a chat was working in that folder, that chat's “git pull” could fail; now the runner reads it without touching the folder's own files. This was also why the “side by side” test failed now and then.

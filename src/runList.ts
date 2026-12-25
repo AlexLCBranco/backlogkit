@@ -177,6 +177,38 @@ export function addAll(data: Data, list: RunEntry[], sort: SortKey): RunEntry[] 
   return out;
 }
 
+// ---- BL-81: one repo's lines at once ----
+
+const sameRepo = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+
+export interface RepoGroup<T> { repo: string; items: T[] }
+/** Things grouped by repo, repos in the order they first appear. */
+export function byRepo<T extends { entry: RunEntry }>(things: T[]): RepoGroup<T>[] {
+  const out: RepoGroup<T>[] = [];
+  for (const t of things) {
+    const g = out.find((x) => sameRepo(x.repo, t.entry.repo));
+    if (g) g.items.push(t);
+    else out.push({ repo: t.entry.repo, items: [t] });
+  }
+  return out;
+}
+
+/** The list without these lines; the others keep their order. */
+export const removeEntries = (list: RunEntry[], keys: ReadonlySet<string>) => list.filter((x) => !keys.has(runEntryKey(x)));
+export const addEntries = (list: RunEntry[], entries: RunEntry[]) => entries.reduce(addEntry, list);
+
+/**
+ * The lines "Take off the 2 that can't be built" takes: built, gone from "Will be built next", or stopped in the
+ * runner's last run (`stopped`). A stuck line stays: it is built as soon as what it waits for is there.
+ */
+export const cantBeBuilt = (views: RunEntryView[], stopped: ReadonlySet<string>) => views.filter((v) => v.state === 'built' || v.state === 'gone' || stopped.has(v.key));
+
+const batchCount = (n: number) => `${n} ${n === 1 ? 'batch' : 'batches'}`;
+/** "calendarkit: 11 batches taken off"; `stay` = lines the runner is building or has done in this run. */
+export const repoOffSentence = (repo: string, n: number, stay = 0) =>
+  `${repo}: ${batchCount(n)} taken off${stay ? `. ${stay} ${stay === 1 ? 'stays: the runner is on it or has done it' : 'stay: the runner is on them or has done them'} in this run` : ''}`;
+export const cantOffSentence = (n: number) => `${batchCount(n)} that can't be built taken off`;
+
 // ---- BL-61: what is left out of the list, and what the list will unlock ----
 
 /** Moves the entry `key` to just below the entry `after` (the list is unchanged when either is missing). */
