@@ -6,7 +6,7 @@ Names, IDs, versions and times only.
 
 Run: running
 Started: 2026-12-24T22:19:23.961Z
-Updated: 2026-12-25T05:14:00.172Z
+Updated: 2026-12-25T05:14:22.415Z
 Ended: -
 Session time limit: 180 min
 Saved every: 10 min while a batch builds
@@ -20,6 +20,6 @@ Full check: calendarkit since 2026-12-25T05:09:08.476Z
 - bettracker Batch J: BT-200, BT-201, BT-202, BT-205 (guess 130 min, took 44 min) [full check: waited 13 min] → built: 0.263.0
 - bettracker Batch K: BT-204, BT-206 (guess 130 min, took 46 min) [full check: waited 26 min] → built: 0.265.1
 - selfchat SC-58 (guess none, took 14 min) [full check: waited 25 min] → built: 3.30.0
-- rotationkit Batch C: RK-48 (guess 130 min, took 0 min) → skipped: rotationkit: the folder has changes that are not committed
+- rotationkit Batch C: RK-48 (guess 130 min, took 0 min) [skipped at first, folder ready at the end] → skipped: already built (v0.30.0).
 - gauntlet Batch L: GT-112 (guess 40 min, took 67 min) → built
 - gauntlet Batch M: GT-113 (guess 35 min, took 67 min) [full check: waited 6 min] → built
