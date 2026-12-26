@@ -12,6 +12,8 @@
 //                                                           as one block: "top", "up" or "down" (BL-28)
 //   { action: "batch-fix", repo, batch, fix }             → Batch <letter> split in two ("split") or put in one place
 //                                                           ("together") (BL-29)
+//   { action: "site-change", repo, list, line, answer }  → the owner's words about one line of the Public vs private page →
+//                                                           a new idea at the bottom of that repo's IDEAS.md (BL-82)
 //   { action: "unplan", repo, id: "XX-n" }              → an item in the plan and in BUILT.md cut from the plan (BL-37)
 //   { action: "run-list", lines, note? }                  → RUN_LIST.md here, on the state branch (BL-71): these lines (lib/run-list.mjs) (BL-55)
 //   { action: "undo", repo, before, after }               → FEATURE_BACKLOG.md back as it was at commit `before`, only
@@ -24,7 +26,7 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { FILES, SELF, UNASSIGNED } from '../lib/github.mjs';
 import { makeWriter, NotSavedError, WriteError, type Head } from '../lib/github-write.mjs';
-import { ID_RE, MoveError, answerBlocked, cutIdea, cutPlanned, fixBatch, heldToReady, ideaToHeld, orderBatch, setBatch, setWhy } from '../lib/moves.mjs';
+import { ID_RE, MoveError, addSiteChange, answerBlocked, cutIdea, cutPlanned, fixBatch, heldToReady, ideaToHeld, orderBatch, setBatch, setWhy } from '../lib/moves.mjs';
 import { counts, parseBacklog, parseIdeas } from '../lib/lists.mjs';
 import { movesEnabled } from '../lib/moves-env.mjs';
 import { RUN_LIST, RUN_LIST_MAX, parseRunList, parseRunListLine, runListText, type RunEntry } from '../lib/run-list.mjs';
@@ -46,7 +48,7 @@ export function passwordOk(given: string | null): boolean {
 const reply = (status: number, body: object) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
 
 export interface MoveRequest {
-  action: 'check' | 'idea' | 'ready' | 'answer' | 'reason' | 'batch' | 'batch-order' | 'batch-fix' | 'unplan' | 'run-list' | 'undo';
+  action: 'check' | 'idea' | 'ready' | 'answer' | 'reason' | 'batch' | 'batch-order' | 'batch-fix' | 'unplan' | 'site-change' | 'run-list' | 'undo';
   repo?: string;
   id?: string;
   from?: 'unassigned';
@@ -59,6 +61,9 @@ export interface MoveRequest {
   /** batch-order (BL-31): IDs that are blocked but ready to go again (the site knows; the repo alone does not). */
   ready?: string[];
   fix?: 'split' | 'together';
+  /** site-change (BL-82): which list of the page, and the line of it, word for word. */
+  list?: string;
+  line?: string;
   before?: string;
   after?: string;
   /** undo of a run-list save: the state branch (BL-71). */
@@ -72,6 +77,8 @@ export interface MoveRequest {
 export interface UndoRef { repo: string; before: string; after: string; branch?: string }
 const SHA_RE = /^[0-9A-Za-z]{1,64}$/;
 export const MAX_ANSWER = 2000;
+/** BL-82: the three lists of the Public vs private page. */
+const SITE_LISTS = ['Only on the private site', 'Only on the public site', 'Different on each site'];
 export interface RepoUpdate { repo: string; planned?: ReturnType<typeof parseBacklog>; ideas?: ReturnType<typeof parseIdeas>; counts?: ReturnType<typeof counts> }
 export interface MoveAnswer { ok: true; message: string; newId?: string; updates: RepoUpdate[]; unassigned?: ReturnType<typeof parseIdeas>; runList?: RunEntry[]; undo?: UndoRef; warnings?: string[] }
 /** The reason names the page shows (src/board.ts, WHY_GROUPS), for the message after a reason is set. */
@@ -97,6 +104,7 @@ export function notSavedSentence(req: Pick<MoveRequest, 'action'>): string {
     batch: 'the old batches',
     'batch-fix': 'the old batches',
     unplan: 'the old plan',
+    'site-change': 'the ideas without your words',
     'run-list': 'the old run list',
     ready: 'the old plan',
     answer: 'the question without your answer',
@@ -122,7 +130,7 @@ export async function move(req: MoveRequest, opts: MoveOpts): Promise<MoveAnswer
 
 async function runMove(req: MoveRequest, { token, fetchImpl = fetch, now = () => new Date(), verifyDelaysMs }: MoveOpts): Promise<MoveAnswer> {
   const { action, id, from } = req;
-  if (!['idea', 'ready', 'answer', 'reason', 'batch', 'batch-order', 'batch-fix', 'unplan', 'run-list', 'undo'].includes(action)) throw new MoveError('Unknown action');
+  if (!['idea', 'ready', 'answer', 'reason', 'batch', 'batch-order', 'batch-fix', 'unplan', 'site-change', 'run-list', 'undo'].includes(action)) throw new MoveError('Unknown action');
   if (action === 'run-list') return saveRunList(req, makeWriter({ token, fetchImpl, verifyDelaysMs }));
   const repo = action === 'reason' && from === 'unassigned' ? SELF : req.repo;
   if (!repo || !REPO_RE.test(repo)) throw new MoveError('No valid repo given');
@@ -156,9 +164,10 @@ async function runMove(req: MoveRequest, { token, fetchImpl = fetch, now = () =>
       const files = Object.fromEntries(changed.map((n) => [paths[n]!, old[n]!]));
       await gh.commit(repo, head, files, 'backlogkit: undo');
       const after_ = paths.map((_, n) => (changed.includes(n) ? old[n]! : now[n]!));
+      const took = !changed.includes(0) && parseIdeas(old[1] ?? '').length < parseIdeas(now[1] ?? '').length; // BL-82: a saved "change this"
       const answer: MoveAnswer = {
         ok: true,
-        message: changed.includes(0) ? 'Undone: the backlog is back as it was.' : 'Undone: the idea is back as it was.',
+        message: changed.includes(0) ? 'Undone: the backlog is back as it was.' : took ? 'Undone: your words are taken out of the ideas again.' : 'Undone: the idea is back as it was.',
         updates: [projectUpdate(repo, after_[0] ?? null, after_[1] ?? null)],
       };
       if (repo === SELF && changed.includes(2)) answer.unassigned = parseIdeas(after_[2] ?? '');
@@ -188,6 +197,23 @@ async function runMove(req: MoveRequest, { token, fetchImpl = fetch, now = () =>
       const out = fixBatch({ backlog, batch, fix });
       const after = await gh.commit(repo, head, { [FILES.backlog]: out.backlog }, `backlogkit: Batch ${batch.toUpperCase()} ${fix === 'split' ? 'split in two' : 'put together'}`);
       return { ok: true, message: out.message, updates: [projectUpdate(repo, out.backlog, ideas)], undo: { repo, before: head.sha, after } };
+    });
+  }
+
+  if (action === 'site-change') {
+    const words = typeof req.answer === 'string' ? req.answer : '';
+    const [list, line] = [String(req.list ?? ''), String(req.line ?? '')];
+    if (!SITE_LISTS.includes(list)) throw new MoveError('No list of the Public vs private page given');
+    if (words.length > MAX_ANSWER || line.length > MAX_ANSWER) throw new MoveError(`At most ${MAX_ANSWER} characters`);
+    const date = now().toISOString().slice(0, 10);
+    return withRetry(async () => {
+      const head = await gh.head(repo);
+      const [backlog, built, ideas] = await Promise.all([gh.file(repo, FILES.backlog, head.sha), gh.file(repo, FILES.built, head.sha), gh.file(repo, FILES.ideas, head.sha)]);
+      const out = addSiteChange({ ideasText: ideas, backlog, built, repo, list, line, words, date });
+      const after = await gh.commit(repo, head, { [FILES.ideas]: out.ideas }, `backlogkit: ${out.id} (Public vs private)`);
+      const answer: MoveAnswer = { ok: true, message: `Saved in ${repo}'s ideas as ${out.id}, for Claude chat to turn into a backlog item.`, newId: out.id, updates: [projectUpdate(repo, backlog, out.ideas)] };
+      if (ideas !== null) answer.undo = { repo, before: head.sha, after }; // a file that was not there cannot go back
+      return answer;
     });
   }
 

@@ -32,13 +32,14 @@ describe('parseSites (BL-60)', () => {
       public: 'https://rotation.example.com',
       privateOnly: ['the owner password box', 'the run list'],
       publicOnly: ['the sign-up page'],
+      different: null, // BL-82: no such heading in this file
       error: null,
     });
   });
 
   it('"not live yet" → no link; "- nothing" → an empty list; Windows line endings are fine', () => {
     const s = parseSites(NOT_LIVE.replace(/\n/g, '\r\n'))!;
-    expect(s).toEqual({ private: 'https://mine.vercel.app', public: null, privateOnly: ['every list'], publicOnly: [], error: null });
+    expect(s).toEqual({ private: 'https://mine.vercel.app', public: null, privateOnly: ['every list'], publicOnly: [], different: null, error: null });
     expect(parseSites('Private: "not live yet"\nPublic: Not live yet\n## Only on the private site\n- nothing\n## Only on the public site\n- nothing')).toMatchObject({ private: null, public: null, error: null });
   });
 

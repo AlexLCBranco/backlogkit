@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { fixtureData } from './fixture-data';
 
 const live = !!process.env.LIVE_URL;
-const PAGES = ['#/', '#/projects', '#/ideas', '#/built', '#/order'];
+const PAGES = ['#/', '#/projects', '#/ideas', '#/built', '#/order', '#/sites'];
 const TODAY = new Date('2026-11-19T12:00:00');
 const heads = (page: Page) => page.locator('[data-testid^="lane-"] > h2').allTextContents();
 const header = (page: Page) => page.getByTestId('top-bar');
@@ -22,14 +22,14 @@ test.describe('shared layout (BL-19)', () => {
   test('the header is on every page, the same height, and stays at the top after scrolling', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 400 });
     const heights: number[] = [];
-    for (const hash of PAGES) {
+    for (const hash of PAGES.filter((h) => h !== '#/sites')) { // no project here has two sites: that page is too short to scroll
       await page.goto('/' + hash);
       const before = (await header(page).boundingBox())!.height; // while GitHub is still being read
       await ready(page);
       const h = (await header(page).boundingBox())!.height;
       expect(h, hash).toBe(before);
       heights.push(h);
-      await expect(header(page).getByTestId('where-tabs').getByRole('link')).toHaveText(['Home', 'Runner', 'Projects', 'Ideas', 'Built', 'Build order', 'Going public', 'Graveyard']);
+      await expect(header(page).getByTestId('where-tabs').getByRole('link')).toHaveText(['Home', 'Runner', 'Projects', 'Ideas', 'Built', 'Build order', 'Going public', 'Public vs private', 'Graveyard']);
       await expect(header(page).getByTestId('go-anywhere')).toBeVisible();
       await page.mouse.wheel(0, 2000);
       await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0);
@@ -83,7 +83,7 @@ test.describe('shared layout (BL-19)', () => {
     await page.getByTestId('crumb-menu').getByRole('menuitem', { name: 'Needs your decision' }).click();
     await expect(page).toHaveURL(/#\/ideas\/decision\?p=alpha$/);
     await page.getByTestId('crumb-btn').first().click();
-    await expect(page.getByTestId('crumb-menu').getByRole('menuitem')).toHaveText(['Home', 'Runner', 'Projects', 'Ideas', 'Built', 'Build order', 'Going public', 'Graveyard']);
+    await expect(page.getByTestId('crumb-menu').getByRole('menuitem')).toHaveText(['Home', 'Runner', 'Projects', 'Ideas', 'Built', 'Build order', 'Going public', 'Public vs private', 'Graveyard']);
     await page.getByTestId('crumb-menu').getByRole('menuitem', { name: 'Built' }).click();
     await expect(page).toHaveURL(/#\/built\?p=alpha$/);
     await page.keyboard.press('Escape');
@@ -234,6 +234,8 @@ test.describe('shared layout (BL-19)', () => {
       await page.goto('/' + hash);
       await ready(page);
       for (const w of ['board', 'projects', 'ideas', 'built']) await expect(page.getByTestId(`where-${w}`)).toBeInViewport({ ratio: 1 });
+      // BL-82: nine tabs: every whole label fits in the window (Graveyard, the last one, lost its last letter)
+      expect(await page.locator('.nv-where-tab').evaluateAll((ts) => ts.filter((t) => t.scrollWidth > t.clientWidth || t.getBoundingClientRect().right > innerWidth).map((t) => t.textContent)), hash).toEqual([]);
       await expect(page.getByTestId('go-anywhere')).toBeInViewport({ ratio: 1 });
       await expect(page.getByTestId('back')).toBeInViewport({ ratio: 1 });
       const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

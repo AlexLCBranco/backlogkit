@@ -62,6 +62,7 @@ describe('the header', () => {
       ['Built', '#/built?p=demo', false],
       ['Build order', '#/order?p=demo', false],
       ['Going public', '#/public', false],
+      ['Public vs private', '#/sites', false],
       ['Graveyard', '#/graveyard', false],
     ]);
     expect(project!.items.map((i) => [i.label, hrefOf(i.to)])).toEqual([

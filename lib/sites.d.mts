@@ -1,5 +1,5 @@
 export const SITES: string
-export interface Sites { private: string | null; public: string | null; privateOnly: string[]; publicOnly: string[]; error: null }
+export interface Sites { private: string | null; public: string | null; privateOnly: string[]; publicOnly: string[]; /** BL-82; null = the file has no "Different on each site" heading. */ different: string[] | null; error: null }
 export interface SitesError { error: { line: number; why: string } }
 export type SitesFile = Sites | SitesError
 export function parseSites(text: string | null | undefined): SitesFile | null

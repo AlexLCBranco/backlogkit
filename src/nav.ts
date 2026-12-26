@@ -1,12 +1,12 @@
 // BL-19: the shared layout's state (NAV_PATTERN.md §3). Everything on screen comes from the address:
-//   #/ (Home), #/run (Runner, BL-63), #/projects, #/ideas[/<reason>], #/built, #/order (Build order, BL-23), #/public (Going public, BL-47), #/graveyard (dead projects, BL-44), plus ?p=<repo>,<repo> (the What chips: which projects),
+//   #/ (Home), #/run (Runner, BL-63), #/projects, #/ideas[/<reason>], #/built, #/order (Build order, BL-23), #/public (Going public, BL-47), #/sites (Public vs private, BL-82), #/graveyard (dead projects, BL-44), plus ?p=<repo>,<repo> (the What chips: which projects),
 //   ?q=<search> and, on Projects, ?sort=<key> (the How switch).
 // Old addresses still work: #/p/<repo> opens Home with that project, #/all opens Home.
 import { LANES, WHY_GROUPS, boardIdeas, boardItems, isWhyKey, type WhyKey } from './board';
 import { SORT_OPTIONS, loadSort, type SortKey } from './sort';
 import type { Data } from './types';
 
-export type Place = 'board' | 'run' | 'projects' | 'ideas' | 'built' | 'order' | 'public' | 'graveyard';
+export type Place = 'board' | 'run' | 'projects' | 'ideas' | 'built' | 'order' | 'public' | 'sites' | 'graveyard';
 
 export interface Nav {
   page: Place;
@@ -27,11 +27,12 @@ export const WHERE: { place: Place; label: string; tip: string }[] = [
   { place: 'built', label: 'Built', tip: 'Built: everything built, by day' },
   { place: 'order', label: 'Build order', tip: 'Build order: what to build first, across every project' },
   { place: 'public', label: 'Going public', tip: 'Going public: the steps left before each site can be shown to strangers' },
+  { place: 'sites', label: 'Public vs private', tip: 'Public vs private: what is different between a project’s two websites, and which version each is on' },
   { place: 'graveyard', label: 'Graveyard', tip: 'Graveyard: projects that died. They are hidden everywhere else.' },
 ];
 export const placeLabel = (p: Place) => WHERE.find((w) => w.place === p)!.label;
 /** Pages whose What row is the project chips. */
-export const hasProjects = (p: Place) => p !== 'projects' && p !== 'graveyard' && p !== 'public' && p !== 'run';
+export const hasProjects = (p: Place) => p !== 'projects' && p !== 'graveyard' && p !== 'public' && p !== 'sites' && p !== 'run';
 
 const isSort = (s: string | null): s is SortKey => SORT_OPTIONS.some((o) => o.value === s);
 
@@ -50,6 +51,7 @@ export function parseHash(hash: string, rememberedSort: () => SortKey = loadSort
   if (parts[0] === 'built') return { page: 'built', p, q, sort };
   if (parts[0] === 'order') return { page: 'order', p, q, sort };
   if (parts[0] === 'public') return { page: 'public', p: [], q, sort };
+  if (parts[0] === 'sites') return { page: 'sites', p: [], q, sort };
   if (parts[0] === 'graveyard') return { page: 'graveyard', p: [], q, sort };
   return { page: 'board', p, q, sort }; // also the old #/all
 }

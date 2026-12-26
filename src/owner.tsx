@@ -16,6 +16,7 @@ export type MoveRequest =
   | { action: 'unplan'; repo: string; id: string }
   | { action: 'batch-order'; repo: string; batch: string; to: 'top' | 'up' | 'down'; ready?: string[] }
   | { action: 'batch-fix'; repo: string; batch: string; fix: 'split' | 'together' }
+  | { action: 'site-change'; repo: string; list: string; line: string; answer: string }
   | { action: 'run-list'; lines: string[]; note: string }
   | ({ action: 'undo' } & UndoRef);
 /** BL-27: the one plain sentence after a batch move, with its Undo (none after an Undo, or after a refusal). */
@@ -121,7 +122,7 @@ export function useOwnerState(data: Data | null, setData: (f: (d: Data | null) =
       }
       setData((d) => (d ? applyMove(d, r.body as MoveAnswer) : d));
       onSaved?.(r.body);
-      if (told) setNotice({ text: r.body.message ?? 'Saved.', undo: r.body.undo ?? null, error: false });
+      if (told || req.action === 'site-change') setNotice({ text: r.body.message ?? 'Saved.', undo: r.body.undo ?? null, error: false });
       return null;
     },
   };

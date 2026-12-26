@@ -41,6 +41,8 @@ export interface Project {
   goPublic?: GoPublic | null;
   /** BL-60: SITES.md, read; null or missing = the repo has none (one site: its projects.json link). */
   sites?: SitesFile | null;
+  /** BL-82: projects.json says it has a private and a public site, also while it has no SITES.md. */
+  twoSites?: boolean;
   /** BL-41: what was added to its lists since the last daily snapshot; null = can't tell. */
   addedToday?: AddedToday | null;
   /** BL-37: the repo's item ID letters ("BL"), or null. */

@@ -29,6 +29,13 @@ const api: Plugin = {
       res.setHeader('content-type', 'application/json');
       res.end(await r.text());
     });
+    server.middlewares.use('/api/versions', async (_req, res) => {
+      const { GET } = await server.ssrLoadModule('/api/versions.ts');
+      const r: Response = await GET();
+      res.statusCode = r.status;
+      res.setHeader('content-type', 'application/json');
+      res.end(await r.text());
+    });
     server.middlewares.use('/api/move', async (req, res) => {
       const { POST } = await server.ssrLoadModule('/api/move.ts');
       const chunks: Buffer[] = [];

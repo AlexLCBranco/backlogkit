@@ -253,6 +253,25 @@ describe('/api/move (BL-11)', () => {
     expect(gh.log('demo')).toHaveLength(2);
   });
 
+  it('site-change: the words become an idea in that repo, with an Undo; a list that is not on the page is refused (BL-82)', async () => {
+    const gh = fakeGithub({ demo: demo() });
+    vi.stubGlobal('fetch', gh.fetchImpl);
+    const { POST } = await import('../api/move');
+    const req = { action: 'site-change', repo: 'demo', list: 'Only on the private site', line: 'The Slate', answer: 'show it to everyone' };
+    const a = await (await POST(post(req))).json();
+    expect(a.message).toBe("Saved in demo's ideas as I-3, for Claude chat to turn into a backlog item.");
+    expect(gh.file('demo', 'IDEAS.md')).toMatch(/\n- I-3 — Public vs private, "Only on the private site": "The Slate" → show it to everyone \(\d{4}-\d\d-\d\d\)\n$/);
+    expect(a.updates[0].ideas.at(-1)).toMatchObject({ id: 'I-3', why: null });
+    expect(gh.file('demo', 'FEATURE_BACKLOG.md')).toBe(BACKLOG);
+    const u = await (await POST(post({ action: 'undo', ...a.undo }))).json();
+    expect(u.message).toBe('Undone: your words are taken out of the ideas again.');
+    expect(gh.file('demo', 'IDEAS.md')).toBe(IDEAS);
+    expect((await POST(post({ ...req, list: 'Somewhere' }))).status).toBe(409);
+    expect((await POST(post({ ...req, answer: ' ' }))).status).toBe(409);
+    expect((await POST(post(req, 'wrong'))).status).toBe(401);
+    expect(gh.log('demo')).toHaveLength(3);
+  });
+
   it('reason: a plain sentence and an Undo that puts IDEAS.md / UNASSIGNED_IDEAS.md back exactly (BL-32)', async () => {
     const bad = IDEAS.replace('Dark mode toggle (2026-11-01)', 'Dark mode toggle (2026-11-01) [why: undefined]');
     const un = '# U\n\n- U-1 — Orphan (2026-11-18) [why: someday]\n';

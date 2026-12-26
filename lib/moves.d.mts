@@ -11,6 +11,7 @@ export const QUESTION_CHANGED: string
 export function answerBlocked(a: { backlog: string | null; id: string; answer: string; date: string; question?: string }): { backlog: string; question: string; left: number }
 export const REASONS: string[]
 export function setWhy(ideasText: string | null, ideaId: string, why: string): { ideas: string; changed: boolean }
+export function addSiteChange(a: { ideasText: string | null; backlog: string | null; built: string | null; repo: string; list: string; line: string; words: string; date: string }): { ideas: string; id: string }
 export const LETTERS: string
 export function nextLetter(items: { batch: string | null }[], skip?: unknown): string | null
 export function setBatch(a: { backlog: string | null; id: string; batch: string }): { backlog: string; letter: string | null; message: string }

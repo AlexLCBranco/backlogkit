@@ -32,6 +32,7 @@
       "repo": "calendarkit",
       "description": "NBA schedule for each team and the league, plus Slate",
       "url": "https://gauntlet-home.vercel.app/calendar",
+      "twoSites": true,
       "status": "active",
       "devices": [
         "desktop"

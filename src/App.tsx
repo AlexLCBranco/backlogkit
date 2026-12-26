@@ -20,6 +20,8 @@ import { CodeBox } from './CodeBox';
 import { OrderPage } from './OrderPage';
 import { GraveyardPage } from './GraveyardPage';
 import { GoPublicPage } from './GoPublicPage';
+import { AnswerForm } from './AnswerForm';
+import { BothSitesPage } from './BothSitesPage';
 import { RunnerPage } from './RunnerPage';
 import { isDead, living } from './graveyard';
 import { LastSessions, YourTurn, YourTurnLine } from './SessionsToRun';
@@ -243,10 +245,6 @@ function StuckAnswer({ item, question, n = 0 }: { item: BoardItem; question?: st
   // BL-24: a stuck item whose every wait has shipped gets "Unstick": the same box, filled in, still editable.
   const ready = !!item.waits?.ready;
   const [open, setOpen] = useState(false);
-  const [text, setText] = useState('');
-  const [err, setErr] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const sending = useRef(false); // BL-70: a second Enter while it is sending does nothing
   if (!o.canMove || !item.id) return null;
   if (!o.unlocked)
     return n > 0 ? null : (
@@ -261,60 +259,20 @@ function StuckAnswer({ item, question, n = 0 }: { item: BoardItem; question?: st
           type="button"
           className="move"
           data-testid={ready ? 'unstick' : 'answer'}
-          onClick={() => {
-            if (ready) setText(unstickText(item.waits!));
-            setOpen(true);
-          }}
+          onClick={() => setOpen(true)}
         >
           {ready ? 'Unstick' : 'Answer'}
         </button>
       </div>
     );
-  const cancel = () => {
-    setOpen(false);
-    setText('');
-    setErr(null);
-  };
   return (
-    <form
-      className="answer-form"
-      data-testid="answer-form"
-      onSubmit={async (e) => {
-        e.preventDefault();
-        if (sending.current) return;
-        if (!text.trim()) return setErr('Type an answer first.');
-        sending.current = true;
-        setBusy(true);
-        setErr(null);
-        const error = await o.move({ action: 'answer', repo: item.repo, id: item.id!, answer: text, ...(question ? { question } : {}) });
-        sending.current = false;
-        setBusy(false);
-        setErr(error); // on success the item has left Stuck and this form is gone
-      }}
-    >
-      <textarea
-        aria-label={question ? `Answer for ${item.id}, question ${n + 1}` : `Answer for ${item.id}`}
-        rows={2}
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        onKeyDown={(e) => {
-          // BL-70: Enter sends, Shift+Enter is a new line. An Enter that only finishes an accent or a word is not a send.
-          if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return;
-          e.preventDefault();
-          if (!e.repeat) e.currentTarget.form?.requestSubmit(); // a key held down sends once
-        }}
-        autoFocus
-      />
-      <button type="submit" disabled={busy}>{busy ? '…' : 'Send'}</button>
-      <button type="button" className="cancel" onClick={cancel} disabled={busy}>
-        Cancel
-      </button>
-      {err && (
-        <span className="error" role="alert" data-testid="answer-error">
-          {err}
-        </span>
-      )}
-    </form>
+    <AnswerForm
+      label={question ? `Answer for ${item.id}, question ${n + 1}` : `Answer for ${item.id}`}
+      start={ready ? unstickText(item.waits!) : ''}
+      empty="Type an answer first."
+      onCancel={() => setOpen(false)}
+      onSend={(answer) => o.move({ action: 'answer', repo: item.repo, id: item.id!, answer, ...(question ? { question } : {}) })}
+    />
   );
 }
 
@@ -1045,6 +1003,8 @@ export function View({ data: all, nav, go, now }: { data: Data; nav: Nav; go: (n
       <OrderPage data={data} selected={selected} sort={nav.sort} />
     ) : place === 'public' ? (
       <GoPublicPage data={data} onSites={(repo) => (go({ page: 'projects', p: [], q: '', sort: nav.sort }), scrollToCard(repo))} />
+    ) : place === 'sites' ? (
+      <BothSitesPage data={data} sort={nav.sort} />
     ) : place === 'graveyard' ? (
       <GraveyardPage data={all} />
     ) : place === 'run' ? (

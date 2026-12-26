@@ -8,6 +8,9 @@ See `FEATURE_BACKLOG.md` for what is being built.
 - `projects.json` (hand-edited, read live from `main`): description, live URL, status, devices per repo. `null` shows as a dash.
 - `api/projects.ts` (Vercel function) reads GitHub on each visit (cached about a minute): every repo of AlexLCBranco and its
   `FEATURE_BACKLOG.md`, `BUILT.md` and `IDEAS.md`. Token: Vercel env var `GITHUB_TOKEN` (server side only).
+- `api/versions.ts` (BL-82, the "Public vs private" page): the version each site of a two-site project is on, from the site's own
+  `version.json`, kept 10 minutes. Which sites: the repos' `SITES.md`. `"twoSites": true` in `projects.json` marks a
+  project that has two sites, also before its `SITES.md` is written.
 - `api/move.ts` (BL-11): the owner's one-click moves (idea → Next on the Ideas page, Next → Now on the board), one commit
   each on the repo's default branch. Off unless both Vercel env vars are set: `GITHUB_WRITE_TOKEN` (fine-grained, all
   repos, Contents: read and write) and `OWNER_PASSWORD` (typed once under "Owner" in the top bar, kept in that browser).

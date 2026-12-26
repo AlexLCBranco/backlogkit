@@ -108,6 +108,7 @@ function Box({ p, g, onSites }: { p: Project; g: GoPublic; onSites?: (repo: stri
 
 /** BL-60: the Going public box's link to the project's card, where its private and public sites are listed. */
 export function sitesLinkText(p: Project): string {
+  if (!p.sites && p.twoSites) return 'Two sites: what each one has is not written yet. See its card →';
   if (!p.sites) return 'One site so far. See it on its card →';
   if (!isReadable(p.sites)) return 'Its SITES.md could not be read. See its card →';
   return 'Private and public site: what each one has →';

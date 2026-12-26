@@ -4,10 +4,14 @@
 import type { MouseEvent, ReactNode } from 'react';
 import type { Project, Sites, SitesFile } from './types';
 import type { SitesChip } from './board';
+import { NavLink } from './App';
+import { loadSort } from './sort';
 
 const stop = (e: MouseEvent) => e.stopPropagation(); // the card opens on a click; links and folds must not
 
 export const sitesCardId = (repo: string) => `sites-${repo}`;
+/** BL-82: the project's section on the Public vs private page. */
+export const bothSitesId = (repo: string) => `both-sites-${repo}`;
 export const isReadable = (s: SitesFile | null | undefined): s is Sites => !!s && !s.error;
 export const unreadable = (s: SitesFile) => (s.error ? `(SITES.md could not be read: line ${s.error.line})` : '');
 
@@ -42,7 +46,8 @@ export function SiteLinks({ p, link }: { p: Project; link: ReactNode }) {
   if (!s)
     return (
       <>
-        <span className="nw" data-testid="site-count">One site:</span> <span data-testid="live-link">{link}</span>
+        <span className="nw" data-testid="site-count">{p.twoSites ? 'Two sites:' : 'One site:'}</span> <span data-testid="live-link">{link}</span>
+        {p.twoSites && <span className="muted" data-testid="sites-unwritten"> · what is different between them is not written yet</span>}
       </>
     );
   if (!isReadable(s))
@@ -66,6 +71,7 @@ export function SitesFolds({ p }: { p: Project }) {
     <div className="sites-folds" data-testid="sites-folds">
       <OnlyFold title="What only the private one has" lines={s.privateOnly} testId="private-only" />
       {s.publicOnly.length > 0 && <OnlyFold title="What only the public one has" lines={s.publicOnly} testId="public-only" />}
+      <NavLink to={{ page: 'sites', p: [], q: '', sort: loadSort() }} testId="sites-page-link">See both sites side by side →</NavLink>
     </div>
   );
 }
