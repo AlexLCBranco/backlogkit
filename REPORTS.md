@@ -2,6 +2,12 @@
 
 Claude Code's end-of-run reports, newest first (rules: CLAUDE.md, "Feature backlog, built list and ideas").
 
+## 2026-12-26 — The build runner's tests split in two files
+
+**Done** (no new version, nothing changes on the site): the build runner's 82 tests are in two files that run side by side, so `npm test` fits in
+the full check's 10 minutes again: 5.9 min, was stopped at 10. The test that keeps them away from the real repo now reads both files.
+**Tests:** 626 unit + 141 Playwright passed, 3 skipped (the live-site ones). **To test by hand:** nothing.
+
 ## 2026-12-26 — Batch A: BL-82
 
 **Built** (v1.74.0): BL-82, the page "Public vs private" in the menu. Per project with two sites: both live versions (red when the public one is
