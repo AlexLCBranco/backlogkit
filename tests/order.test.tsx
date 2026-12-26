@@ -122,8 +122,8 @@ describe('the page', () => {
   const show = (hash: string) => render(<View data={data} nav={parseHash(hash)} go={() => {}} />);
   const rowIds = (el: HTMLElement) => within(el).getAllByTestId('order-row').map((r) => r.dataset.id);
   it('is a place in the header with its own address and title', () => {
-    expect(WHERE.map((w) => w.label)).toEqual(['Home', 'Runner', 'Projects', 'Ideas', 'Built', 'Build order', 'Going public', 'Graveyard']);
-    expect(WHERE.length).toBeLessThanOrEqual(8); // NAV_PATTERN.md: at most 5, plus Runner (BL-63), Going public (BL-47) and the Graveyard last (BL-44)
+    expect(WHERE.map((w) => w.label)).toEqual(['Home', 'Runner', 'Projects', 'Ideas', 'Built', 'Build order', 'Going public', 'Public vs private', 'Graveyard']);
+    expect(WHERE.length).toBeLessThanOrEqual(9); // NAV_PATTERN.md: at most 5, plus Runner (BL-63), Going public (BL-47), Public vs private (BL-82) and the Graveyard last (BL-44)
     expect(parseHash('#/order?p=alpha')).toMatchObject({ page: 'order', p: ['alpha'] });
     expect(hrefOf(parseHash('#/order?p=alpha'))).toBe('#/order?p=alpha');
     expect(titleOf(parseHash('#/order'))).toBe('BacklogKit · Build order');
