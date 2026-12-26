@@ -2,10 +2,10 @@
 
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 New entries name their backlog ID (see CLAUDE.md, "Feature backlog, built list and ideas").
-Suite time: last ~8.4 min (2026-12-25) · longest ~8.8 min (2026-12-23)
+Suite time: last ~7.3 min (2026-12-26) · longest ~8.8 min (2026-12-23)
 
 ## 2026-12-26
-- BL-82 — "Public vs private" page: what differs between a project's two sites, and which version each is on (v1.74.0) (took 8 min)
+- BL-82 — "Public vs private" page: what differs between a project's two sites, and which version each is on (v1.74.0) (took 8 min, suite 7.3 min)
   A new page “Public vs private” shows both live versions of every project with two sites (red “public is 57 versions behind” when the public one is older), three lists (only private, only public, different on each) and what is planned for just one of them; “change this” on a line saves your words as an idea in that project.
 
 ## 2026-12-25

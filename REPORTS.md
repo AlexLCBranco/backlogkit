@@ -2,6 +2,19 @@
 
 Claude Code's end-of-run reports, newest first (rules: CLAUDE.md, "Feature backlog, built list and ideas").
 
+## 2026-12-26 — Batch A: BL-82
+
+**Built** (v1.74.0): BL-82, the page "Public vs private" in the menu. Per project with two sites: both live versions (red when the public one is
+behind, with how many versions), three lists (only private, only public, different on each), and "Coming": what is planned for just one site.
+**Claude Code's choices, not in the spec:** "change this" saves the words as a new idea in that project's IDEAS.md, with the line quoted and an
+Undo. `"twoSites": true` in projects.json marks calendarkit as having two sites while it has no SITES.md.
+**What shows today:** calendarkit only says its list is not written yet, with no versions: both come with calendarkit CK-188, which waited for
+this item. rotationkit shows its lists and "could not read the private site's version": its site has no version.json.
+**Tests:** 626 unit + 141 Playwright passed, 3 skipped (the live-site ones), 7.3 min. The first full check failed: one test did not know the new
+menu page (fixed), and the unit tests were stopped at the 10-minute limit. Nothing hung: the build runner's test file takes about 13 min one
+test after another. It passed split in two halves side by side; the repo's own `npm test` still runs it as one.
+**Blocked / ideas added:** none. **To test by hand:** nothing.
+
 ## 2026-12-25 — Batch A: BL-81
 
 **Built** (v1.73.0): BL-81, the Run list has one chip per repo with its count. ✕ takes all of that repo's batches off in one save; the line
