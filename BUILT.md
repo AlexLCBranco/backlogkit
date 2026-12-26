@@ -8,6 +8,9 @@ Suite time: last ~7.3 min (2026-12-26) · longest ~8.8 min (2026-12-23)
 - BL-82 — "Public vs private" page: what differs between a project's two sites, and which version each is on (v1.74.0) (took 8 min, suite 7.3 min)
   A new page “Public vs private” shows both live versions of every project with two sites (red “public is 57 versions behind” when the public one is older), three lists (only private, only public, different on each) and what is planned for just one of them; “change this” on a line saves your words as an idea in that project.
 
+### Internal
+- The build runner’s tests are in two files that run side by side, so the full check fits in its 10 minutes again (v1.74.0)
+
 ## 2026-12-25
 - BL-81 — Run list: take a whole repo off the list in one click (v1.73.0) (took 6 min, suite 8.4 min)
   The Run list has one chip per repo with its count (“calendarkit 11 ✕”): ✕ takes all of that repo's batches off at once, with an Undo that puts each one back in its place, and a click on the name lights its lines; new buttons add all of one repo's batches, or take off the ones that can't be built.
