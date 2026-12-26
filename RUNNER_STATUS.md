@@ -4,18 +4,23 @@ What the build runner on the PC last reported. The runner writes this file (when
 every 10 min while a batch builds, when a batch ends, when the run ends); BacklogKit shows it in the Run list box.
 Names, IDs, versions and times only.
 
-Run: ended
-Started: 2026-12-25T22:08:16.158Z
-Updated: 2026-12-26T03:57:35.010Z
-Ended: 2026-12-26T03:57:35.010Z
+Run: running
+Started: 2026-12-26T19:12:41.144Z
+Updated: 2026-12-26T19:12:41.145Z
+Ended: -
 Session time limit: 180 min
 Saved every: 10 min while a batch builds
-Last sign of life: 2026-12-26T02:54:18.497Z
 
-- bettracker Batch Q: BT-221, BT-222, BT-223, BT-224 (guess 160 min, took 43 min) → built: 0.277.0
-- bettracker Batch R: BT-225, BT-226 (guess 90 min, took 26 min) [not built: BT-225, BT-226] → stopped: …e drops "of which" when the ladders money is more than the Open amount shown. - "1u = H$" is now in the Open box. - Squares open Hoops Junkie and have no team logos, which would add requests. - Long…
-  not pushed: 2 commits; finished: BT-225, BT-226
-- bettracker Batch S: BT-227, BT-228, BT-229, BT-230 (guess 150 min) → not reached: bettracker stopped at bettracker · Batch R · BT-225, BT-226.
-- rotationkit Batch A: RK-49 (guess 65 min, took 101 min) → built: 0.31.0
-- gauntlet Batch K: GT-110 (guess 25 min, took 77 min) → built
-- gauntlet Batch L: GT-125 (guess 40 min, took 88 min) [full check: waited 13 min] → built
+- bettracker Batch A: BT-231, BT-232, BT-233 (guess 80 min) → waiting
+- bettracker Batch B: BT-234, BT-235, BT-236 (guess 80 min) → waiting
+- bettracker Batch C: BT-237, BT-238 (guess 110 min) → waiting
+- bettracker Batch D: BT-239, BT-240, BT-241 (guess 180 min) → waiting
+- bettracker Batch E: BT-242, BT-243, BT-244, BT-245 (guess 130 min) → waiting
+- bettracker Batch F: BT-246, BT-247 (guess 170 min) → waiting
+- calendarkit Batch AD: CK-184 (guess 50 min) → waiting
+- calendarkit Batch AE: CK-185, CK-186 (guess 60 min) → waiting
+- calendarkit Batch AF: CK-187, CK-188 (guess 95 min) → waiting
+- calendarkit Batch AG: CK-189, CK-190 (guess 75 min) → waiting
+- gauntlet Batch A: GT-128, GT-129 (guess 90 min) → waiting
+- gauntlet Batch B: GT-130, GT-131, GT-132 (guess 135 min) → waiting
+- gauntlet Batch C: GT-133 (guess 35 min) → waiting
