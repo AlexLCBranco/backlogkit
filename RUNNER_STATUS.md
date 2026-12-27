@@ -6,12 +6,11 @@ Names, IDs, versions and times only.
 
 Run: running
 Started: 2026-12-26T19:12:41.144Z
-Updated: 2026-12-27T08:08:13.287Z
+Updated: 2026-12-27T08:15:09.392Z
 Ended: -
 Session time limit: 180 min
 Saved every: 10 min while a batch builds
 Last sign of life: 2026-12-27T07:30:04.324Z
-Full check: gauntlet since 2026-12-27T07:30:02.907Z
 
 - bettracker Batch A: BT-231, BT-232, BT-233 (guess 80 min, took 35 min) → built: 0.286.0
 - bettracker Batch B: BT-234, BT-235, BT-236 (guess 80 min, took 45 min) → built: 0.289.0
@@ -25,4 +24,4 @@ Full check: gauntlet since 2026-12-27T07:30:02.907Z
 - calendarkit Batch AG: CK-189, CK-190 (guess 75 min, took 78 min) → built: 1.227.0
 - gauntlet Batch A: GT-128, GT-129 (guess 90 min, took 69 min) → built
 - gauntlet Batch B: GT-130, GT-131, GT-132 (guess 135 min, took 75 min) → built
-- gauntlet Batch C: GT-133 (guess 35 min) → building: 2026-12-27T06:48:06.528Z
+- gauntlet Batch C: GT-133 (guess 35 min, took 87 min) [not built: GT-133; built: GT-134, GT-135] → stopped: …s as not passed: the 12 failures were all known before this batch. - **Fixed on the way:** "2 +1" was too wide for the game bar; a test caught it before the push. The bets test that had failed since…
