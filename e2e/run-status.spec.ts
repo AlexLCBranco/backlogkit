@@ -116,14 +116,21 @@ test.describe('The runner’s run in the Run list box (BL-62)', () => {
     await expect(row(page, 1).getByTestId('run-mark')).toHaveText(`▶ building now (since ${hm(s.updatedAt)}), continued after a cut-off`);
   });
 
-  test('ended: one sentence with what happened; a stopped line says why on hover; Hide keeps it hidden until the next run', async ({ page }) => {
+  test('ended: one sentence with what happened; a stopped line says when it stopped, what happens next, and why in its fold; Hide keeps it hidden until the next run', async ({ page }) => {
     const s: RunnerStatus = { ...running(), state: 'ended', endedAt: ago(5), updatedAt: ago(5), lines: [{ entry: e('A', 'AL-1', 'AL-2'), state: 'built', detail: '1.4.0' }, { entry: e('B', 'AL-4'), state: 'stopped', detail: 'Tests failed in the e2e suite.' }, { entry: e(null, 'AL-5'), state: 'not reached', detail: null }] };
     let text = runnerStatusText(s);
     await site(page, () => ({ 'RUNNER_STATUS.md': text }));
     await page.goto('/');
     await expect(box(page).getByTestId('run-status')).toContainText(`Last run ended ${hm(s.endedAt!)}: 1 built, 1 stopped (alpha Batch B), 1 not reached.`);
-    await expect(row(page, 1).getByTestId('run-mark')).toHaveText('■ This batch stopped · the run ended here');
-    await expect(row(page, 1).getByTestId('run-mark')).toHaveAttribute('title', "The session's last words: Tests failed in the e2e suite.");
+    await expect(row(page, 1).getByTestId('run-mark')).toHaveText(`■ Stopped in the last run (today ${hm(s.endedAt!)}) · the runner will try it again · Waiting on your answer: which colour should it be?`);
+    // BL-85: what it said during the run, and the last words, are in the fold; the question comes with its button
+    const fold = row(page, 1).getByTestId('run-old-stop');
+    await expect(fold.getByTestId('run-old-stop-was')).toBeHidden();
+    await fold.getByTestId('run-mark').click();
+    await expect(fold.locator('p')).toHaveText(['This batch stopped · the run ended here', "The session's last words: Tests failed in the e2e suite."]);
+    await expect(fold.locator('p').first()).toBeVisible();
+    await row(page, 1).getByTestId('run-old-stop-answer').click();
+    await expect(page.locator('#stuck-alpha-AL-3')).toBeInViewport();
     await expect(box(page).getByTestId('run-now')).toBeVisible(); // not running: the usual sentence
     await box(page).getByTestId('run-hide').click();
     await expect(box(page).getByTestId('run-status')).toHaveCount(0);
@@ -135,6 +142,25 @@ test.describe('The runner’s run in the Run list box (BL-62)', () => {
     text = runnerStatusText({ ...running(), startedAt: ago(1) });
     await page.reload();
     await expect(box(page).getByTestId('run-status')).toContainText('The runner is working');
+  });
+
+  test('BL-85: an old stop that is simply tried again is a grey note; one that waits on the owner is orange; a stuck one says it is skipped', async ({ page }) => {
+    const stop = (repo: string, letter: string, ...ids: string[]) => ({ entry: { repo, letter, ids }, state: 'stopped' as const, detail: 'No.' });
+    const s: RunnerStatus = { ...running(), state: 'ended', endedAt: ago(13 * 60), updatedAt: ago(13 * 60), lines: [stop('alpha', 'A', 'AL-1', 'AL-2'), stop('gamma', 'A', 'GA-1'), stop('beta', 'A', 'BE-1', 'BE-2')] };
+    await site(page, () => ({ 'RUNNER_STATUS.md': runnerStatusText(s), 'RUN_LIST.md': '# Run list\n\n- beta Batch A: BE-1, BE-2\n- alpha Batch A: AL-1, AL-2\n- gamma Batch A: GA-1\n' }));
+    await page.goto('/');
+    const marks = box(page).getByTestId('run-mark');
+    await expect(marks).toHaveText([
+      '■ Stopped in the last run (yesterday 23:00) · stuck, it will be skipped',
+      '■ Stopped in the last run (yesterday 23:00) · the runner will try it again',
+      '■ Stopped in the last run (yesterday 23:00) · Waiting on your answer: big or small?',
+    ]);
+    const colour = (n: number) => marks.nth(n).evaluate((el) => getComputedStyle(el).color);
+    expect(await colour(1)).toBe('rgb(139, 147, 163)'); // --muted
+    expect(await colour(2)).toBe('rgb(232, 176, 75)'); // --warn
+    if (process.env.SHOT) await box(page).screenshot({ path: process.env.SHOT });
+    await page.setViewportSize({ width: 375, height: 812 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });
 
   test('BL-66: a runner that saves every 10 min: what is being built, for how long, the last sign of life; "no word" after 25 min', async ({ page }) => {

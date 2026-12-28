@@ -5,6 +5,8 @@ New entries name their backlog ID (see CLAUDE.md, "Feature backlog, built list a
 Suite time: last ~6.7 min (2026-12-28) · longest ~8.8 min (2026-12-23)
 
 ## 2026-12-28
+- BL-85 — A stopped label says it is from the last run and that the batch will be tried again (v1.77.0) (took 5 min)
+  A batch that stopped in a run that is over reads “Stopped in the last run (today 02:15) · the runner will try it again” in plain grey; it is orange only when it needs you, and a click opens what happened in that run.
 - BL-84 — A runner session never asks about a blocked item in its batch (v1.76.0) (took 15 min, suite 6.7 min)
   When part of a batch is blocked, the runner's session builds the rest and never ends on a question; the batch counts as built, its line says “GT-144 was left out: it is stuck, so it can't be built yet.”, and that project's next batches still run.
 - BL-83 — The runner names a batch's items as they are now, not as they were when it was picked (v1.75.0) (took 7 min, suite 6.7 min)

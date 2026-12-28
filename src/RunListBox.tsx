@@ -13,6 +13,10 @@ import type { SortKey } from './sort';
 import { codeIndex } from './waits';
 import type { RunEntry } from '../lib/run-list.mjs';
 import { RUN_EDITS_LATER, RUN_HIDDEN_KEY, cutOffSentence, endedSentence, lifeNote, lifeSentence, lineMark, runPhase, runningSentence, staleSentence, type LineMark } from './runStatus';
+import { lastStop, type LastStop } from './lastStop';
+import { goToCard, LAST_WORDS, lastWords, WHAT_HAPPENED } from './runnerStop';
+import type { StatusLine } from '../lib/runner-status.mjs';
+import { runEntryKey } from '../lib/run-list.mjs';
 import {
   NOT_ON_RUN_LIST,
   RUN_CANT_PROMISE,
@@ -159,6 +163,12 @@ export function RunListBox() {
   const shown = status && !(phase === 'ended' && hidden === status.startedAt) ? status : null;
   const running = phase === 'running';
   const markOf = (e: RunEntry): LineMark | null => (shown ? lineMark(shown, e) : null);
+  // BL-85: a stop of a run that has ended: when it was, and what happens next.
+  const stopOf = (e: RunEntry) => {
+    const line = shown?.lines.find((x) => runEntryKey(x.entry) === runEntryKey(e));
+    const last = shown && line ? lastStop(data, shown, line) : null;
+    return last && line ? { last, line } : null;
+  };
   const hide = () => {
     if (!status) return;
     setHidden(status.startedAt);
@@ -290,6 +300,7 @@ export function RunListBox() {
         <ol className="run-entries">
           {views.map((v, n) => {
             const m = lockedBy(v.entry);
+            const stop = stopOf(v.entry);
             const locked = !!m;
             const isLit = lit === v.entry.repo.toLowerCase();
             const lockedWhy = m?.building ? 'The runner is building this one now' : 'The runner has done this one in this run';
@@ -298,7 +309,7 @@ export function RunListBox() {
               <span className="run-label" data-testid="run-label">{v.label}</span>
               <ItemsButton open={items.open === v.key} toggle={() => items.toggle(v.key)} panelId={panelId} />
               <StateBadge v={v} after={freedBy.get(v.key)} />
-              <RunMark m={markOf(v.entry)} stale={phase === 'stale'} />
+              {stop ? <OldStop {...stop} /> : <RunMark m={markOf(v.entry)} stale={phase === 'stale'} />}
               {can && (
                 <span className="run-buttons">
                   <button type="button" className="move arrow" data-testid="run-up" disabled={busy || n === 0 || locked} aria-label={`Move ${v.label} up`} title={locked ? lockedWhy : n === 0 ? 'It is built first already' : 'Build it one place sooner'} onClick={() => move(v, -1, n)}>
@@ -383,6 +394,33 @@ function RunMark({ m, stale }: { m: LineMark | null; stale: boolean }) {
     <span className={`run-mark run-mark-${kind}`} data-testid="run-mark" data-mark={kind} title={m.title}>
       {m.mark} {text}
     </span>
+  );
+}
+
+/** BL-85: the mark of a batch that stopped in the last run; a click opens what happened then. */
+function OldStop({ last, line }: { last: LastStop; line: StatusLine }) {
+  const said = lastWords(line.detail);
+  return (
+    <>
+      <details className="run-old-stop" data-testid="run-old-stop">
+        <summary title={`Click to see: ${said ? LAST_WORDS : WHAT_HAPPENED}`}>
+          <span className={`run-mark ${last.warn ? 'run-mark-stopped' : 'run-mark-stopped-before'}`} data-testid="run-mark" data-mark="stopped">
+            ■ {last.text}
+          </span>
+        </summary>
+        <p data-testid="run-old-stop-was">{last.was}</p>
+        {said && (
+          <p data-testid="run-old-stop-words">
+            {LAST_WORDS}: {said.text}
+          </p>
+        )}
+      </details>
+      {last.asks.map((a) => (
+        <button key={a.id} type="button" className="linkish run-old-stop-answer" data-testid="run-old-stop-answer" title={`Go to ${a.id} under “Answer these”`} onClick={() => goToCard(a.card)}>
+          Answer {last.asks.length > 1 ? a.id : 'it'} ›
+        </button>
+      ))}
+    </>
   );
 }
 

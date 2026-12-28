@@ -13,6 +13,8 @@ export const STOP_ENDED_HERE = 'This batch stopped · the run ended here';
 /** BL-75: it came back once because its question was answered, and stopped again. */
 export const STOP_AGAIN = `${ANSWERED} · stopped again`;
 export const LAST_WORDS = "The session's last words";
+/** BL-85: the fold's name when the session left no last words. */
+export const WHAT_HAPPENED = 'What happened in that run';
 export const CUT_SHORT = '… (cut short)';
 export const NO_QUESTION = 'No question found. Read the report';
 export const WAITING_ANSWER = 'Waiting on your answer:';

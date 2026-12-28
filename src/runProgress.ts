@@ -53,8 +53,8 @@ const MARKS: Partial<Record<RowKind, string>> = { built: '✓', building: '▶',
 /** "calendarkit Batch S · CK-101", or "boardkit BD-9". */
 export const rowName = (l: StatusLine) => (l.entry.letter ? `${lineName(l.entry)} · ${toldIds(l).join(', ')}` : lineName(l.entry));
 
-function rowWords(s: RunnerStatus, l: StatusLine, now: Date, minutes: boolean): { words: string; fill: number; over: boolean } {
-  const w = rowWordsOf(s, l, now, minutes);
+function rowWords(s: RunnerStatus, l: StatusLine, now: Date, minutes: boolean, stop: StopWords): { words: string; fill: number; over: boolean } {
+  const w = rowWordsOf(s, l, now, minutes, stop);
   // BL-75: a batch that came back after an answer says so ("stopped again" is said by stopSentence).
   if (l.again && l.state !== 'stopped') w.words = `${ANSWERED} · ${l.state === 'built' ? w.words.replace(/^built/, 'built again') : w.words}`;
   else if (l.late && l.state !== 'stopped') w.words = `${LATE} · ${w.words}`; // BL-79
@@ -62,7 +62,7 @@ function rowWords(s: RunnerStatus, l: StatusLine, now: Date, minutes: boolean): 
   return l.continued ? { ...w, words: `${w.words} · ${CONTINUED}` } : w;
 }
 
-function rowWordsOf(s: RunnerStatus, l: StatusLine, now: Date, minutes: boolean): { words: string; fill: number; over: boolean } {
+function rowWordsOf(s: RunnerStatus, l: StatusLine, now: Date, minutes: boolean, stop: StopWords): { words: string; fill: number; over: boolean } {
   const g = l.guess ?? null;
   const guessWas = minutes ? (g === null ? ' (no guess)' : ` (guess was ${g})`) : '';
   // BL-78: "took" and "so far" are building time only; the time in line for the full check is said beside it.
@@ -75,7 +75,7 @@ function rowWordsOf(s: RunnerStatus, l: StatusLine, now: Date, minutes: boolean)
       return { words: `skipped${l.detail ? `: ${l.detail}` : ''}`, fill: 1, over: false };
     case 'stopped':
       // BL-67: never a bare "stopped"; the session's last words are in a fold on the row (RunnerPage).
-      return { words: `${stopSentence(s, l)}${took}`, fill: 0, over: false };
+      return { words: `${stop(l) ?? stopSentence(s, l)}${took}`, fill: 0, over: false };
     case 'cut off':
       return { words: `cut off${l.detail ? ` (building since ${when(l.detail, now)})` : ''}. Start the runner to go on: it builds this again first.`, fill: 0, over: false };
     case 'not reached':
@@ -98,11 +98,14 @@ function rowWordsOf(s: RunnerStatus, l: StatusLine, now: Date, minutes: boolean)
   }
 }
 
+/** BL-85: other words for a stopped line (lastStop.ts); null = the usual ones. */
+type StopWords = (l: StatusLine) => string | null;
+
 /** Everything the Runner page shows about a run, at this moment. */
-export function runProgress(s: RunnerStatus, now = new Date()): Progress {
+export function runProgress(s: RunnerStatus, now = new Date(), stop: StopWords = () => null): Progress {
   const phase = runPhase(s, now);
   const minutes = s.lines.some((l) => l.guess !== undefined);
-  const rows: ProgressRow[] = s.lines.map((l) => ({ kind: l.state, name: rowName(l), mark: l.state === 'building' && l.waitingSince ? '⧗' : (MARKS[l.state] ?? ''), inLine: l.state === 'building' && !!l.waitingSince, ...rowWords(s, l, now, minutes) }));
+  const rows: ProgressRow[] = s.lines.map((l) => ({ kind: l.state, name: rowName(l), mark: l.state === 'building' && l.waitingSince ? '⧗' : (MARKS[l.state] ?? ''), inLine: l.state === 'building' && !!l.waitingSince, ...rowWords(s, l, now, minutes, stop) }));
   const total = s.lines.length;
   const done = s.lines.filter((l) => fillsForSure(l.state)).length;
   // Each batch's share of the whole bar: its guess (a batch with none counts as the average guess); count mode: equal.

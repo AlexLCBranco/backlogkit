@@ -11,7 +11,8 @@ import { CopyButton } from './CopyButton';
 import { ItemsButton, ItemsPanel, useOpenItems } from './ItemsInfo';
 import { INSTALL_COMMAND, START_HOW } from './pcCheck';
 import { leftBehind, toldIds, type StatusLine } from '../lib/runner-status.mjs';
-import { builtSentence, goToCard, LAST_WORDS, lastWords, NO_QUESTION, runnerRowId, stopNeeds, WAITING_ANSWER } from './runnerStop';
+import { lastStop, type LastStop } from './lastStop';
+import { builtSentence, goToCard, LAST_WORDS, lastWords, NO_QUESTION, runnerRowId, WHAT_HAPPENED, stopNeeds, WAITING_ANSWER } from './runnerStop';
 
 export const RUNNER_NEVER = 'The runner has not run yet.';
 export const RUNNER_HOW = 'The runner tells this page only when a batch starts and when it ends. In between, the bars move by the clock and the time guesses, not by what the chat is really doing.';
@@ -42,12 +43,12 @@ function Bar({ fill, kind, testId, label }: { fill: number; kind: string; testId
 }
 
 /** BL-67: under a stopped row: which IDs were not built, what waits on the owner, and the session's last words (folded). */
-function StopDetails({ line, data }: { line: StatusLine; data: Data }) {
+function StopDetails({ line, data, was }: { line: StatusLine; data: Data; was: string | null }) {
   const built = builtSentence(line);
   const needs = stopNeeds(data, line);
   const said = line.state === 'stopped' ? lastWords(line.detail) : null; // BL-84: a batch built in part can leave work on the PC too
   const left = leftBehind({ ...line.entry, ids: toldIds(line) }, line.left);
-  if (!built && !said && !left) return null;
+  if (!built && !said && !left && !was) return null;
   return (
     <div className="runner-stop" data-testid="runner-stop">
       {/* BL-80: what is finished on the PC but not on GitHub, with the sentence that finishes it. */}
@@ -89,19 +90,21 @@ function StopDetails({ line, data }: { line: StatusLine; data: Data }) {
           )}
         </p>
       ))}
-      {said && (
+      {(said || was) && (
         <details className="runner-stop-words" data-testid="runner-stop-words">
-          <summary>{LAST_WORDS}</summary>
-          <p data-testid="runner-stop-words-text">{said.text}</p>
+          <summary>{said ? LAST_WORDS : WHAT_HAPPENED}</summary>
+          {/* BL-85: what the row said while the run was going. */}
+          {was && <p data-testid="runner-stop-was">{was}</p>}
+          {said && <p data-testid="runner-stop-words-text">{said.text}</p>}
         </details>
       )}
     </div>
   );
 }
 
-function Row({ r, n, line, data, open, toggle }: { r: ProgressRow; n: number; line: StatusLine | undefined; data: Data; open: boolean; toggle: () => void }) {
+function Row({ r, n, line, last, data, open, toggle }: { last: LastStop | null; r: ProgressRow; n: number; line: StatusLine | undefined; data: Data; open: boolean; toggle: () => void }) {
   const panelId = useId();
-  const kind = r.inLine ? 'in-line' : r.over ? 'over' : r.kind.replace(' ', '-');
+  const kind = r.inLine ? 'in-line' : r.over ? 'over' : last && !last.warn ? 'stopped-before' : r.kind.replace(' ', '-');
   return (
     <li id={runnerRowId(n)} className={`runner-row runner-row-${kind}`} data-testid="runner-row" data-kind={r.kind} data-over={r.over || undefined} data-in-line={r.inLine || undefined}>
       <span className="runner-mark" aria-hidden>{r.mark}</span>
@@ -114,7 +117,7 @@ function Row({ r, n, line, data, open, toggle }: { r: ProgressRow; n: number; li
       {line && open && <ItemsPanel id={panelId} data={data} repo={line.entry.repo} ids={toldIds(line)} />}
       {/* BL-83, BL-84: the batch's items changed since the pick, or some were left out. */}
       {line && lineNotes(line).map((t) => <p key={t} className="runner-note" data-testid="runner-row-note">{t}</p>)}
-      {line && (r.kind === 'stopped' || line.left) && <StopDetails line={line} data={data} />}
+      {line && (r.kind === 'stopped' || line.left) && <StopDetails line={line} data={data} was={last?.was ?? null} />}
     </li>
   );
 }
@@ -138,7 +141,8 @@ export function RunnerPage({ data, now: fixed }: { data: Data; now?: Date }) {
         </p>
       </section>
     );
-  const p = runProgress(status, now);
+  const lasts = new Map(status.lines.map((l) => [l, lastStop(data, status, l, now)])); // BL-85
+  const p = runProgress(status, now, (l) => lasts.get(l)?.[stopNeeds(data, l).some((n) => n.question) ? 'short' : 'text'] ?? null);
   const said = p.phase === 'running' ? runningSentence(status, now) : p.phase === 'cut off' ? cutOffSentence(status, now) : p.phase === 'stale' ? `${staleSentence(status, now)} Last report ${when(status.updatedAt, now)}.` : `${endedSentence(status, now)} Last report ${when(status.updatedAt, now)}.`;
   const rowKey = (n: number) => `${status.startedAt}:${n}`; // a new run starts with every panel closed
   const overAny = p.rows.some((r) => r.over);
@@ -192,7 +196,7 @@ export function RunnerPage({ data, now: fixed }: { data: Data; now?: Date }) {
       </div>
       <ol className="runner-rows" data-testid="runner-rows">
         {p.rows.map((r, n) => (
-          <Row key={n} r={r} n={n} line={status.lines[n]} data={data} open={items.open === rowKey(n)} toggle={() => items.toggle(rowKey(n))} />
+          <Row key={n} r={r} n={n} line={status.lines[n]} last={lasts.get(status.lines[n]!) ?? null} data={data} open={items.open === rowKey(n)} toggle={() => items.toggle(rowKey(n))} />
         ))}
       </ol>
       <p className="muted runner-how" data-testid="runner-how">

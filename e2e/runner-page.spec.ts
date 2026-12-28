@@ -165,12 +165,12 @@ test.describe('The Runner page (BL-63)', () => {
     await expect(page.getByTestId('runner-bar-text')).toHaveText('1 of 3 batches done · about 31%'); // 45 / 145
     await expect(page.getByTestId('runner-stopped')).toHaveText('The run stopped at alpha Batch B.');
     await expect(page.getByTestId('runner-left')).toHaveCount(0);
-    await expect(words(page).nth(1)).toHaveText('This batch stopped · the run ended here · took 20 min (guess was 60)');
+    await expect(words(page).nth(1)).toHaveText('Stopped in the last run (today 02:20) · the runner will try it again · Waiting on your answer: which colour should it be? · took 20 min (guess was 60)');
     // BL-67: the last words are in a fold, closed by default; an old file names no built / not built IDs
     const stop = page.getByTestId('runner-row').nth(1).getByTestId('runner-stop');
     await expect(stop.getByTestId('runner-stop-words-text')).toBeHidden();
     await stop.getByText("The session's last words").click();
-    await expect(stop.getByTestId('runner-stop-words-text')).toHaveText('Tests failed in the e2e suite.');
+    await expect(stop.locator('details p')).toHaveText(['This batch stopped · the run ended here', 'Tests failed in the e2e suite.']); // BL-85
     await expect(stop.getByTestId('runner-stop-built')).toHaveCount(0);
     await expect(words(page).nth(2)).toHaveText('not reached: alpha stopped at alpha · Batch B · AL-4.');
   });
@@ -206,6 +206,17 @@ test.describe('The Runner page (BL-63)', () => {
     await expect(page.locator('#stuck-alpha-AL-3')).toBeInViewport();
     // the Run list box mark says the same, never a bare stopped
     await expect(page.getByTestId('run-list').getByTestId('run-mark').filter({ hasText: '■' })).toHaveText('■ This batch stopped · the runner went on to the next one');
+  });
+
+  test('BL-85: an old stop the runner simply tries again is grey, not a warning', async ({ page }) => {
+    const s = running({ state: 'ended', endedAt: iso('02:20'), lines: [line('A', ['AL-1', 'AL-2'], 'stopped', null, 45, 37)] });
+    await site(page, () => ({ 'RUNNER_STATUS.md': runnerStatusText(s) }));
+    await page.goto('/#/run');
+    await expect(words(page)).toHaveText('Stopped in the last run (today 02:20) · the runner will try it again · took 37 min (guess was 45)');
+    expect(await words(page).evaluate((el) => getComputedStyle(el).color)).toBe('rgb(139, 147, 163)'); // --muted
+    await page.getByText('What happened in that run').click(); // no last words: the fold still says what happened
+    await expect(page.getByTestId('runner-stop-was')).toHaveText('This batch stopped · the run ended here');
+    await expect(page.getByTestId('runner-stop-was')).toBeVisible();
   });
 
   test('ended, all built: 100%', async ({ page }) => {
