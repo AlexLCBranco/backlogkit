@@ -3,9 +3,9 @@
 The build runner's last check of the PC (`scripts\build-runner.cmd --check`, or any run). The runner writes this file; BacklogKit shows it in the Run list box.
 Repo names, plain reasons and the changed files inside a repo only: never a folder path or anything else from the PC.
 
-Checked: 2026-12-27T11:34:58.651Z
+Checked: 2026-12-28T00:12:08.954Z
 Model: Opus 5.6, Medium (accepted by Claude Code)
-On the run list: bettracker, footykit, selfchat, gauntlet
+On the run list: bettracker, selfchat, gauntlet
 Start button: set up
 
 - bettracker: ready
