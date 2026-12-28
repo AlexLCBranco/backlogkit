@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir, uptime } from 'node:os';
 import { join, resolve } from 'node:path';
 // @ts-expect-error a plain script with no types
-import { copyProblems } from '../scripts/check-copies.mjs';
+import { copyProblems, runnerRule } from '../scripts/check-copies.mjs';
 
 const SCRIPT = resolve(__dirname, '../scripts/full-check.mjs');
 let dir: string;
@@ -239,5 +239,13 @@ describe('every repo’s copy is the same (BL-76)', () => {
       "down's scripts/full-check.mjs could not be read: GitHub answered 500",
     ]);
     expect(await copyProblems('a\nb\n', readCopy, ['same'])).toEqual([]);
+  });
+
+  it('BL-84: the build runner’s rule in CLAUDE.md is read as one bullet, and a repo without it is named', async () => {
+    const own = runnerRule(readFileSync(resolve(__dirname, '../CLAUDE.md'), 'utf8'))!;
+    expect(own).toMatch(/^- The build runner's sessions[\s\S]*none of the named items can be built\.$/);
+    expect(runnerRule(`# X\r\n${own.replace(/\n/g, '\r\n')}\r\n- Next rule\r\n`)).toBe(own);
+    expect(runnerRule('# X\n- Next rule\n')).toBeNull();
+    expect(await copyProblems(own, async () => null, ['alpha'], 'rule')).toEqual(['alpha has no rule: copy it from backlogkit.']);
   });
 });

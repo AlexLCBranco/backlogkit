@@ -1,3 +1,4 @@
+// BL-84: the same for the build runner's rule, one bullet of CLAUDE.md's "Batches" section (runnerRule).
 // BL-76: scripts/full-check.mjs is the same file in every repo with a full check. This reads each repo's copy on GitHub's
 // main and fails, naming the repo, when one differs from this repo's or is missing. Runs daily (all-built workflow), or:
 // node scripts/check-copies.mjs. cartolakit is dead and has none. A new repo with a full check: copy the file there and add its name here.
@@ -10,24 +11,31 @@ export const COPY_REPOS = ['bettracker', 'boardkit', 'calendarkit', 'excalidraw-
 const plain = (t) => t.replace(/\r\n/g, '\n')
 
 /** One plain sentence per copy that is not the same (none: []). `readCopy(repo)` → its text, or null when missing. */
-export async function copyProblems(own, readCopy, repos = COPY_REPOS) {
+export async function copyProblems(own, readCopy, repos = COPY_REPOS, name = COPY) {
   const found = await Promise.all(
     repos.map(async (repo) => {
       try {
         const text = await readCopy(repo)
-        if (text === null) return `${repo} has no ${COPY}: copy it from backlogkit.`
-        return plain(text) === plain(own) ? null : `${repo}'s ${COPY} is not the same as backlogkit's: copy it again.`
+        if (text === null) return `${repo} has no ${name}: copy it from backlogkit.`
+        return plain(text) === plain(own) ? null : `${repo}'s ${name} is not the same as backlogkit's: copy it again.`
       } catch (e) {
-        return `${repo}'s ${COPY} could not be read: ${e.message}`
+        return `${repo}'s ${name} could not be read: ${e.message}`
       }
     }),
   )
   return found.filter(Boolean)
 }
 
-async function fromGitHub(repo) {
+/** BL-84: the build runner's rule in a CLAUDE.md: its bullet, up to the next one; null when it is not there. */
+export function runnerRule(claudeMd) {
+  const m = /^- The build runner's sessions[^\n]*(?:\n {2}[^\n]*)*/m.exec(plain(claudeMd ?? ''))
+  return m ? m[0] : null
+}
+export const RULE = "build runner rule in CLAUDE.md"
+
+async function fromGitHub(repo, file = COPY) {
   const token = process.env.ALL_BUILT_TOKEN?.trim()
-  const r = await fetch(`https://api.github.com/repos/AlexLCBranco/${repo}/contents/${COPY}?ref=main`, {
+  const r = await fetch(`https://api.github.com/repos/AlexLCBranco/${repo}/contents/${file}?ref=main`, {
     headers: { accept: 'application/vnd.github.raw+json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
     signal: AbortSignal.timeout(30_000),
   })
@@ -37,8 +45,10 @@ async function fromGitHub(repo) {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  const problems = await copyProblems(readFileSync(new URL('./full-check.mjs', import.meta.url), 'utf8'), fromGitHub)
+  const problems = await copyProblems(readFileSync(new URL('./full-check.mjs', import.meta.url), 'utf8'), (repo) => fromGitHub(repo))
+  const rule = runnerRule(readFileSync(new URL('../CLAUDE.md', import.meta.url), 'utf8'))
+  problems.push(...(await copyProblems(rule, async (repo) => runnerRule(await fromGitHub(repo, 'CLAUDE.md')), COPY_REPOS, RULE)))
   for (const p of problems) console.error(`check-copies: ${p}`)
-  if (!problems.length) console.log(`check-copies: ${COPY} is the same in all ${COPY_REPOS.length} repos`)
+  if (!problems.length) console.log(`check-copies: ${COPY} and the ${RULE} are the same in all ${COPY_REPOS.length} repos`)
   process.exitCode = problems.length ? 1 : 0
 }

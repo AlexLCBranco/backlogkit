@@ -25,6 +25,8 @@ export interface StatusLine {
   took?: number | null
   /** BL-83: the batch's items when its session started, when they are not the ones it was picked with (entry.ids); missing = the same, or not started. */
   nowIds?: string[]
+  /** BL-84: items of the batch that were not built, and why; missing = none. */
+  leftOut?: LeftOutItem[]
   /** BL-65: built again by the run after a cut-off. */
   continued?: boolean
   /** BL-75: it stopped on a question that was answered during the run, so it came back (once). */
@@ -44,6 +46,9 @@ export interface StatusLine {
   /** BL-78: the repo that has the full check while it waits; missing = nobody has it right now. */
   waitingFor?: string
 }
+/** BL-84: an item of a batch its session did not build: stuck, left by the session, or gone from the backlog. */
+export interface LeftOutItem { id: string; why: 'blocked' | 'not built' | 'not in the plan' }
+export function leftOutText(out: LeftOutItem[] | undefined): string
 /** BL-83: the IDs a line's session was told to build. */
 export function toldIds(l: Pick<StatusLine, 'entry' | 'nowIds'>): string[]
 export function sameIds(a: string[], b: string[]): boolean

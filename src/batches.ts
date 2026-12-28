@@ -37,6 +37,8 @@ export interface Batch<T extends BatchMember = BatchMember> {
   top: boolean;
   /** What to type in a new Claude Code chat in that repo: the button's short label. */
   message: string;
+  /** BL-84: the first part of `copy`: the message, and the batch and IDs the site expects (what the runner's own message starts with). */
+  says: string;
   /** BL-36: what the button copies: the message, the batch and IDs the site expects, and "stop if you read others". */
   copy: string;
 }
@@ -62,14 +64,19 @@ const idList = (items: { id: string | null; title?: string }[]) => items.map((i)
  *   other batches:  "Build Batch C. BacklogKit says Batch C is GT-6, GT-9. If you read …"
  */
 export function batchCopy(letter: string | null, open: { id: string | null; title?: string }[], top: boolean, firstId: string | null): string {
+  return `${batchSays(letter, open, top, firstId)} If you read ${top ? 'a different top batch or ' : ''}different items on main, build nothing and tell me the difference.`;
+}
+
+/** BL-84: "Build Batch C. BacklogKit says Batch C is GT-6, GT-9.": batchCopy without what to do about a difference. */
+export function batchSays(letter: string | null, open: { id: string | null; title?: string }[], top: boolean, firstId: string | null): string {
   const message = batchMessage(letter, firstId, top);
   const ids = idList(open) || 'nothing it can build now';
   if (top) {
     const says = letter ? `the top batch is Batch ${letter}: ${ids}` : `the next item is ${ids} (no batch)`;
-    return `${message} BacklogKit says ${says}. If you read a different top batch or different items on main, build nothing and tell me the difference.`;
+    return `${message} BacklogKit says ${says}.`;
   }
   const says = letter ? `Batch ${letter} is ${ids}` : `${ids} is built alone (no batch)`;
-  return `${message} BacklogKit says ${says}. If you read different items on main, build nothing and tell me the difference.`;
+  return `${message} BacklogKit says ${says}.`;
 }
 
 /** A project's Ready items (in file order) → its batches, in the order their first item appears. */
@@ -85,7 +92,7 @@ export function batchesOf<T extends BatchMember & { title?: string }>(ready: T[]
     const letter = items[0]!.batch;
     const top = key === topKey;
     const open = items.filter(builds);
-    return { key, letter, items, open, top, message: batchMessage(letter, items[0]!.id, top), copy: batchCopy(letter, open, top, items[0]!.id) };
+    return { key, letter, items, open, top, message: batchMessage(letter, items[0]!.id, top), says: batchSays(letter, open, top, items[0]!.id), copy: batchCopy(letter, open, top, items[0]!.id) };
   });
 }
 

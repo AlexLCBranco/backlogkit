@@ -1,7 +1,7 @@
 // BL-62: what the Run list box says about the build runner's run, from RUNNER_STATUS.md (the runner writes it at four
 // moments: a run starts, a batch starts, a batch ends, the run ends). The page can't watch the PC: it always says
 // "last report <time>", never "live", and a "running" report that is too old turns into "no word since". Pure functions.
-import { ANSWERED, CONTINUED, LATE, leftBehind, leftSentence, toldIds, type RunnerStatus, type StatusLine } from '../lib/runner-status.mjs';
+import { ANSWERED, CONTINUED, LATE, leftBehind, leftSentence, toldIds, type LeftOutItem, type RunnerStatus, type StatusLine } from '../lib/runner-status.mjs';
 import { runEntryKey, type RunEntry } from '../lib/run-list.mjs';
 import type { Data } from './types';
 import { builtSentence, LAST_WORDS, lastWords, stopSentence } from './runnerStop';
@@ -111,13 +111,22 @@ export function changedNotes(l: StatusLine): string[] {
   if (!l.nowIds) return [];
   const picked = l.entry.ids;
   const added = l.nowIds.filter((i) => !picked.includes(i));
-  const gone = picked.filter((i) => !l.nowIds!.includes(i));
+  const gone = picked.filter((i) => !l.nowIds!.includes(i) && !l.leftOut?.some((o) => o.id === i)); // BL-84 says why itself
   const were = (ids: string[]) => `${ids.join(', ')} ${ids.length === 1 ? 'was' : 'were'}`;
   return [
     ...(added.length ? [`${were(added)} added to this batch after you picked it.`] : []),
     ...(gone.length ? [`${were(gone)} in this batch when you picked it, but not when the runner started it (built, moved, taken out or stuck by then).`] : []),
   ];
 }
+
+/** BL-84: why an item was left out, in plain words. */
+const LEFT_OUT_WORDS: Record<LeftOutItem['why'], string> = {
+  blocked: "it is stuck, so it can't be built yet.",
+  'not built': 'the session did not build it. It is still in the plan.',
+  'not in the plan': 'it is not in the plan any more.',
+};
+/** Under a batch's line, one plain sentence each: what changed since the pick (BL-83), what was left out and why (BL-84). */
+export const lineNotes = (l: StatusLine): string[] => [...changedNotes(l), ...(l.leftOut ?? []).map((o) => `${o.id} was left out: ${LEFT_OUT_WORDS[o.why]}`)];
 
 /** "footykit Batch J", or "boardkit BD-9". */
 export const lineName = (e: RunEntry) => (e.letter ? `${e.repo} Batch ${e.letter}` : `${e.repo} ${e.ids[0] ?? ''}`);
@@ -180,7 +189,7 @@ export function lineMark(s: RunnerStatus, e: RunEntry, now = new Date()): LineMa
   const cont = l.continued ? `, ${CONTINUED}` : '';
   const late = l.late ? `${LATE} · ` : ''; // BL-79
   const back = l.again ? `${ANSWERED} · ` : late;
-  if (l.state === 'built') return { mark: '✓', text: `${l.again ? `${ANSWERED} · built again` : `${late}built`}${l.detail ? ` (v${l.detail})` : ''}${cont}`, title: 'Built in the last run', done: true, building: false };
+  if (l.state === 'built') return { mark: '✓', text: `${l.again ? `${ANSWERED} · built again` : `${late}built`}${l.detail ? ` (v${l.detail})` : ''}${cont}`, title: ['Built in the last run.', ...lineNotes(l)].join(' '), done: true, building: false };
   const c = l.state === 'building' ? buildClock(l, now) : null;
   if (c?.waiting) return { mark: '⧗', text: `${back}${c.waiting}${cont}`, title: `Built for ${c.built ?? 0} min. Now it waits its turn for the big test at the end: only one runs on the PC at a time`, done: false, building: true, inLine: true }; // BL-78
   if (l.state === 'building') return { mark: '▶', text: `${back}building now${l.detail ? ` (since ${when(l.detail, now)})` : ''}${cont}`, title: 'The runner is building this one', done: false, building: true };

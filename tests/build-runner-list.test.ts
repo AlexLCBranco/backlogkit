@@ -15,9 +15,9 @@ import { RUN_LIST_EMPTY, checkModelPart, dryRunList, fileList, lastLine, pcCheck
 import { BUTTON_SCHEME, buttonCommand, buttonRegistered, buttonSetUp, installButton, removeButton, runLock, runnerCmd } from '../scripts/build-runner';
 import { readLock } from '../scripts/build-runner';
 import { lockText as checkLockText } from '../scripts/full-check.mjs';
-import { lookAtLine, newWait } from '../scripts/build-runner';
+import { lookAtLine, newWait, runnerText } from '../scripts/build-runner';
 import { parseRunnerCheck, runnerCheckText } from '../lib/runner-check.mjs';
-import { changedNotes } from '../src/runStatus';
+import { changedNotes, lineNotes } from '../src/runStatus';
 import { parseRunnerStatus, runnerStatusText, scrub } from '../lib/runner-status.mjs';
 import { claudeExec, claudeRunner, runAll, type RunnerConfig } from '../scripts/build-runner';
 import { STUB, root, stubLog, git, makeRepo, pushState, item, backlogOf, run } from './build-runner-kit';
@@ -89,9 +89,9 @@ describe('build runner: the run list (BL-55)', () => {
     const b = makeRepo('beta', backlogOf(item('BE-1', 'A'), item('BE-2', 'B')));
     const { res, told } = await runL([a, b], '# Run list\n\n- beta Batch B: BE-2\n- alpha Batch A: AL-1\n- beta Batch A: BE-1\n');
     expect(told).toEqual([
-      'beta: Build Batch B. BacklogKit says Batch B is BE-2. If you read different items on main, build nothing and tell me the difference.',
-      'alpha: Build the backlog. BacklogKit says the top batch is Batch A: AL-1. If you read a different top batch or different items on main, build nothing and tell me the difference.',
-      'beta: Build the backlog. BacklogKit says the top batch is Batch A: BE-1. If you read a different top batch or different items on main, build nothing and tell me the difference.',
+      `beta: ${runnerText('Build Batch B. BacklogKit says Batch B is BE-2.', ['BE-2'])}`,
+      `alpha: ${runnerText('Build the backlog. BacklogKit says the top batch is Batch A: AL-1.', ['AL-1'])}`,
+      `beta: ${runnerText('Build the backlog. BacklogKit says the top batch is Batch A: BE-1.', ['BE-1'])}`,
     ]);
     expect(res.entries.map((e) => `${e.label}: ${e.outcome}`)).toEqual(['beta · Batch B · BE-2: built', 'alpha · Batch A · AL-1: built', 'beta · Batch A · BE-1: built']);
     const backlog = readFileSync(join(a, 'FEATURE_BACKLOG.md'), 'utf8');
@@ -103,7 +103,7 @@ describe('build runner: the run list (BL-55)', () => {
   it('a no-letter item on the list gets "Build <ID>." unless it is the top batch', async () => {
     const a = makeRepo('alpha', backlogOf(item('AL-1', 'A'), item('AL-4', null)));
     const { told } = await runL([a], '- alpha AL-4\n');
-    expect(told).toEqual(['alpha: Build AL-4. BacklogKit says AL-4 is built alone (no batch). If you read different items on main, build nothing and tell me the difference.']);
+    expect(told).toEqual([`alpha: ${runnerText('Build AL-4. BacklogKit says AL-4 is built alone (no batch).', ['AL-4'])}`]);
   }, 60_000);
 
   it('built and stuck entries are skipped with a line saying so; the rest is built', async () => {
@@ -245,17 +245,17 @@ describe('build runner: the run list (BL-55)', () => {
   it('BL-67: a batch stopped after its session: its status line says which IDs are in BUILT.md and which are not', async () => {
     const a = makeRepo('alpha', backlogOf(item('AL-1', 'A'), item('AL-2', 'A'), item('AL-3', 'B')));
     process.env.STUB_MODE = 'ship';
-    process.env.STUB_LEAVE = 'AL-2';
+    process.env.STUB_SKIP = 'AL-2';
     const texts: string[] = [];
     const config: RunnerConfig = { repos: [{ folder: a }], claude: [process.execPath, STUB] };
     try {
       await runList({ config, runClaude: claudeRunner(config, () => {}), log: () => {}, list: parseRunList('- alpha Batch A: AL-1, AL-2\n- alpha Batch B: AL-3\n'), status: (t) => texts.push(t) });
     } finally {
-      delete process.env.STUB_LEAVE;
+      delete process.env.STUB_SKIP;
     }
-    expect(texts.at(-1)).toMatch(/^- alpha Batch A: AL-1, AL-2 \(guess none, took \d+ min\) \[not built: AL-2; built: AL-1\] → stopped: /m);
+    expect(texts.at(-1)).toMatch(/^- alpha Batch A: AL-1, AL-2 \(guess none, took \d+ min\) \[not built: AL-1, AL-2\] → stopped: /m);
     const last = parseRunnerStatus(texts.at(-1)!)!;
-    expect(last.lines[0]).toMatchObject({ state: 'stopped', notBuilt: ['AL-2'], builtIds: ['AL-1'] });
+    expect(last.lines[0]).toMatchObject({ state: 'stopped', notBuilt: ['AL-1', 'AL-2'], builtIds: [] });
     expect(last.lines[1]).toMatchObject({ state: 'not reached' });
     expect(last.lines[1]!.notBuilt).toBeUndefined();
   }, 90_000);
@@ -317,6 +317,61 @@ describe('build runner: the run list (BL-55)', () => {
       ['skipped', 'It is stuck: AL-2 waits for alpha AL-3 → run alpha Batch D first.'],
       ['built', 'AL-1 v1.0.1'],
     ]);
+  }, 60_000);
+
+  it('BL-84: the message says the named items are the whole job, blocked ones are left out on purpose, and never to end on a question', () => {
+    const t = runnerText('Build Batch H. BacklogKit says Batch H is GT-143.', ['GT-143']);
+    expect(t).toMatch(/^Build Batch H\. BacklogKit says Batch H is GT-143\. The build runner started this session\./);
+    expect(t).toContain('The items named here are the whole job: GT-143.');
+    expect(t).toContain('with a `Blocked:` line are left out on purpose: they are not a difference.');
+    expect(t).toContain('Nobody will answer a question, so never end on one');
+    expect(t).toContain('build the other named items, and list what you left and why at the end of your report');
+    expect(t).toContain('Build nothing only when none of the named items can be built.');
+    expect(t).not.toContain('tell me the difference');
+  });
+
+  it('BL-84: a blocked item, or one the session left, does not stop the batch: it is built, the line says what was left out, the repo’s next batch starts; a batch with only a blocked item is skipped and the next repo goes on', async () => {
+    const est = '**Estimate:** build ~10 min · suite ~5 min\n';
+    const a = makeRepo('alpha', backlogOf(item('AL-1', 'H', est), item('AL-2', 'H', 'Blocked: waits for beta BE-9\n'), item('AL-3', 'I', est), item('AL-4', 'I', est), item('AL-5', 'J', est), item('AL-6', 'K', 'Blocked: which colour do you want?\n')));
+    const b = makeRepo('beta', backlogOf(item('BE-1', 'A', est)));
+    process.env.STUB_MODE = 'ship';
+    process.env.STUB_LEAVE = 'AL-4';
+    const texts: string[] = [];
+    const config: RunnerConfig = { repos: [a, b].map((folder) => ({ folder })), claude: [process.execPath, STUB] };
+    let res: Awaited<ReturnType<typeof runList>>;
+    try {
+      res = await runList({ config, runClaude: claudeRunner(config, () => {}), log: () => {}, list: parseRunList('- alpha Batch H: AL-1\n- alpha Batch I: AL-3, AL-4\n- alpha Batch K: AL-6\n- alpha Batch J: AL-5\n- beta Batch A: BE-1\n'), status: (t) => texts.push(t) });
+    } finally {
+      delete process.env.STUB_LEAVE;
+    }
+    expect(res.entries.map((e) => [e.outcome, e.why])).toEqual([
+      ['built', 'AL-1 v1.0.1; left out: AL-2, blocked'],
+      ['built', 'AL-3 v1.0.2; left out: AL-4, not built'],
+      ['skipped', 'It is stuck: AL-6 needs your answer.'],
+      ['built', 'AL-5 v1.0.3'],
+      ['built', 'BE-1 v1.0.1'],
+    ]);
+    expect(runListSummary(res)).toContain('1. alpha · Batch H · AL-1: built (AL-1 v1.0.1; left out: AL-2, blocked)');
+    const end = texts.at(-1)!;
+    expect(end).toMatch(/^- alpha Batch H: AL-1 \(guess 15 min, took \d+ min\) \[left out: AL-2, blocked\] → built: 1\.0\.1$/m);
+    const read = parseRunnerStatus(end)!;
+    expect(read.lines.map((l) => l.leftOut)).toEqual([[{ id: 'AL-2', why: 'blocked' }], [{ id: 'AL-4', why: 'not built' }], undefined, undefined, undefined]);
+    expect(lineNotes(read.lines[0]!)).toEqual(["AL-2 was left out: it is stuck, so it can't be built yet."]);
+    expect(lineNotes(read.lines[1]!)).toEqual(['AL-4 was left out: the session did not build it. It is still in the plan.']);
+    expect(runnerStatusText(read)).toBe(end);
+  }, 120_000);
+
+  it('BL-84: --all: what a session left out is never tried again in that run', async () => {
+    const a = makeRepo('alpha', backlogOf(item('AL-1', 'A'), item('AL-2', 'A')));
+    process.env.STUB_LEAVE = 'AL-2';
+    try {
+      const { sums, prompts } = await run([a], 'ship');
+      expect(prompts).toHaveLength(1);
+      expect(sums[0]!.built[0]!.items.map((i) => i.id)).toEqual(['AL-1']);
+      expect(sums[0]!.stopped).toBe('Stopped: AL-2 was left out by the session that built the rest of the batch.');
+    } finally {
+      delete process.env.STUB_LEAVE;
+    }
   }, 60_000);
 
   it('BL-63: every line carries its guess (read when the run starts) and, once finished, the minutes it took', async () => {
@@ -396,7 +451,7 @@ describe('build runner: the run list (BL-55)', () => {
     dryRunList({ repos: [{ folder: a }] }, parseRunList('- alpha Batch A: AL-1\n- alpha Batch B: AL-2\n- alpha Batch Z: AL-9\n- backlogkit Batch A: BL-1\n- gamma GA-1\n'), (l) => lines.push(l));
     expect(lines).toEqual([
       'A real run would skip it: gamma has no folder in build-runner.config.json. Add it, like { "folder": "C:\\\\Users\\\\you\\\\gamma" }.',
-      '1. alpha · Batch A · AL-1: would be built (AL-1). It would be told: Build the backlog. BacklogKit says the top batch is Batch A: AL-1. If you read a different top batch or different items on main, build nothing and tell me the difference.',
+      `1. alpha · Batch A · AL-1: would be built (AL-1). It would be told: ${runnerText('Build the backlog. BacklogKit says the top batch is Batch A: AL-1.', ['AL-1'])}`,
       '2. alpha · Batch B · AL-2: skipped: It is stuck: AL-2 needs your answer.',
       '3. alpha · Batch Z · AL-9: skipped: already built (v0.9.0).',
       `4. backlogkit · Batch A · BL-1: refused: ${SELF_REFUSAL}`,

@@ -11,7 +11,7 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parseRunList } from '../lib/run-list.mjs';
 import { runList, runListSummary } from '../scripts/build-runner';
-import { runLock } from '../scripts/build-runner';
+import { runLock, runnerText } from '../scripts/build-runner';
 import { END_FILE, agoText, buildingTitle, finalResult, modelUsed, quietLine, stillBuildingLine } from '../scripts/build-runner';
 import { CUT_OFF_TEXT, bootTime, findCutOff, leftOver, lockText, type CutOff } from '../scripts/build-runner';
 import { answerBlocked } from '../lib/moves.mjs';
@@ -25,8 +25,8 @@ describe('build runner (BL-52)', () => {
     const a = makeRepo('alpha', backlogOf(item('AL-1', 'A'), item('AL-2', 'A'), item('AL-3', 'B')));
     const { sums, prompts } = await run([a], 'ship');
     expect(prompts.map((p) => p.args.at(-1))).toEqual([
-      'Build the backlog. BacklogKit says the top batch is Batch A: AL-1, AL-2. If you read a different top batch or different items on main, build nothing and tell me the difference.',
-      'Build the backlog. BacklogKit says the top batch is Batch B: AL-3. If you read a different top batch or different items on main, build nothing and tell me the difference.',
+      runnerText('Build the backlog. BacklogKit says the top batch is Batch A: AL-1, AL-2.', ['AL-1', 'AL-2']),
+      runnerText('Build the backlog. BacklogKit says the top batch is Batch B: AL-3.', ['AL-3']),
     ]);
     expect(prompts.every((p) => resolve(p.cwd) === resolve(a))).toBe(true);
     expect(sums[0]!.built).toEqual([
@@ -137,9 +137,9 @@ describe('build runner pieces', () => {
     expect(lastWords('')).toBe('(it said nothing)');
     expect(lastWords('a'.repeat(500), 10)).toBe(`…${'a'.repeat(10)}`);
   });
-  it('the top batch, with the site’s copy text; no Ready section → null', () => {
+  it('the top batch, with the runner’s message; no Ready section → null', () => {
     const lists = new Map([['x', { backlog: backlogOf(item('XX-1', null)), built: null, ideas: null }]]);
-    expect(topBatch('x', lists)?.text).toBe('Build the backlog. BacklogKit says the next item is XX-1 (no batch). If you read a different top batch or different items on main, build nothing and tell me the difference.');
+    expect(topBatch('x', lists)?.text).toBe(runnerText('Build the backlog. BacklogKit says the next item is XX-1 (no batch).', ['XX-1']));
     expect(topBatch('x', new Map([['x', { backlog: '# nothing\n', built: null, ideas: null }]]))).toBeNull();
   });
   it('the config needs repo folders', () => {

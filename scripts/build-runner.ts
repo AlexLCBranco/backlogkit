@@ -5,8 +5,8 @@
 // The config only says where each repo's folder is: its order decides nothing (BL-55).
 //
 // BL-55, the usual run: the runner has no plan of its own. It builds exactly the batches on the site's Run list
-// (RUN_LIST.md on this repo's runner-state branch, fetched), in that order, one new session each, told what the site's copy
-// button gives for that batch. Before any session every listed repo must have a folder in the config and be a clean
+// (RUN_LIST.md on this repo's runner-state branch, fetched), in that order, one new session each, told that batch and its
+// items (runnerText, BL-84). Before any session every listed repo must have a folder in the config and be a clean
 // clone on main. Built or stuck entries are skipped with a line saying so. A batch that does not ship stops that repo's
 // later entries; other repos go on. Entries for this repo (backlogkit) are refused: it can't rebuild itself while it
 // runs. The runner never edits RUN_LIST.md.
@@ -16,8 +16,8 @@
 //   1. Pull main. Work out the top batch with the site's own code (src/batches.ts): the first Ready item that is not
 //      blocked, or whose Blocked note waits only for items that are in BUILT.md on main (of the repos in the config).
 //      Nothing buildable → this repo is finished.
-//   2. Start a new headless session in that folder with exactly the text the site's copy button gives (BL-36).
-//   3. When it ends, pull again: every open ID of that batch must be in BUILT.md on main. Yes → next round. No → stop
+//   2. Start a new headless session in that folder, told that batch and its items (runnerText, BL-84).
+//   3. When it ends, pull again: at least one open ID of that batch must be in BUILT.md on main. Yes → next round. No → stop
 //      this repo and keep the session's last words as the reason. Never retry, never skip ahead.
 // Claude Code saying the usage limit is reached stops every repo. The sessions push their own work.
 //
@@ -54,6 +54,10 @@
 // BL-83: a Run list line is the pick of a batch (repo and letter); its IDs are a copy from when it was picked. A session is
 // told the items that batch has on main the moment it starts; RUNNER_STATUS.md says so when the two differ.
 //
+// BL-84: nobody answers a session. Its message says the named items are the whole job, that blocked items of the batch are
+// left out on purpose, and to build what it can when a named one can't be built. A batch counts as built when at least one
+// named item shipped; its line then says what was left out and why.
+//
 // BL-75: an answer sent during the run. A batch that stopped in this run on a question for the owner (its item's Blocked
 // note asks something) is remembered. Each time a batch ends, and once more before the run ends, main of those repos is
 // read again; when every question it stopped on is answered and the site's code says it can be built, it goes to the end of
@@ -79,11 +83,11 @@ import { parseBacklog, parseBuiltDays, parseIdeas } from '../lib/lists.mjs';
 import { batchesOf, readyMembers } from '../src/batches';
 import { asksOwner, codeIndex } from '../src/waits';
 import { DEFAULT_SORT } from '../src/sort';
-import { SELF_REFUSAL, SELF_REPO, entryLabel, pageBatches, runEntryView } from '../src/runList';
+import { SELF_REFUSAL, SELF_REPO, entryLabel, pageBatches, runEntryView, stuckIds } from '../src/runList';
 import { batchGuess } from '../src/runStatus';
 import { RUN_LIST, parseRunList, type RunList, type RunEntry } from '../lib/run-list.mjs';
 import { MAX_FILES, NOT_READY, RUNNER_CHECK, runnerCheckText, type CheckInput, type RepoState } from '../lib/runner-check.mjs';
-import { ANSWERED, CONTINUED, LATE, RUNNER_STATUS, SAVE_EVERY_MINUTES, cutOffLine, cutOffStatus, leftSentence, parseRunnerStatus, runnerStatusText, sameIds, type Left, type LineState, type RunnerStatus } from '../lib/runner-status.mjs';
+import { ANSWERED, CONTINUED, LATE, RUNNER_STATUS, SAVE_EVERY_MINUTES, cutOffLine, cutOffStatus, leftSentence, parseRunnerStatus, runnerStatusText, leftOutText, sameIds, type Left, type LeftOutItem, type LineState, type RunnerStatus } from '../lib/runner-status.mjs';
 import { LOCK, RUNNER_ENV, lockNow, queueNow, queueOf } from './full-check.mjs';
 import { runEntryKey } from '../lib/run-list.mjs';
 import { STATE_BRANCH, STATE_VERCEL_JSON } from '../lib/state-branch.mjs';
@@ -140,13 +144,24 @@ export function siteOrder(repos: string[], lists: Map<string, ListTexts>): strin
   return [...shown, ...repos.filter((r) => !shown.includes(r))];
 }
 
+const idText = (ids: (string | null)[]) => ids.map((i) => i ?? 'an item with no ID').join(', ');
+
 export interface TopBatch {
   letter: string | null;
   /** The IDs the session will build (null = an item with no ID). */
   ids: (string | null)[];
-  /** Exactly what the site's copy button gives for this batch. */
+  /** What the session is told: the start of the site's copy text for this batch, then runnerText's rules (BL-84). */
   text: string;
+  /** BL-84: the batch's stuck items, left out on purpose. */
+  skips?: string[];
 }
+
+/**
+ * BL-84: the runner's message to a session. It starts like the site's copy text ("Build Batch H. BacklogKit says Batch H
+ * is GT-143."), but nobody is there to answer: a difference never stops the whole batch.
+ */
+export const runnerText = (says: string, ids: (string | null)[]) =>
+  `${says} The build runner started this session. The items named here are the whole job: ${idText(ids)}. Items of the same batch with a \`Blocked:\` line are left out on purpose: they are not a difference. Nobody will answer a question, so never end on one (a question for the owner goes in that item's \`Blocked:\` line). If a named item is not under Ready on main, or is still blocked, leave it, build the other named items, and list what you left and why at the end of your report. Build nothing only when none of the named items can be built.`;
 
 /** The repo's top batch, as the site works it out, from every configured repo's lists on main; null = nothing buildable. */
 export function topBatch(repo: string, lists: Map<string, ListTexts>): TopBatch | null {
@@ -154,7 +169,9 @@ export function topBatch(repo: string, lists: Map<string, ListTexts>): TopBatch 
   const p = data.projects.find((x) => x.repo === repo);
   if (!p) return null;
   const top = batchesOf(readyMembers(p, codeIndex(data))).find((b) => b.top);
-  return top ? { letter: top.letter, ids: top.open.map((i) => i.id), text: top.copy } : null;
+  if (!top) return null;
+  const ids = top.open.map((i) => i.id);
+  return { letter: top.letter, ids, text: runnerText(top.says, ids), skips: stuckIds(top) };
 }
 
 /** BUILT.md → each built ID with its version (null when its line names none). */
@@ -469,7 +486,6 @@ function lock(folder: string, repo: string, log: (line: string) => void): (() =>
   return null;
 }
 
-const idText = (ids: (string | null)[]) => ids.map((i) => i ?? 'an item with no ID').join(', ');
 const batchText = (b: { letter: string | null; ids: (string | null)[] }) => (b.letter ? `Batch ${b.letter} (${idText(b.ids)})` : idText(b.ids));
 
 export interface RunOptions {
@@ -582,13 +598,24 @@ function readAll(repos: Repo[]): Map<string, ListTexts> {
 /** BL-67: after a session, each ID of the batch checked against BUILT.md (left out when no session ran). */
 type Checked = { notBuilt: string[]; builtIds: string[] };
 /** asked: BL-75, the IDs it did not build whose Blocked note now asks the owner something (left out: it stopped for another reason). */
-type Shipped = { ok: true; batch: BuiltBatch } | { ok: false; why: string; check?: Checked; asked?: string[]; /** BL-80 */ left?: { left: Left; commits: string[] } };
+/** leftOut: BL-84, the batch's items that were not built, and why. ok: at least one named item shipped (asked, left: about the others). */
+type Shipped = { ok: true; batch: BuiltBatch; leftOut: LeftOutItem[]; asked?: string[]; left?: { left: Left; commits: string[] } } | { ok: false; why: string; check?: Checked; asked?: string[]; /** BL-80 */ left?: { left: Left; commits: string[] } };
 
 /** BL-75: which of these IDs are planned with a Blocked note that asks the owner something. */
 function askedIds(repo: string, t: ListTexts | null, ids: string[]): string[] {
   if (!t) return [];
   const items = project(repo, t).planned.flatMap((s) => s.items);
   return ids.filter((id) => items.some((i) => i.id === id && i.blocked && asksOwner(i.blockedNote?.text)));
+}
+
+/** BL-84: the batch's items that are not in BUILT.md after its session, each with a fixed reason: what main says about it now. */
+function leftOutOf(repo: string, t: ListTexts | null, missing: string[], skips: string[]): LeftOutItem[] {
+  const items = t ? project(repo, t).planned.filter((s) => s.kind === 'ready').flatMap((s) => s.items) : null;
+  const why = (id: string): LeftOutItem['why'] => {
+    const i = items?.find((x) => x.id === id);
+    return i?.blocked ? 'blocked' : i || !items ? 'not built' : 'not in the plan';
+  };
+  return [...missing.map((id) => ({ id, why: why(id) })), ...skips.map((id) => ({ id, why: 'blocked' as const }))];
 }
 
 /** BL-78: another repo got the check: saved at most this often (a wait that starts or ends is saved at once). */
@@ -686,7 +713,8 @@ async function buildBatch(o: RunOptions, r: Repo, top: TopBatch, session: string
   const now = readLists(r.folder, true);
   const after = builtVersions(now?.built ?? null);
   const missing = ids.filter((i) => !after.has(i));
-  const batch: BuiltBatch = { letter: top.letter, items: ids.map((id) => ({ id, version: after.get(id) ?? null })) };
+  const batch: BuiltBatch = { letter: top.letter, items: ids.filter((id) => after.has(id)).map((id) => ({ id, version: after.get(id) ?? null })) };
+  const leftOut = leftOutOf(r.repo, now, missing, (top.skips ?? []).filter((i) => !after.has(i)));
   if (!missing.length) log(`${r.repo}: ${batchText(top)} shipped.`);
   const check: Checked = { notBuilt: missing, builtIds: ids.filter((i) => after.has(i)) };
   const found = missing.length || res.timedOut ? leftOnPc(r.folder, ids) : null;
@@ -696,8 +724,14 @@ async function buildBatch(o: RunOptions, r: Repo, top: TopBatch, session: string
     return { ok: false, check, ...left, why: 'Stopped: Claude Code says the usage limit is reached. Everything stops. Start the runner again once the limit resets.' };
   }
   if (res.timedOut) return { ok: false, check, ...left, why: waitedOut ? waitedTooLong(wait) : `Stopped: the session for ${batchText(top)} ran longer than ${Math.round(timeoutMs / 60_000)} min, so it was stopped.${mins(wait.ms) ? ` (Its ${mins(wait.ms)} min in line for the full check are not counted.)` : ''}` };
-  if (missing.length) return { ok: false, check, ...left, asked: askedIds(r.repo, now, missing), why: `Stopped: ${idText(missing)} ${missing.length === 1 ? 'was' : 'were'} not in BUILT.md after the session; it said: ${lastWords(words)}` };
-  return { ok: true, batch };
+  const asked = askedIds(r.repo, now, missing);
+  // BL-84: at least one named item shipped: the batch is built, and what it left is named
+  if (missing.length && missing.length < ids.length) {
+    log(`${r.repo}: ${batchText(top)}: ${idText(batch.items.map((i) => i.id))} shipped. Left out: ${leftOutText(leftOut)}.`);
+    return { ok: true, batch, leftOut, asked, ...left };
+  }
+  if (missing.length) return { ok: false, check, ...left, asked, why: `Stopped: ${idText(missing)} ${missing.length === 1 ? 'was' : 'were'} not in BUILT.md after the session; it said: ${lastWords(words)}` };
+  return { ok: true, batch, leftOut };
 }
 
 /** --all: builds batch after batch in every configured repo, repos in the site's order. Returns one summary per repo, in run order. */
@@ -731,6 +765,7 @@ export async function runAll(o: RunOptions): Promise<RepoSummary[]> {
     }
     if (!unlock) return stop('Not started: another runner is building this repo right now.');
     try {
+      const tried = new Set<string>();
       for (let round = 1; ; round++) {
         if (state.limit) return stop('Stopped: Claude Code hit the usage limit in another repo.');
         const pull = pullMain(folder);
@@ -743,6 +778,8 @@ export async function runAll(o: RunOptions): Promise<RepoSummary[]> {
         if (!top) return stop(sum.built.length ? 'Done: nothing left to build.' : 'Nothing to build: no Ready item can be built now.');
         if (top.ids.some((i) => !i)) return stop(`${batchText(top)} has an item with no ID, so the runner can't check it shipped. Give it an ID and start again.`);
         const ids = top.ids as string[];
+        if (ids.every((i) => tried.has(i))) return stop(`Stopped: ${idText(ids)} ${ids.length === 1 ? 'was' : 'were'} left out by the session that built the rest of the batch.`); // BL-84: never a second try
+        for (const i of ids) tried.add(i);
         if (ids.every((i) => builtVersions(own.built).has(i))) return stop(`${idText(ids)} ${ids.length === 1 ? 'is' : 'are'} already in BUILT.md but still in the backlog. Take ${ids.length === 1 ? 'it' : 'them'} out of FEATURE_BACKLOG.md and start again.`);
         const res = await buildBatch(o, r, top, `round ${round}`, sum.sessions!, state);
         if (res.ok) sum.built.push(res.batch);
@@ -1160,7 +1197,7 @@ export async function runList(o: RunOptions & { list: RunList }): Promise<RunLis
         asked.delete(n); // once only
         back.push(n);
         const l = status.lines[n]!;
-        for (const k of ['notBuilt', 'builtIds', 'continued', 'waited', 'left', 'nowIds'] as const) delete l[k];
+        for (const k of ['notBuilt', 'builtIds', 'continued', 'waited', 'left', 'nowIds', 'leftOut'] as const) delete l[k];
         Object.assign(l, { state: 'waiting', detail: null, took: null, guess: batchGuess(data, { ...e, ids: v.ids }), again: true });
         log(`${label(list.entries[n]!)}: its question was answered during the run. It is built once more at the end of this run.`);
       }
@@ -1244,29 +1281,38 @@ export async function runList(o: RunOptions & { list: RunList }): Promise<RunLis
         Object.assign(status.lines[n]!, { nowIds: v.ids, guess: batchGuess(siteData(lists), { ...e, ids: v.ids }) });
         log(`${name}: its items now are ${v.ids.join(', ')} (it was picked as ${e.ids.join(', ')}). It is built as it is now.`);
       }
+      const skips: LeftOutItem[] = v.skips.map((id) => ({ id, why: 'blocked' }));
+      if (skips.length) status.lines[n]!.leftOut = skips; // BL-84
+      else delete status.lines[n]!.leftOut;
       mark(n, 'building', now());
       if (cont) status.lines[n]!.continued = true;
       status.lastSignAt = status.lines[n]!.detail!; // BL-66: the session starts: its first sign of life
       report();
-      const text = cont ? `${CUT_OFF_TEXT}\n\n${v.copy!}` : v.copy!;
+      const text = cont ? `${CUT_OFF_TEXT}\n\n${runnerText(v.says!, v.ids)}` : runnerText(v.says!, v.ids);
       // BL-66: every 10 min while it builds, the status is saved again with Claude's last step.
       const beat = (lastStep: Date) => {
         status.lastSignAt = lastStep.toISOString();
         markWait();
         report();
       };
-      const res = await buildBatch(o, r, { letter: e.letter, ids: v.ids, text }, cont ? `entry ${n + 1}, ${CONTINUED}` : again ? `entry ${n + 1}, ${ANSWERED}` : late ? `entry ${n + 1}, ${LATE}` : `entry ${n + 1}`, sessions, state, beat, wait);
-      if (res.ok) done('built', versionsText(res.batch), res.batch);
-      else {
+      const res = await buildBatch(o, r, { letter: e.letter, ids: v.ids, text, skips: v.skips }, cont ? `entry ${n + 1}, ${CONTINUED}` : again ? `entry ${n + 1}, ${ANSWERED}` : late ? `entry ${n + 1}, ${LATE}` : `entry ${n + 1}`, sessions, state, beat, wait);
+      const keepLeft = () => {
+        if (!res.left) return;
+        results[n]!.left = leftLines({ ...e, repo: r.repo, ids: v.ids }, res.left);
+        for (const l of results[n]!.left!) log(l);
+      };
+      if (!again && res.asked?.length) asked.set(n, res.asked); // BL-75
+      if (res.left) status.lines[n]!.left = res.left.left; // BL-80
+      if (res.ok) {
+        if (res.leftOut.length) status.lines[n]!.leftOut = res.leftOut; // BL-84
+        else delete status.lines[n]!.leftOut;
+        done('built', `${versionsText(res.batch)}${res.leftOut.length ? `; left out: ${leftOutText(res.leftOut)}` : ''}`, res.batch);
+        keepLeft();
+      } else {
         stopped.set(r.repo, name);
         if (res.check) Object.assign(status.lines[n]!, res.check); // BL-67: which IDs are in BUILT.md, which are not
-        if (!again && res.asked?.length) asked.set(n, res.asked); // BL-75
-        if (res.left) status.lines[n]!.left = res.left.left; // BL-80
         done('stopped', res.why);
-        if (res.left) {
-          results[n]!.left = leftLines({ ...e, repo: r.repo, ids: v.ids }, res.left);
-          for (const l of results[n]!.left!) log(l);
-        }
+        keepLeft();
       }
       lookForAnswers(); // BL-75: a batch ended
     };
@@ -1350,7 +1396,7 @@ export function dryRunList(config: RunnerConfig, list: RunList, log: (line: stri
     const v = runEntryView(data, { ...e, repo: r.repo });
     if (v.state === 'built') return log(`${head}: skipped: already built${v.version ? ` (v${v.version})` : ''}.`);
     if (v.state !== 'ready') return log(`${head}: skipped: ${v.why}`);
-    log(`${head}: would be built (${v.ids.join(', ')}). It would be told: ${v.copy}`);
+    log(`${head}: would be built (${v.ids.join(', ')}). It would be told: ${runnerText(v.says!, v.ids)}`);
   });
 }
 

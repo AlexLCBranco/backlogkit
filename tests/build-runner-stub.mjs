@@ -50,7 +50,7 @@ if (prompt === 'Reply with the word OK.') {
   console.log(JSON.stringify({ type: 'result', is_error: false, result: 'OK', ...usage }))
   process.exit(0)
 }
-const says = prompt.slice(prompt.indexOf('says'), prompt.indexOf('If you read'))
+const says = prompt.slice(prompt.indexOf('says'), prompt.indexOf('The build runner started'))
 const ids = says.match(/\b[A-Z]{1,4}-\d+\b/g) ?? []
 const skip = (process.env.STUB_SKIP ?? '').split(',').filter(Boolean)
 const mode = ids.some((i) => skip.includes(i)) ? 'nothing' : (process.env.STUB_MODE ?? 'ship')

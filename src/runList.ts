@@ -3,7 +3,7 @@
 // entry is (ready, built, stuck, gone) and what its session is told come from this file's code, the same code the page
 // uses. Pure functions; the box is RunListBox.tsx.
 import type { Data, Project } from './types';
-import { batchesOf, readyMembers, waitReason, type Batch } from './batches';
+import { batchesOf, builds, readyMembers, waitReason, type Batch } from './batches';
 import { sortProjects, type SortKey } from './sort';
 import { asksOwner, blockedIds, codeIndex, type CodeIndex } from './waits';
 import { runEntryKey, runListLine, type RunEntry } from '../lib/run-list.mjs';
@@ -38,6 +38,10 @@ export interface RunEntryView {
   version: string | null;
   /** ready: exactly what the site's copy button gives for this batch (BL-36). null otherwise. */
   copy: string | null;
+  /** ready: the first part of `copy` (BL-84: the runner's own message starts with it). null otherwise. */
+  says: string | null;
+  /** ready: the batch's stuck items, which a session leaves out. */
+  skips: string[];
   /** ready: the IDs a session builds now (its open items); else the entry's own IDs. */
   ids: string[];
 }
@@ -90,7 +94,7 @@ export function runNowSentence(views: RunEntryView[], later: ReadonlySet<string>
 
 /** What an entry is now, from the lists on main. */
 export function runEntryView(data: Data, entry: RunEntry, index: CodeIndex = codeIndex(data)): RunEntryView {
-  const base = { entry, key: runEntryKey(entry), why: null, version: null, copy: null, ids: entry.ids, label: entryLabel(entry.repo, entry.letter, entry.ids) };
+  const base = { entry, key: runEntryKey(entry), why: null, version: null, copy: null, says: null, skips: [], ids: entry.ids, label: entryLabel(entry.repo, entry.letter, entry.ids) };
   if (isSelf(entry.repo)) return { ...base, state: 'self', why: SELF_REFUSAL };
   const p = findProject(data, entry.repo);
   if (!p) return { ...base, state: 'gone', why: `backlogkit can't read the project ${entry.repo}.` };
@@ -105,8 +109,11 @@ export function runEntryView(data: Data, entry: RunEntry, index: CodeIndex = cod
   const problem = addProblem(data, p.repo, b, index);
   if (problem) return { ...base, state: 'blocked', why: problem };
   const ids = b.open.map((i) => i.id!);
-  return { ...base, state: 'ready', ids, copy: b.copy, label: entryLabel(p.repo, b.letter, ids) };
+  return { ...base, state: 'ready', ids, copy: b.copy, says: b.says, skips: stuckIds(b), label: entryLabel(p.repo, b.letter, ids) };
 }
+
+/** BL-84: a batch's items a session leaves out because they are stuck. */
+export const stuckIds = (b: ProjectBatch) => b.items.filter((i) => !builds(i)).map((i) => i.id).filter((i): i is string => !!i);
 
 /** Why a batch can't go on the run list (or be built from it), in plain words; null = it can. */
 export function addProblem(data: Data, repo: string, b: ProjectBatch, index: CodeIndex = codeIndex(data)): string | null {

@@ -9,18 +9,6 @@ results in one line). Everything automatable is tested automatically; no manual 
 
 ## Ready
 
-### BL-84 — A runner session never asks about a blocked item in its batch
-**In short:** When part of a batch is blocked, the session builds the rest and says so in its report, without stopping to ask.
-**Batch:** A
-**Why (owner, 2026-12-28, same picture and question as BL-83):** gauntlet Batch H was picked as GT-143; the backlog also has GT-144 in Batch H, blocked. The session saw both lists agreed on what could be built (only GT-143) and still asked "Should I build GT-143 now and leave…", 1 min, nothing built, and gauntlet Batch I (GT-145) was never reached.
-**What:**
-1. The runner's message to a session says it in so many words: the IDs named are the whole job; items of the same batch with a `Blocked:` line are left out on purpose and are not a difference; nobody will answer a question, so never end on one.
-2. If the session still finds a real difference (a named ID is not under Ready on main, or is blocked), it builds the named items that are buildable, leaves the others, and lists what it left and why at the end of its report. It builds nothing only when none of the named items is buildable.
-3. The runner keeps that list in the batch's line of `RUNNER_STATUS.md` (`[left out: GT-144, blocked]`) and counts the batch as built, not stopped, when at least one named item shipped. A repo's later batches are then still reached.
-4. Same wording added to the "Batches" section of CLAUDE.md, marked as the runner's case, and copied to every repo with the usual copy check.
-**Tests (automatic, stand-in claude, throwaway repos):** the message contains the three statements; batch with one buildable and one blocked item → built, status line has `left out`, the repo's next batch starts; batch whose only named item is blocked → not built, reason shown, run goes on to the next repo's batch.
-**Estimate:** build ~35 min · suite ~5 min
-
 ## Held (needs the owner's "go"; never built from "build the backlog")
 
 ### BL-56 — BacklogKit shows what the build runner's last run did

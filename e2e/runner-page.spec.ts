@@ -73,6 +73,15 @@ test.describe('The Runner page (BL-63)', () => {
     await expect(page.getByTestId('runner-row-note')).toHaveCount(1);
   });
 
+  test('BL-84: a built batch says which item was left out and why', async ({ page }) => {
+    const s = running();
+    s.lines[0]!.leftOut = [{ id: 'AL-7', why: 'blocked' }];
+    await site(page, () => ({ 'RUNNER_STATUS.md': runnerStatusText(s), 'RUNNER_CHECK.md': check }));
+    await page.goto('/#/run');
+    await expect(page.getByTestId('runner-row').nth(0)).toHaveAttribute('data-kind', 'built');
+    await expect(page.getByTestId('runner-row').nth(0).getByTestId('runner-row-note')).toHaveText("AL-7 was left out: it is stuck, so it can't be built yet.");
+  });
+
   test('running: the whole bar, each batch’s bar and words, the end-time guess; the clock moves the bars, asks once a minute at most', async ({ page }) => {
     const asked = await site(page, () => ({ 'RUNNER_STATUS.md': runnerStatusText(running()), 'RUNNER_CHECK.md': check }));
     await page.goto('/#/run');
