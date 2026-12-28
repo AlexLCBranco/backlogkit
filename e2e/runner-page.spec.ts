@@ -63,6 +63,16 @@ test.describe('The Runner page (BL-63)', () => {
     await expect(page.getByTestId('runner-bar-text')).toBeVisible();
   });
 
+  test('BL-83: a batch that changed after it was picked says so in plain words, and shows the items it is built with', async ({ page }) => {
+    const s = running();
+    s.lines[2]!.nowIds = ['AL-4', 'AL-5'];
+    await site(page, () => ({ 'RUNNER_STATUS.md': runnerStatusText(s), 'RUNNER_CHECK.md': check }));
+    await page.goto('/#/run');
+    await expect(page.getByTestId('runner-row').nth(2).getByTestId('runner-row-note')).toHaveText('AL-5 was added to this batch after you picked it.');
+    await expect(page.getByTestId('runner-row-name').nth(2)).toHaveText('alpha Batch B · AL-4, AL-5');
+    await expect(page.getByTestId('runner-row-note')).toHaveCount(1);
+  });
+
   test('running: the whole bar, each batch’s bar and words, the end-time guess; the clock moves the bars, asks once a minute at most', async ({ page }) => {
     const asked = await site(page, () => ({ 'RUNNER_STATUS.md': runnerStatusText(running()), 'RUNNER_CHECK.md': check }));
     await page.goto('/#/run');

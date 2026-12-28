@@ -4,13 +4,13 @@
 // guess. News comes from the App's once-a-minute ask while the runner works (no request of its own). Maths: runProgress.ts.
 import { useEffect, useId, useState } from 'react';
 import type { Data } from './types';
-import { cutOffSentence, endedSentence, lifeNote, lifeSentence, lineName, longCheckNote, longCheckSentence, runningSentence, staleSentence, when } from './runStatus';
+import { changedNotes, cutOffSentence, endedSentence, lifeNote, lifeSentence, lineName, longCheckNote, longCheckSentence, runningSentence, staleSentence, when } from './runStatus';
 import { runProgress, type ProgressRow } from './runProgress';
 import { StartButton } from './RunListBox';
 import { CopyButton } from './CopyButton';
 import { ItemsButton, ItemsPanel, useOpenItems } from './ItemsInfo';
 import { INSTALL_COMMAND, START_HOW } from './pcCheck';
-import { leftBehind, type StatusLine } from '../lib/runner-status.mjs';
+import { leftBehind, toldIds, type StatusLine } from '../lib/runner-status.mjs';
 import { builtSentence, goToCard, LAST_WORDS, lastWords, NO_QUESTION, runnerRowId, stopNeeds, WAITING_ANSWER } from './runnerStop';
 
 export const RUNNER_NEVER = 'The runner has not run yet.';
@@ -46,7 +46,7 @@ function StopDetails({ line, data }: { line: StatusLine; data: Data }) {
   const built = builtSentence(line);
   const needs = stopNeeds(data, line);
   const said = lastWords(line.detail);
-  const left = leftBehind(line.entry, line.left);
+  const left = leftBehind({ ...line.entry, ids: toldIds(line) }, line.left);
   if (!built && !said && !left) return null;
   return (
     <div className="runner-stop" data-testid="runner-stop">
@@ -111,7 +111,9 @@ function Row({ r, n, line, data, open, toggle }: { r: ProgressRow; n: number; li
       </span>
       <Bar fill={r.fill} kind={kind} testId="runner-row-bar" label={r.name} />
       <span className="runner-words" data-testid="runner-row-words">{r.words}</span>
-      {line && open && <ItemsPanel id={panelId} data={data} repo={line.entry.repo} ids={line.entry.ids} />}
+      {line && open && <ItemsPanel id={panelId} data={data} repo={line.entry.repo} ids={toldIds(line)} />}
+      {/* BL-83: the batch's items changed between the pick and the start. */}
+      {line && changedNotes(line).map((t) => <p key={t} className="runner-note" data-testid="runner-row-note">{t}</p>)}
       {r.kind === 'stopped' && line && <StopDetails line={line} data={data} />}
     </li>
   );

@@ -627,6 +627,7 @@ button.run-add.is-on { color: var(--ok); }
 .runner-row .runner-words { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
 .runner-row-over .runner-words, .runner-row-stopped .runner-words, .runner-row-cut-off .runner-words { color: var(--warn); }
 /* BL-67: under a stopped row: not built IDs, what waits on you, the last words (folded) */
+.runner-note { grid-column: 2 / -1; margin: 0; font-size: 13px; color: var(--text); }
 .runner-stop { grid-column: 2 / -1; display: grid; gap: 4px; font-size: 13px; }
 .runner-stop p { margin: 0; }
 .runner-stop-left { display: grid; gap: 2px; justify-items: start; color: var(--warn); }
@@ -645,5 +646,5 @@ button.run-add.is-on { color: var(--ok); }
 .run-see-bars { color: var(--link); white-space: nowrap; }
 @media (max-width: 640px) {
   .runner-row { grid-template-columns: 18px 1fr; }
-  .runner-row .runner-bar, .runner-row .runner-words, .runner-row .runner-stop { grid-column: 1 / -1; }
+  .runner-row .runner-bar, .runner-row .runner-words, .runner-row .runner-note, .runner-row .runner-stop { grid-column: 1 / -1; }
 }

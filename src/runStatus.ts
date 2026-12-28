@@ -1,7 +1,7 @@
 // BL-62: what the Run list box says about the build runner's run, from RUNNER_STATUS.md (the runner writes it at four
 // moments: a run starts, a batch starts, a batch ends, the run ends). The page can't watch the PC: it always says
 // "last report <time>", never "live", and a "running" report that is too old turns into "no word since". Pure functions.
-import { ANSWERED, CONTINUED, LATE, leftBehind, leftSentence, type RunnerStatus, type StatusLine } from '../lib/runner-status.mjs';
+import { ANSWERED, CONTINUED, LATE, leftBehind, leftSentence, toldIds, type RunnerStatus, type StatusLine } from '../lib/runner-status.mjs';
 import { runEntryKey, type RunEntry } from '../lib/run-list.mjs';
 import type { Data } from './types';
 import { builtSentence, LAST_WORDS, lastWords, stopSentence } from './runnerStop';
@@ -103,6 +103,22 @@ export const lifeNote = (s: Pick<RunnerStatus, 'saveEveryMinutes'> & { lines?: S
     ? "This is the runner's last report, not a live view. The full check is the big test at the end of a batch. Only one runs on the PC at a time, so this batch waits its turn. The wait does not count as building time."
     :  `This is the runner's last report, not a live view: it saves one every ${s.saveEveryMinutes ?? 10} min while a batch builds. "Last sign of life" is when Claude last did a step.`;
 
+/**
+ * BL-83: what changed in a batch between the pick and the start of its session, one plain sentence each: "BT-279 was added to
+ * this batch after you picked it." [] = nothing changed.
+ */
+export function changedNotes(l: StatusLine): string[] {
+  if (!l.nowIds) return [];
+  const picked = l.entry.ids;
+  const added = l.nowIds.filter((i) => !picked.includes(i));
+  const gone = picked.filter((i) => !l.nowIds!.includes(i));
+  const were = (ids: string[]) => `${ids.join(', ')} ${ids.length === 1 ? 'was' : 'were'}`;
+  return [
+    ...(added.length ? [`${were(added)} added to this batch after you picked it.`] : []),
+    ...(gone.length ? [`${were(gone)} in this batch when you picked it, but not when the runner started it (built, moved, taken out or stuck by then).`] : []),
+  ];
+}
+
 /** "footykit Batch J", or "boardkit BD-9". */
 export const lineName = (e: RunEntry) => (e.letter ? `${e.repo} Batch ${e.letter}` : `${e.repo} ${e.ids[0] ?? ''}`);
 
@@ -172,8 +188,9 @@ export function lineMark(s: RunnerStatus, e: RunEntry, now = new Date()): LineMa
     // BL-67: never a bare "stopped": whether the runner went on, and which IDs were not built.
     const said = lastWords(l.detail);
     const built = builtSentence(l);
-    const left = leftBehind(l.entry, l.left); // BL-80
-    return { mark: '■', text: `${stopSentence(s, l)}${cont}${left ? ` · ${left.short}` : ''}`, title: [leftSentence(l.entry, l.left), built, said && `${LAST_WORDS}: ${said.text}`].filter(Boolean).join(' ') || 'This batch stopped', done: true, building: false };
+    const told = { ...l.entry, ids: toldIds(l) }; // BL-83
+    const left = leftBehind(told, l.left); // BL-80
+    return { mark: '■', text: `${stopSentence(s, l)}${cont}${left ? ` · ${left.short}` : ''}`, title: [leftSentence(told, l.left), built, said && `${LAST_WORDS}: ${said.text}`].filter(Boolean).join(' ') || 'This batch stopped', done: true, building: false };
   }
   if (l.state === 'cut off') return { mark: '✗', text: 'cut off', title: 'The run was cut off while this was being built (the PC went off or the runner was closed). Start the runner to go on: it builds this again first.', done: false, building: false };
   if (l.state === 'skipped') return { mark: '–', text: `${back}skipped`, title: l.detail ? `Skipped: ${l.detail}` : 'Skipped', done: true, building: false };

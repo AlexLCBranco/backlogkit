@@ -1,7 +1,7 @@
 // BL-63: the Runner page's numbers, from RUNNER_STATUS.md. The runner reports only when a batch starts and when it
 // ends, so between two reports the bars move by the clock against the guessed minutes, never by what the session is
 // really doing. Every number that is a guess says "about" or "a guess". Pure functions (the page passes the clock).
-import { ANSWERED, CONTINUED, LATE, type RunnerStatus, type StatusLine } from '../lib/runner-status.mjs';
+import { ANSWERED, CONTINUED, LATE, toldIds, type RunnerStatus, type StatusLine } from '../lib/runner-status.mjs';
 import { buildClock, lineName, runPhase, when, type RunPhase } from './runStatus';
 import { needsYouSentence, stopSentence } from './runnerStop';
 
@@ -51,7 +51,7 @@ const fillsForSure = (k: RowKind) => k === 'built' || k === 'skipped';
 const MARKS: Partial<Record<RowKind, string>> = { built: '✓', building: '▶', stopped: '■', skipped: '–', 'cut off': '✗' };
 
 /** "calendarkit Batch S · CK-101", or "boardkit BD-9". */
-export const rowName = (l: StatusLine) => (l.entry.letter ? `${lineName(l.entry)} · ${l.entry.ids.join(', ')}` : lineName(l.entry));
+export const rowName = (l: StatusLine) => (l.entry.letter ? `${lineName(l.entry)} · ${toldIds(l).join(', ')}` : lineName(l.entry));
 
 function rowWords(s: RunnerStatus, l: StatusLine, now: Date, minutes: boolean): { words: string; fill: number; over: boolean } {
   const w = rowWordsOf(s, l, now, minutes);

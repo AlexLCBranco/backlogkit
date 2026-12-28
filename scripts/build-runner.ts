@@ -51,6 +51,9 @@
 // being built and for how long; after 15 min with no step one warning (the runner never stops a session for being
 // quiet: the session time limit still does); every 10 min RUNNER_STATUS.md is saved again with the last sign of life.
 //
+// BL-83: a Run list line is the pick of a batch (repo and letter); its IDs are a copy from when it was picked. A session is
+// told the items that batch has on main the moment it starts; RUNNER_STATUS.md says so when the two differ.
+//
 // BL-75: an answer sent during the run. A batch that stopped in this run on a question for the owner (its item's Blocked
 // note asks something) is remembered. Each time a batch ends, and once more before the run ends, main of those repos is
 // read again; when every question it stopped on is answered and the site's code says it can be built, it goes to the end of
@@ -80,7 +83,7 @@ import { SELF_REFUSAL, SELF_REPO, entryLabel, pageBatches, runEntryView } from '
 import { batchGuess } from '../src/runStatus';
 import { RUN_LIST, parseRunList, type RunList, type RunEntry } from '../lib/run-list.mjs';
 import { MAX_FILES, NOT_READY, RUNNER_CHECK, runnerCheckText, type CheckInput, type RepoState } from '../lib/runner-check.mjs';
-import { ANSWERED, CONTINUED, LATE, RUNNER_STATUS, SAVE_EVERY_MINUTES, cutOffLine, cutOffStatus, leftSentence, parseRunnerStatus, runnerStatusText, type Left, type LineState, type RunnerStatus } from '../lib/runner-status.mjs';
+import { ANSWERED, CONTINUED, LATE, RUNNER_STATUS, SAVE_EVERY_MINUTES, cutOffLine, cutOffStatus, leftSentence, parseRunnerStatus, runnerStatusText, sameIds, type Left, type LineState, type RunnerStatus } from '../lib/runner-status.mjs';
 import { LOCK, RUNNER_ENV, lockNow, queueNow, queueOf } from './full-check.mjs';
 import { runEntryKey } from '../lib/run-list.mjs';
 import { STATE_BRANCH, STATE_VERCEL_JSON } from '../lib/state-branch.mjs';
@@ -1157,7 +1160,7 @@ export async function runList(o: RunOptions & { list: RunList }): Promise<RunLis
         asked.delete(n); // once only
         back.push(n);
         const l = status.lines[n]!;
-        for (const k of ['notBuilt', 'builtIds', 'continued', 'waited', 'left'] as const) delete l[k];
+        for (const k of ['notBuilt', 'builtIds', 'continued', 'waited', 'left', 'nowIds'] as const) delete l[k];
         Object.assign(l, { state: 'waiting', detail: null, took: null, guess: batchGuess(data, { ...e, ids: v.ids }), again: true });
         log(`${label(list.entries[n]!)}: its question was answered during the run. It is built once more at the end of this run.`);
       }
@@ -1235,6 +1238,12 @@ export async function runList(o: RunOptions & { list: RunList }): Promise<RunLis
         return;
       }
       cont = isCut;
+      // BL-83: the batch changed since it was picked: it is built as it is now
+      if (sameIds(e.ids, v.ids)) delete status.lines[n]!.nowIds;
+      else {
+        Object.assign(status.lines[n]!, { nowIds: v.ids, guess: batchGuess(siteData(lists), { ...e, ids: v.ids }) });
+        log(`${name}: its items now are ${v.ids.join(', ')} (it was picked as ${e.ids.join(', ')}). It is built as it is now.`);
+      }
       mark(n, 'building', now());
       if (cont) status.lines[n]!.continued = true;
       status.lastSignAt = status.lines[n]!.detail!; // BL-66: the session starts: its first sign of life

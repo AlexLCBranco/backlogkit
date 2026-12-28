@@ -23,6 +23,8 @@ export interface StatusLine {
   guess?: number | null
   /** BL-63: a finished line's real minutes (built, stopped, skipped); null = not finished; missing = an old file. */
   took?: number | null
+  /** BL-83: the batch's items when its session started, when they are not the ones it was picked with (entry.ids); missing = the same, or not started. */
+  nowIds?: string[]
   /** BL-65: built again by the run after a cut-off. */
   continued?: boolean
   /** BL-75: it stopped on a question that was answered during the run, so it came back (once). */
@@ -42,6 +44,9 @@ export interface StatusLine {
   /** BL-78: the repo that has the full check while it waits; missing = nobody has it right now. */
   waitingFor?: string
 }
+/** BL-83: the IDs a line's session was told to build. */
+export function toldIds(l: Pick<StatusLine, 'entry' | 'nowIds'>): string[]
+export function sameIds(a: string[], b: string[]): boolean
 /** BL-80: what a stopped batch left on the PC: commits not pushed, its IDs in BUILT.md there, changed files (git status lines; more: how many are not listed). */
 export interface Left { commits: number; ids: string[]; files?: string[]; more?: number }
 export function leftBehind(entry: RunEntry, left: Left | null | undefined): { short: string; text: string; say: string } | null

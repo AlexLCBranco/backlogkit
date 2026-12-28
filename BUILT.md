@@ -4,6 +4,10 @@ Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never 
 New entries name their backlog ID (see CLAUDE.md, "Feature backlog, built list and ideas").
 Suite time: last ~5.9 min (2026-12-26) · longest ~8.8 min (2026-12-23)
 
+## 2026-12-28
+- BL-83 — The runner names a batch's items as they are now, not as they were when it was picked (v1.75.0) (took 7 min, suite 5.9 min)
+  If a batch on the Run list changed after you picked it, the runner builds it as it is now, and the Runner page says so (“BT-279 was added to this batch after you picked it.”).
+
 ## 2026-12-26
 - BL-82 — "Public vs private" page: what differs between a project's two sites, and which version each is on (v1.74.0) (took 8 min, suite 7.3 min)
   A new page “Public vs private” shows both live versions of every project with two sites (red “public is 57 versions behind” when the public one is older), three lists (only private, only public, different on each) and what is planned for just one of them; “change this” on a line saves your words as an idea in that project.

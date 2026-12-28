@@ -17,7 +17,8 @@ import { readLock } from '../scripts/build-runner';
 import { lockText as checkLockText } from '../scripts/full-check.mjs';
 import { lookAtLine, newWait } from '../scripts/build-runner';
 import { parseRunnerCheck, runnerCheckText } from '../lib/runner-check.mjs';
-import { parseRunnerStatus, scrub } from '../lib/runner-status.mjs';
+import { changedNotes } from '../src/runStatus';
+import { parseRunnerStatus, runnerStatusText, scrub } from '../lib/runner-status.mjs';
 import { claudeExec, claudeRunner, runAll, type RunnerConfig } from '../scripts/build-runner';
 import { STUB, root, stubLog, git, makeRepo, pushState, item, backlogOf, run } from './build-runner-kit';
 
@@ -258,6 +259,65 @@ describe('build runner: the run list (BL-55)', () => {
     expect(last.lines[1]).toMatchObject({ state: 'not reached' });
     expect(last.lines[1]!.notBuilt).toBeUndefined();
   }, 90_000);
+
+  it('BL-83: a batch is built with the items it has on main when it starts: one added after the pick is named and built, one taken out is not named; the status line says so only when they differ', async () => {
+    const est = '**Estimate:** build ~10 min · suite ~5 min\n';
+    const a = makeRepo('alpha', backlogOf(item('AL-1', 'Q', est), item('AL-3', 'R', est), item('AL-4', 'S', est)));
+    process.env.STUB_MODE = 'ship';
+    const texts: string[] = [];
+    const lines: string[] = [];
+    const told: string[] = [];
+    const config: RunnerConfig = { repos: [{ folder: a }], claude: [process.execPath, STUB] };
+    const real = claudeRunner(config, () => {});
+    const list = parseRunList('- alpha Batch S: AL-4\n- alpha Batch Q: AL-1\n- alpha Batch R: AL-3, AL-9\n');
+    const res = await runList({
+      config,
+      log: (l) => lines.push(l),
+      list,
+      status: (t) => texts.push(t),
+      runClaude: async (folder, prompt, ms, step, stop) => {
+        told.push(prompt);
+        if (told.length === 1) {
+          // while the first batch builds, Claude chat adds AL-2 to Batch Q
+          const other = join(root, 'alpha-chat');
+          git(root, 'clone', '-q', join(root, 'alpha-origin.git'), other);
+          const f = join(other, 'FEATURE_BACKLOG.md');
+          writeFileSync(f, readFileSync(f, 'utf8').replace(/\r\n/g, '\n').replace('### AL-3', `${item('AL-2', 'Q', est)}### AL-3`));
+          git(other, 'commit', '-qam', 'AL-2');
+          git(other, 'push', '-q', 'origin', 'main');
+          git(folder, 'pull', '-q', '--ff-only', 'origin', 'main');
+        }
+        return real(folder, prompt, ms, step, stop);
+      },
+    });
+    expect(told[1]).toContain('Batch Q: AL-1, AL-2.');
+    expect(told[2]).not.toContain('AL-9');
+    expect(res.entries.map((e) => e.outcome)).toEqual(['built', 'built', 'built']);
+    const built = git(root, '--git-dir', join(root, 'alpha-origin.git'), 'show', 'main:BUILT.md');
+    for (const id of ['AL-1', 'AL-2', 'AL-3', 'AL-4']) expect(built).toContain(`- ${id} — `);
+    const end = texts.at(-1)!;
+    expect(end).toMatch(/^- alpha Batch S: AL-4 \(guess 15 min, took \d+ min\) → built: /m);
+    expect(end).toMatch(/^- alpha Batch Q: AL-1 \(guess 25 min, took \d+ min\) \[items now: AL-1, AL-2 · picked as: AL-1\] → built: /m);
+    expect(end).toMatch(/^- alpha Batch R: AL-3, AL-9 \(guess 15 min, took \d+ min\) \[items now: AL-3 · picked as: AL-3, AL-9\] → built: /m);
+    expect(lines).toContain('alpha · Batch Q · AL-1: its items now are AL-1, AL-2 (it was picked as AL-1). It is built as it is now.');
+    const read = parseRunnerStatus(end)!;
+    expect(read.lines.map((l) => l.nowIds)).toEqual([undefined, ['AL-1', 'AL-2'], ['AL-3']]);
+    expect(changedNotes(read.lines[1]!)).toEqual(['AL-2 was added to this batch after you picked it.']);
+    expect(changedNotes(read.lines[2]!)[0]).toMatch(/^AL-9 was in this batch when you picked it, but not when the runner started it/);
+    expect(changedNotes(read.lines[0]!)).toEqual([]);
+    expect(runnerStatusText(read)).toBe(end);
+  }, 120_000);
+
+  it('BL-83: a batch with nothing left to build (moved away, or stuck) is skipped with the reason, and the repo’s next batch starts', async () => {
+    const a = makeRepo('alpha', backlogOf(item('AL-1', 'B'), item('AL-2', 'C', 'Blocked: waits for alpha AL-3\n'), item('AL-3', 'D')));
+    const { res, told } = await runL([a], '- alpha Batch A: AL-1\n- alpha Batch C: AL-2\n- alpha Batch B: AL-1\n');
+    expect(told).toHaveLength(1);
+    expect(res.entries.map((e) => [e.outcome, e.why])).toEqual([
+      ['skipped', 'It is not in “Will be built next” any more.'],
+      ['skipped', 'It is stuck: AL-2 waits for alpha AL-3 → run alpha Batch D first.'],
+      ['built', 'AL-1 v1.0.1'],
+    ]);
+  }, 60_000);
 
   it('BL-63: every line carries its guess (read when the run starts) and, once finished, the minutes it took', async () => {
     const est = (b: string, s: string) => `**Estimate:** build ${b} · suite ${s}\n`;
