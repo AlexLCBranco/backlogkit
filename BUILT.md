@@ -2,12 +2,12 @@
 
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 New entries name their backlog ID (see CLAUDE.md, "Feature backlog, built list and ideas").
-Suite time: last ~5.9 min (2026-12-26) · longest ~8.8 min (2026-12-23)
+Suite time: last ~6.7 min (2026-12-28) · longest ~8.8 min (2026-12-23)
 
 ## 2026-12-28
-- BL-84 — A runner session never asks about a blocked item in its batch (v1.76.0) (took 15 min, suite 5.9 min)
+- BL-84 — A runner session never asks about a blocked item in its batch (v1.76.0) (took 15 min, suite 6.7 min)
   When part of a batch is blocked, the runner's session builds the rest and never ends on a question; the batch counts as built, its line says “GT-144 was left out: it is stuck, so it can't be built yet.”, and that project's next batches still run.
-- BL-83 — The runner names a batch's items as they are now, not as they were when it was picked (v1.75.0) (took 7 min, suite 5.9 min)
+- BL-83 — The runner names a batch's items as they are now, not as they were when it was picked (v1.75.0) (took 7 min, suite 6.7 min)
   If a batch on the Run list changed after you picked it, the runner builds it as it is now, and the Runner page says so (“BT-279 was added to this batch after you picked it.”).
 
 ## 2026-12-26

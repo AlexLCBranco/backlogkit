@@ -2,6 +2,20 @@
 
 Claude Code's end-of-run reports, newest first (rules: CLAUDE.md, "Feature backlog, built list and ideas").
 
+## 2026-12-28 — Batch A: BL-83, BL-84
+
+**Built:** BL-83 (v1.75.0), a batch that changed after you picked it is built as it is now, and the Runner page says what changed. BL-84 (v1.76.0),
+a runner session builds what it can and never ends on a question; the batch counts as built, and its line says what was left out and why.
+**Why the two batches really stopped:** both for BL-84's reason. The runner already read the items fresh (BL-83's spec thought not): it named
+only BT-278 because BT-279 was blocked (it waits for gauntlet GT-145). The session then said, wrongly, that BT-279 was not blocked.
+**Good to know:** when every item you picked is already built, the line still counts as built, even if a new item with the same letter came
+later: batch letters are used again, so it could be a different batch. Pick it again to build it.
+**Claude Code's choices:** a batch built in part that left work on the PC still shows what is not pushed. The daily copy check now also
+compares the new rule in CLAUDE.md, which is in the 11 other repos too.
+**Tests:** 632 unit + 143 Playwright passed, 3 skipped (the live-site ones), 6.7 min; waited 6 min for rotationkit's check. While building, one
+run of the runner's tests was stopped at 10 min: the PC was at 100% with rotationkit's check.
+**Blocked / ideas added:** none. **To test by hand:** nothing.
+
 ## 2026-12-26 — The build runner's tests split in two files
 
 **Done** (no new version, nothing changes on the site): the build runner's 82 tests are in two files that run side by side, so `npm test` fits in
