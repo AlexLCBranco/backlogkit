@@ -2,9 +2,11 @@
 
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 New entries name their backlog ID (see CLAUDE.md, "Feature backlog, built list and ideas").
-Suite time: last ~6.3 min (2026-12-28) · longest ~8.8 min (2026-12-23)
+Suite time: last ~6.2 min (2026-12-28) · longest ~8.8 min (2026-12-23)
 
 ## 2026-12-28
+- Only stopped batches that really need you are counted (v1.77.1) (took 2 min, suite 6.2 min)
+  “Take off the 2 that can't be built” leaves a stopped batch on the Run list when the runner will try it again, and the Runner page says “1 batch stopped and needs you” only when it does.
 - BL-85 — A stopped label says it is from the last run and that the batch will be tried again (v1.77.0) (took 5 min, suite 6.3 min)
   A batch that stopped in a run that is over reads “Stopped in the last run (today 02:15) · the runner will try it again” in plain grey; it is orange only when it needs you, and a click opens what happened in that run.
 - BL-84 — A runner session never asks about a blocked item in its batch (v1.76.0) (took 15 min, suite 6.7 min)

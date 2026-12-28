@@ -24,6 +24,8 @@ export interface LastStop {
   asks: { id: string; question: string; card: string }[];
   /** It needs the owner (a question, or work left on the PC): the warning colour. Else the plain grey of a note. */
   warn: boolean;
+  /** A start now would build it (the label says "the runner will try it again"). */
+  again: boolean;
 }
 
 /** "today 02:15", "yesterday 02:15", else "2026-12-14 02:15" (the clock of the PC the page is open on). */
@@ -55,5 +57,5 @@ export function lastStop(data: Data, s: RunnerStatus, l: StatusLine, now = new D
     asks.length ? question : null,
     !left && !builtNow && !asks.length && batch && !batch.open.length ? STUCK_SKIPPED : null,
   ].filter(Boolean).join(' · ');
-  return { text: say(`${WAITING_ANSWER} ${asks.map((a) => a.question).join(' ')}`), short: say('waiting on your answer'), was: stopSentence(s, l), asks, warn: !!left || asks.length > 0 };
+  return { text: say(`${WAITING_ANSWER} ${asks.map((a) => a.question).join(' ')}`), short: say('waiting on your answer'), was: stopSentence(s, l), asks, warn: !!left || asks.length > 0, again: !left && builtNow };
 }

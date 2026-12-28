@@ -102,7 +102,7 @@ function rowWordsOf(s: RunnerStatus, l: StatusLine, now: Date, minutes: boolean,
 type StopWords = (l: StatusLine) => string | null;
 
 /** Everything the Runner page shows about a run, at this moment. */
-export function runProgress(s: RunnerStatus, now = new Date(), stop: StopWords = () => null): Progress {
+export function runProgress(s: RunnerStatus, now = new Date(), stop: StopWords = () => null, needs?: (l: StatusLine) => boolean): Progress {
   const phase = runPhase(s, now);
   const minutes = s.lines.some((l) => l.guess !== undefined);
   const rows: ProgressRow[] = s.lines.map((l) => ({ kind: l.state, name: rowName(l), mark: l.state === 'building' && l.waitingSince ? '⧗' : (MARKS[l.state] ?? ''), inLine: l.state === 'building' && !!l.waitingSince, ...rowWords(s, l, now, minutes, stop) }));
@@ -143,5 +143,5 @@ export function runProgress(s: RunnerStatus, now = new Date(), stop: StopWords =
     const at = s.lines.find((l) => l.state === 'stopped') ?? s.lines.find((l) => l.state === 'not reached');
     if (at) stoppedText = at.state === 'stopped' ? `The run stopped at ${lineName(at.entry)}.` : `The run ended before ${lineName(at.entry)}.`;
   }
-  return { phase, mode: minutes ? 'minutes' : 'count', done, total, fill, percent, barText, leftText, stoppedText, needsYou: needsYouSentence(s), rows };
+  return { phase, mode: minutes ? 'minutes' : 'count', done, total, fill, percent, barText, leftText, stoppedText, needsYou: needsYouSentence(s, needs), rows };
 }

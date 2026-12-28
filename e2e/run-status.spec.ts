@@ -60,7 +60,7 @@ test.describe('The runner’s run in the Run list box (BL-62)', () => {
     await expect(row(page, 2).getByTestId('run-remove')).toBeEnabled();
   });
 
-  test('BL-81: while running, a repo’s ✕ leaves the lines the runner holds; after the run a stopped line counts as one that can’t be built', async ({ page }) => {
+  test('BL-81: while running, a repo’s ✕ leaves the lines the runner holds; after the run a stopped line the runner tries again stays', async ({ page }) => {
     const sent: { lines: string[]; note: string }[] = [];
     let status = running();
     await site(page, () => ({ 'RUNNER_STATUS.md': runnerStatusText(status) }));
@@ -79,10 +79,8 @@ test.describe('The runner’s run in the Run list box (BL-62)', () => {
     await expect(box(page).getByTestId('run-taken-off')).toHaveCount(0); // it was not saved
     status = { ...status, state: 'ended', endedAt: ago(1), lines: [status.lines[0]!, { ...status.lines[1]!, state: 'stopped', detail: 'No.' }, status.lines[2]!] };
     await page.reload();
-    await expect(box(page).getByTestId('run-cant')).toHaveText("Take off the 1 that can't be built");
-    await box(page).getByTestId('run-cant').click();
-    await expect.poll(() => sent.length).toBe(2);
-    expect(sent[1]!.lines).toEqual(['- alpha Batch A: AL-1, AL-2', '- alpha AL-5']);
+    await expect(box(page).getByTestId('run-mark').filter({ hasText: 'the runner will try it again' })).toHaveCount(1);
+    await expect(box(page).getByTestId('run-cant')).toHaveCount(0); // it can be built: nothing to take off
   });
 
   test('no word for longer than the session limit + 10 min: says so, and the Start button comes back', async ({ page }) => {
@@ -155,6 +153,9 @@ test.describe('The runner’s run in the Run list box (BL-62)', () => {
       '■ Stopped in the last run (yesterday 23:00) · the runner will try it again',
       '■ Stopped in the last run (yesterday 23:00) · Waiting on your answer: big or small?',
     ]);
+    // only gamma's batch waits on the owner: the button takes that one, not the ones that are tried again or stuck
+    await expect(box(page).getByTestId('run-cant')).toHaveText("Take off the 1 that can't be built");
+    await expect(box(page).getByTestId('run-cant')).toHaveAttribute('title', 'Built already, not in the plan any more, or stopped and waiting for you: gamma · Batch A · GA-1');
     const colour = (n: number) => marks.nth(n).evaluate((el) => getComputedStyle(el).color);
     expect(await colour(1)).toBe('rgb(139, 147, 163)'); // --muted
     expect(await colour(2)).toBe('rgb(232, 176, 75)'); // --warn

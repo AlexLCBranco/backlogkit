@@ -26,6 +26,7 @@ describe('BL-85: the label of an old stop', () => {
       was: 'This batch stopped · the run ended here',
       asks: [],
       warn: false,
+      again: true,
     });
     expect((await label([LA], run([A, { ...A, entry: { repo: 'beta', letter: 'A', ids: ['BE-1'] }, state: 'built', detail: '1.0.0' }])))!.was).toBe('This batch stopped · the runner went on to the next one');
   });

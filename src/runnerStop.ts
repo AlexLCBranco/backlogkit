@@ -83,9 +83,9 @@ export function stopNeeds(data: Pick<Data, 'projects'>, l: StatusLine): StopNeed
   });
 }
 
-/** Point 5: "1 batch stopped and needs you: footykit Batch M", or null when none stopped. */
-export function needsYouSentence(s: RunnerStatus): string | null {
-  const stopped = s.lines.filter((l) => l.state === 'stopped');
+/** Point 5: "1 batch stopped and needs you: footykit Batch M", or null when none did. `needs`: does this stopped line need the owner? */
+export function needsYouSentence(s: RunnerStatus, needs: (l: StatusLine) => boolean = () => true): string | null {
+  const stopped = s.lines.filter((l) => l.state === 'stopped' && needs(l));
   if (!stopped.length) return null;
   const n = stopped.length;
   return `${n} ${n === 1 ? 'batch' : 'batches'} stopped and ${n === 1 ? 'needs' : 'need'} you: ${stopped.map((l) => lineName(l.entry)).join(', ')}`;

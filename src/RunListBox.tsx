@@ -191,7 +191,11 @@ export function RunListBox() {
     // a built line leaves the list with any save, so it does not "stay"
     return { ...g, free, stay: g.items.filter((v) => lockedBy(v.entry) && v.state !== 'built').length };
   });
-  const stopped = new Set(views.filter((v) => markOf(v.entry)?.mark === '■').map((v) => v.key));
+  // An old stop counts only when it needs the owner before it can be built: one the runner tries again stays on the list.
+  const stopped = new Set(views.filter((v) => {
+    const last = stopOf(v.entry)?.last;
+    return last ? last.warn && !last.again : markOf(v.entry)?.mark === '■';
+  }).map((v) => v.key));
   const cant = cantBeBuilt(views, stopped).filter((v) => !lockedBy(v.entry));
   const keysOf = (vs: RunEntryView[]) => new Set(vs.map((v) => v.key));
   const more = addAll(data, list, sort);
@@ -226,7 +230,7 @@ export function RunListBox() {
               Clear
             </button>
             {cant.length > 0 && (
-              <button type="button" className="move" data-testid="run-cant" disabled={busy} title={`Built already, not in the plan any more, or stopped in the last run: ${cant.map((v) => v.label).join('; ')}`} onClick={() => void takeOff(keysOf(cant), cantOffSentence(cant.length))}>
+              <button type="button" className="move" data-testid="run-cant" disabled={busy} title={`Built already, not in the plan any more, or stopped and waiting for you: ${cant.map((v) => v.label).join('; ')}`} onClick={() => void takeOff(keysOf(cant), cantOffSentence(cant.length))}>
                 Take off the {cant.length} that can't be built
               </button>
             )}

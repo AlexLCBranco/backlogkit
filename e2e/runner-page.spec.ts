@@ -164,6 +164,7 @@ test.describe('The Runner page (BL-63)', () => {
     await expect(page.getByTestId('runner-said')).toHaveText('Last run ended 02:20: 1 built, 1 stopped (alpha Batch B), 1 not reached. Last report 02:20.');
     await expect(page.getByTestId('runner-bar-text')).toHaveText('1 of 3 batches done · about 31%'); // 45 / 145
     await expect(page.getByTestId('runner-stopped')).toHaveText('The run stopped at alpha Batch B.');
+    await expect(page.getByTestId('runner-needs-you')).toHaveText('1 batch stopped and needs you: alpha Batch B'); // it asks something
     await expect(page.getByTestId('runner-left')).toHaveCount(0);
     await expect(words(page).nth(1)).toHaveText('Stopped in the last run (today 02:20) · the runner will try it again · Waiting on your answer: which colour should it be? · took 20 min (guess was 60)');
     // BL-67: the last words are in a fold, closed by default; an old file names no built / not built IDs
@@ -214,6 +215,7 @@ test.describe('The Runner page (BL-63)', () => {
     await page.goto('/#/run');
     await expect(words(page)).toHaveText('Stopped in the last run (today 02:20) · the runner will try it again · took 37 min (guess was 45)');
     expect(await words(page).evaluate((el) => getComputedStyle(el).color)).toBe('rgb(139, 147, 163)'); // --muted
+    await expect(page.getByTestId('runner-needs-you')).toHaveCount(0); // it does not need the owner
     await page.getByText('What happened in that run').click(); // no last words: the fold still says what happened
     await expect(page.getByTestId('runner-stop-was')).toHaveText('This batch stopped · the run ended here');
     await expect(page.getByTestId('runner-stop-was')).toBeVisible();

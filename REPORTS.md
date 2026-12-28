@@ -2,6 +2,14 @@
 
 Claude Code's end-of-run reports, newest first (rules: CLAUDE.md, "Feature backlog, built list and ideas").
 
+## 2026-12-28 — Only stopped batches that really need you are counted
+
+**Done** (v1.77.1), the two places BL-85's report named: "Take off the 2 that can't be built" leaves a stopped batch on the list when the runner
+will try it again, and the Runner page says "1 batch stopped and needs you" only for one that asks you something or left work on the PC.
+**Good to know:** a stopped batch that is only stuck (it waits for other items) also stays on the list, like every stuck line.
+**Tests:** 640 unit + 145 Playwright passed, 3 skipped (the live-site ones), 6.2 min. The three changed tests fail on the old code.
+**Blocked / ideas added:** none. **To test by hand:** nothing.
+
 ## 2026-12-28 — Batch A: BL-85
 
 **Built** (v1.77.0): BL-85. When the run is over, a stopped batch on the Run list reads "Stopped in the last run (today 02:15) · the runner will

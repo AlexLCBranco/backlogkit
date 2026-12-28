@@ -206,7 +206,7 @@ export const addEntries = (list: RunEntry[], entries: RunEntry[]) => entries.red
 
 /**
  * The lines "Take off the 2 that can't be built" takes: built, gone from "Will be built next", or stopped in the
- * runner's last run (`stopped`). A stuck line stays: it is built as soon as what it waits for is there.
+ * runner's last run and waiting for the owner (`stopped`). A stuck line stays: it is built as soon as what it waits for is there.
  */
 export const cantBeBuilt = (views: RunEntryView[], stopped: ReadonlySet<string>) => views.filter((v) => v.state === 'built' || v.state === 'gone' || stopped.has(v.key));
 

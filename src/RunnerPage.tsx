@@ -142,7 +142,9 @@ export function RunnerPage({ data, now: fixed }: { data: Data; now?: Date }) {
       </section>
     );
   const lasts = new Map(status.lines.map((l) => [l, lastStop(data, status, l, now)])); // BL-85
-  const p = runProgress(status, now, (l) => lasts.get(l)?.[stopNeeds(data, l).some((n) => n.question) ? 'short' : 'text'] ?? null);
+  // an old stop that the runner simply tries again does not need the owner
+  const needs = (l: StatusLine) => lasts.get(l)?.warn ?? true;
+  const p = runProgress(status, now, (l) => lasts.get(l)?.[stopNeeds(data, l).some((n) => n.question) ? 'short' : 'text'] ?? null, needs);
   const said = p.phase === 'running' ? runningSentence(status, now) : p.phase === 'cut off' ? cutOffSentence(status, now) : p.phase === 'stale' ? `${staleSentence(status, now)} Last report ${when(status.updatedAt, now)}.` : `${endedSentence(status, now)} Last report ${when(status.updatedAt, now)}.`;
   const rowKey = (n: number) => `${status.startedAt}:${n}`; // a new run starts with every panel closed
   const overAny = p.rows.some((r) => r.over);
@@ -174,7 +176,7 @@ export function RunnerPage({ data, now: fixed }: { data: Data; now?: Date }) {
         {p.needsYou && (
           <p className="runner-needs-you" data-testid="runner-needs-you">
             {p.needsYou.split(': ')[0]}:{' '}
-            {status.lines.map((l, n) => ({ l, n })).filter(({ l }) => l.state === 'stopped').map(({ l, n }, k) => (
+            {status.lines.map((l, n) => ({ l, n })).filter(({ l }) => l.state === 'stopped' && needs(l)).map(({ l, n }, k) => (
               <span key={n}>
                 {k > 0 && ', '}
                 <a
