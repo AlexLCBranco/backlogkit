@@ -2,6 +2,18 @@
 
 Claude Code's end-of-run reports, newest first (rules: CLAUDE.md, "Feature backlog, built list and ideas").
 
+## 2026-12-28 — Batch A: BL-85
+
+**Built** (v1.77.0): BL-85. When the run is over, a stopped batch on the Run list reads "Stopped in the last run (today 02:15) · the runner will
+try it again" in grey, on the Run list and the Runner page. "This batch stopped · the run ended here" is in the fold, with the last words.
+**Claude Code's choices, not in the spec:** the Run list had no such fold, so a click on the label opens one. An "Answer it" button stands next to a
+question. A batch with one item that asks and one that can be built says both, in orange. When the run left work on the PC that is not pushed,
+the label says that instead of "will try it again". A run that was cut off keeps its old label.
+**Still says the old thing (not in BL-85):** "Take off the 2 that can't be built" also takes stopped batches the runner will try again, and the
+Runner page still says "1 batch stopped and needs you" for them.
+**Tests:** 640 unit + 145 Playwright passed, 3 skipped (the live-site ones), 6.3 min.
+**Blocked / ideas added:** none. **To test by hand:** nothing.
+
 ## 2026-12-28 — Batch A: BL-83, BL-84
 
 **Built:** BL-83 (v1.75.0), a batch that changed after you picked it is built as it is now, and the Runner page says what changed. BL-84 (v1.76.0),
