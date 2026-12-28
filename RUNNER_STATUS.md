@@ -6,15 +6,15 @@ Names, IDs, versions and times only.
 
 Run: running
 Started: 2026-12-28T15:39:41.715Z
-Updated: 2026-12-28T17:50:30.914Z
+Updated: 2026-12-28T17:55:31.091Z
 Ended: -
 Session time limit: 180 min
 Saved every: 10 min while a batch builds
-Last sign of life: 2026-12-28T17:50:27.496Z
-Full check: gauntlet since 2026-12-28T17:10:25.988Z
+Last sign of life: 2026-12-28T17:55:28.692Z
+Full check: rotationkit since 2026-12-28T17:55:17.079Z
 
 - bettracker Batch Q: BT-278 (guess 27 min, took 23 min) [left out: BT-279, blocked] → built: 0.328.0
-- gauntlet Batch H: GT-143 (guess 110 min) [items now: GT-143, GT-144 · picked as: GT-143] → building: 2026-12-28T16:02:48.971Z
+- gauntlet Batch H: GT-143 (guess 110 min) [items now: GT-143, GT-144 · picked as: GT-143] [full check: waiting since 2026-12-28T17:55:25.961Z; rotationkit has it] → building: 2026-12-28T16:02:48.971Z
 - gauntlet Batch I: GT-145 (guess 126 min) → waiting
 - bettracker Batch A: BT-272, BT-273 (guess 53 min) → waiting
 - gauntlet Batch G: GT-142 (guess 33 min) → waiting
