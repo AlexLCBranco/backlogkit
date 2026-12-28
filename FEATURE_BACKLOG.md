@@ -9,6 +9,31 @@ results in one line). Everything automatable is tested automatically; no manual 
 
 ## Ready
 
+### BL-83 — The runner names a batch's items as they are now, not as they were when it was picked
+**In short:** A batch on the Run list that gained an item later is built whole, and no longer stops the run with a question.
+**Batch:** A
+**Why (owner, 2026-12-28, picture of the Run list: "bettracker · Batch Q · BT-278 — This batch stopped · the runner went on to the next one" and "gauntlet · Batch H · GT-143 — This batch stopped · the run ended here"):** "why did these 2 batches stop". What happened (RUNNER_STATUS.md, run of 2026-12-28 00:12Z): `RUN_LIST.md` said `bettracker Batch Q: BT-278`, but bettracker's backlog had BT-278 and BT-279 under Ready with `**Batch:** Q`. The session did what BL-36's sentence tells it ("if you read different items on main, build nothing and tell me the difference"), nobody was there to answer, 0 min, nothing built. The IDs on a Run list line are a copy made when the batch was picked; they go out of date when an item is added to that batch from Claude chat. Owner's rule of 2026-12-22: the runner must not stop for questions.
+**What:**
+1. When the runner is about to start a batch, it reads that repo's `FEATURE_BACKLOG.md` on main as it is at that moment and takes the batch's items from there: every item under Ready with that batch letter that has no `Blocked:` line. Those IDs go in the message to the session, not the IDs written on the Run list line.
+2. The Run list line stays the pick of a batch (repo + letter). The site shows the batch's items as the backlog has them now, and rewrites the line's IDs in `RUN_LIST.md` on the next save, so the file and the page never show an old set.
+3. `RUNNER_STATUS.md` says when the set changed since it was picked, in the batch's line: `[items now: BT-278, BT-279 · picked as: BT-278]`. The Runner page shows it in plain words ("BT-279 was added to this batch after you picked it").
+4. A batch that has no buildable item left at that moment (all built, moved or blocked) is skipped with that reason and the run goes on; it is not a stop.
+5. The copy buttons for a person (BL-36) keep their sentence as it is.
+**Tests (automatic, stand-in claude, throwaway repos):** a batch picked with one item that has two on main at start → the message names both and both are built; an item removed from the batch after the pick → not named; batch with nothing buildable → skipped, next batch starts; status line carries the "items now / picked as" note only when they differ; the site rewrites the line's IDs on save.
+**Estimate:** build ~45 min · suite ~5 min
+
+### BL-84 — A runner session never asks about a blocked item in its batch
+**In short:** When part of a batch is blocked, the session builds the rest and says so in its report, without stopping to ask.
+**Batch:** A
+**Why (owner, 2026-12-28, same picture and question as BL-83):** gauntlet Batch H was picked as GT-143; the backlog also has GT-144 in Batch H, blocked. The session saw both lists agreed on what could be built (only GT-143) and still asked "Should I build GT-143 now and leave…", 1 min, nothing built, and gauntlet Batch I (GT-145) was never reached.
+**What:**
+1. The runner's message to a session says it in so many words: the IDs named are the whole job; items of the same batch with a `Blocked:` line are left out on purpose and are not a difference; nobody will answer a question, so never end on one.
+2. If the session still finds a real difference (a named ID is not under Ready on main, or is blocked), it builds the named items that are buildable, leaves the others, and lists what it left and why at the end of its report. It builds nothing only when none of the named items is buildable.
+3. The runner keeps that list in the batch's line of `RUNNER_STATUS.md` (`[left out: GT-144, blocked]`) and counts the batch as built, not stopped, when at least one named item shipped. A repo's later batches are then still reached.
+4. Same wording added to the "Batches" section of CLAUDE.md, marked as the runner's case, and copied to every repo with the usual copy check.
+**Tests (automatic, stand-in claude, throwaway repos):** the message contains the three statements; batch with one buildable and one blocked item → built, status line has `left out`, the repo's next batch starts; batch whose only named item is blocked → not built, reason shown, run goes on to the next repo's batch.
+**Estimate:** build ~35 min · suite ~5 min
+
 ## Held (needs the owner's "go"; never built from "build the backlog")
 
 ### BL-56 — BacklogKit shows what the build runner's last run did
