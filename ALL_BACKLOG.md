@@ -6,6 +6,34 @@ Planned items only, by repo.
 
 ## backlogkit
 
+### Ready
+
+#### BL-86 — "Copy: build every batch" for one repo
+**In short:** A repo's box gets a second copy button whose message makes one Claude Code chat build that repo's waiting batches one after another, each in a fresh helper with a clean memory.
+**Batch:** A
+**Why (owner, 2026-12-28):** "on backlogkit when i copy a build the backlog i should get the option of copying the backlog and on that message it sets up the repo to build each new batch on a new chat once the previous one finishes".
+**What:**
+1. What is true first, in plain words on the button's hover: a Claude Code chat cannot open another chat. What it can do is start a helper (a sub-agent) that has its own clean memory, which is what a new chat is for. So the copied message makes the chat a foreman that builds nothing itself.
+2. Where: next to "Copy" on a repo in "Will be built next" (`src/batches.ts`, `CopyMessage`). "Copy: build every batch" copies a message that names every batch waiting and not blocked in that repo, in order, with every ID (the BL-36 rule): "Build these batches one after another: Batch A: BT-272, BT-273. Batch Q: BT-278. For each one start a fresh sub-agent that builds exactly that batch by this repo's rules (its own full check, one push, its report) and wait for it. Build nothing yourself. After each one, read its report. Stop the chain at the first batch that was stopped, failed its check or built nothing, and tell me which and why. If main shows different batches or items than these, build nothing and tell me the difference."
+3. The "Batches" section of CLAUDE.md, the same text in every repo, gets one rule for this message: one batch per sub-agent, the foreman keeps only each report's ten lines, a `Blocked:` question is never answered by the foreman, and the chain's lines of BL-87 are written.
+4. Before shipping, try it once on a throwaway repo with two tiny batches: a sub-agent must be able to run the full check and push. If it cannot, build nothing more, leave this item with a `Blocked:` line saying exactly what failed.
+5. The build runner stays as it is; this is for when he is at the PC and wants one repo emptied from the desktop app.
+**Chosen in Claude chat, not yet confirmed by the owner:** sub-agents as the "new chat" (the only way one pasted message can do it).
+**Tests:** unit: the message for a repo with a blocked batch in the middle (left out, named as left out). e2e: the button copies it; a repo with one waiting batch has no second button.
+**Estimate:** build ~60 min · suite ~5 min
+
+#### BL-87 — See how far a chain of batches got
+**In short:** While a repo builds batch after batch, its box shows a line like "Chain: A built · Q built · R is next · S waiting".
+**Batch:** A
+**Why (owner, 2026-12-28):** "when i ask a repo to keep building the next batch on backlogkit for that project each on a new session whats the best way of tracking that progress like which batches are done".
+**What:**
+1. Each batch already ends with one push that moves its items to `BUILT.md` and adds `## <date> — Batch A: <IDs>` to `REPORTS.md`, which the site reads. The chain adds two lines to `REPORTS.md`, written by the foreman of BL-86: at the start `## <date> — Chain started: Batch A, Batch Q, Batch R` and at the end `## <date> — Chain ended: built A, Q · stopped at R: <why in one sentence>` (or "built all 3"). `REPORTS.md` is a list file, so these pushes deploy nothing.
+2. The site: on that repo's box in "Will be built next" and on the Runner page, one strip, a piece per batch of the chain: "built 12:40" (green, opens its report), "is next" (the first one with no report yet), "waiting", "stopped: <why>" (red, with the button that copies the message to go on from there).
+3. Said plainly under it, as everywhere on this site: "This is the last thing the chat reported. The site cannot see whether it is still working." A chain with no new line for 3 hours says "No word since 14:10".
+4. The build runner's runs show in the same strip from their own status, so there is one way to read progress, whoever is building.
+**Tests:** unit: the strip from fixtures of `REPORTS.md` (started; two built; stopped; ended; nothing for 3 hours). e2e: a repo with a chain shows the strip and a stopped piece has its copy button.
+**Estimate:** build ~60 min · suite ~5 min
+
 ### Held (needs the owner's "go"; never built from "build the backlog")
 
 #### BL-56 — BacklogKit shows what the build runner's last run did
@@ -22,130 +50,9 @@ Tests (automatic): the runner writes the file's lines for built, skipped, stoppe
 
 ### Ready
 
-#### BT-263 — A ladder links to its board and to its SelfChat talk
-**In short:** Every ladder has two buttons side by side, "Board" and "Chat": one opens its board on the whiteboard, the other its messages in SelfChat.
-**Batch:** K
-**Why (owner, 2026-12-26, in Claude chat, with a picture of his "ladders" chat in SelfChat):** "also figure out a way of linking ladders and the ladder boards and the ladder selchat thing".
-**Owner, 2026-12-26, on this plan:** "the board is the main thing"; "the selchat part is just to complement the board for me to ramble on stuff live". So: the Board button is the main one (first, with the border of a main button); "Chat" is the smaller one after it, for rambling while the games are on.
-**What:**
-1. The ladder's id is the one key for all three places. Board: `ladderBoardUrl` (BT-245, gauntlet GT-137). Chat: `SELFCHAT_URL?ramble=ladder:<ladder id>` (selfchat SC-60 opens it).
-2. A "Chat" button beside the "Board" button, wherever that one is (`src/components/LadderBoardLink.tsx`): the ladder's row, the Ladders page, its finished line. Never in the betkit's `Card`.
-3. `GET /api/ramble?date=` (BT-105) also lists the ladders alive and the ones that ended that app day: `ladders: [{ id, name, status, rung, board }]`, name as the Ladders page writes it; no money, as that feed's rule says. SelfChat reads it for its ladder chips.
-4. `GET /api/ladders?id=` (BT-147) adds `chat`, the same address, so the whiteboard's ladder board can show the link (gauntlet GT-142).
-**Tests:** unit: the feed's `ladders` for an alive, a dead-today and an older ladder; the address. e2e: the Chat button is beside Board with the right address.
-**Estimate:** build ~50 min · suite ~3 min
-
-#### BT-264 — "Cancel ladder": undo a ladder that never really got going
-**In short:** A ladder with no bet placed on it yet, or whose first bet was cashed out about even, gets a "Cancel ladder" button that puts everything back as plain bets.
-**Batch:** L
-**Why (owner, 2026-12-26, in Claude chat):** "and what happens if i wanted to cancel this ladder"; "what would happen if i deleted the ladder would this morant bet also be deleted"; "i should be able to cancel a ladder that doesnt have a shot logged or if i get an even cash out in that first bet shit like that".
-**What:**
-1. Today (run on a local copy, v0.299.0, and read in the code): the only ways out are "Take" (ends it as cashed) and "Delete ladder", which deletes every bet of the ladder, also the won bet it was started from, because that bet is rung 1.
-2. "Cancel ladder" is offered, in the ladder's menu and beside "Take" on the Ladders page, only in these two cases:
-   - no bet has been placed for the ladder since it was started: it is still waiting for its first bet, or it was started from a won bet and has no rung after that one;
-   - the first bet placed for the ladder ended in a cash-out that is "Even" or "Even-ish" (the rule of BT-125 / BT-161, within 20% of its stake), and nothing was placed after it.
-   Once a rung placed for the ladder has won or lost, there is no Cancel: the ladder is real.
-3. What Cancel does, in one undo step: the ladder is gone as a ladder. Its bets stay, as plain bets: the won bet it started from is a plain won bet again, in every count as before the ladder; the cashed-out bet is a plain cash-out bet with the stake it had. Nothing is deleted. The ladder is in no record of the Ladders page (not won, lost or cashed).
-4. A ladder that came from a double dutch's win, a PP or a rollover: the win is free again and its "Ladder ready" line comes back. One started from "Any amount": the amount goes back as money never put in. Money added to it (BT-180) becomes a waiting line again, as when a ladder ends.
-5. "Delete ladder" stays, and its question now names what it deletes in words: "This also deletes the won bet it started from (Morant 4 4q pts)."
-6. The cancel leaves a trace, so he always knows where money (or missing money) came from (owner, 2026-12-26: "just make sure to log the evenish somewhere somehow so i know where the money or absense of money came from"):
-   - every bet that was in the cancelled ladder keeps a small chip "Cancelled ladder" (kept on the bet, like `source`: it only links, no total reads it). Its hover and the bet's panel at the right say the whole story in one line, with the real amounts: "Was a ladder started from Morant 4 4q pts (won, paid R$ 2.020,00). Its first bet was cashed out Even-ish: R$ 2.020,00 in, R$ 1.800,00 back, -R$ 220,00. Cancelled 26/12/2026." A click on a name opens that bet.
-   - the cashed-out bet keeps its "Even" / "Even-ish" word and its own +/- as today, so the -R$ 220,00 (or the +) is on its row and in the day's net, never hidden.
-   - the Ladders page gets one quiet line under its record: "Cancelled: 1" that opens a list of them (date, what it started from, how it ended, the money in and back). Cancelled ladders are in no other figure there.
-   - "Cancelled ladder" is a filter word in the Bets search.
-7. No total may move by a cent other than through the bets' own results: a test adds up every figure before the ladder and after the cancel and they must be the same.
-**Tests:** unit: who is offered Cancel (waiting; from a win with no rung 2; first bet cashed at 100%, at 85%, at 70% → not offered; rung 2 lost → not offered); the bets and totals after a cancel equal those before the ladder. e2e: start from a win → Cancel → the bet is a plain Won row and the Ladders page has no ladder; Ctrl+Z brings the ladder back.
-**Estimate:** build ~75 min · suite ~4 min
-
-A batch from the owner (2026-12-27, Claude chat, 23 numbered notes with pictures of the live app). His words are in quotes. Pictures are not in the repo: what they showed is written in each item.
-
-#### BT-265 — "Copy from a bet…" fills the next empty leg, never a filled one
-**In short:** In a bet with several legs, a copied bet goes into the first empty leg (or a new one), and the legs already typed stay as they are.
-**Batch:** M
-**Why (owner, 2026-12-27, in Claude chat, picture of "Rung 3" with leg 1 "Chelsea G" filled and leg 2 empty):** "the copy from a bet should add on the next empty split its currently always changing the first split".
-**What:**
-1. Where: `src/components/CopyFromBet.tsx`, `src/lib/copyBet.ts`, in every form that has legs and the button (a ladder's rung, "add a leg", the bet form).
-2. A copy goes into the first leg with nothing typed in Game, Market, Selection and Odds. No such leg: a new leg is added at the end and takes it. A leg with anything typed is never changed by a copy.
-3. A copied bet with several legs fills that many legs in order, empty ones first, then new ones.
-4. The "Copied from …" line names every bet copied into this form, one after the other, each with its own "Delete the original on save" tick.
-5. Total odds are worked out again after each copy.
-**Tests:** unit: copy with leg 1 filled and leg 2 empty → leg 2; with no empty leg → a third leg; a 2-leg copy into one empty leg → that leg and a new one. e2e: the picture's case.
-**Estimate:** build ~35 min · suite ~3 min
-
-#### BT-266 — "Bet text" writes itself from the legs
-**In short:** With legs typed, the Bet text box fills itself ("Chelsea G + Rockets ML + Grizzlies ML") and follows the legs until you type in it yourself.
-**Batch:** M
-**Why (owner, 2026-12-27, picture of a 3-leg combination with the Bet text box empty):** "i feel like the bet text should be automatic or at least be pre made automatically based on the selections".
-**What:**
-1. In the bet form (new and edit), when at least one leg has a Selection, Bet text is the legs' selections joined with " + ", in leg order, and changes as the legs change.
-2. Once he types in the box, his words stay and the legs no longer change them. Emptying the box brings the automatic text back.
-3. The "@2h" / "@4q" / "@more …" endings (BT-94) keep working on a text he types; the automatic text never adds one (BT-267 sets the part from the legs).
-4. A bet with no legs: nothing changes.
-**Tests:** unit: the joined text for 1, 2, 3 legs and with an empty leg between; typed text is kept; emptied box → automatic again. e2e: type three legs, the box says the three.
-**Estimate:** build ~25 min · suite ~2 min
-
-#### BT-267 — The whole bet's "Part of game" comes from its legs
-**In short:** In a bet with legs, the Part of game row under Bet text is set by the legs' own chips instead of being picked a second time.
-**Batch:** M
-**Why (owner, 2026-12-27, picture of 3 legs each on "Full game" and a second Part of game row for the whole bet):** "AND THE PART OF THE GAME FOR THE FUILL BET SHOULD BE BASD ON THE SPLIT SELECTIONS".
-**What:**
-1. A bet with legs: every leg has the same part → the bet's part is that one, shown picked and not clickable, with the small words "from the legs". Legs with different parts → the row says "Mixed: 4Q · Full game" (each part once, in leg order) and no chip is picked.
-2. Changing a leg's chip changes the row at once. The bet-level OT chip follows the legs the same way.
-3. Read first how Analytics' "Part of game" counts a bet with legs today, and keep its numbers the same for bets whose legs already agree with the bet; for a "Mixed" bet each leg counts under its own part and the bet under none. Say in the report what was found.
-4. Old bets with legs whose bet-level part differs from all its legs: listed in Analytics › Part of game › "Fix old bets" (BT-254's list) with one button "Use the legs' part".
-5. A bet with no legs: the row works as today.
-**Tests:** unit: same parts, different parts, one leg, a change of one leg; the Analytics count of a mixed bet. e2e: set leg 2 to 4Q, the row says "Mixed".
-**Estimate:** build ~45 min · suite ~3 min
-
-#### BT-268 — Every date box has a "‹" and a "›" for the day before and after
-**In short:** Beside each date box there are two small arrows: one click moves the date one day back or forward.
-**Batch:** M
-**Why (owner, 2026-12-27, picture of a date box "26/12/2026"):** "whenever theres a calendar on bettracker there should be arrows next to the box where i can click one and it switches to the previous or next day cause a lot of times im planniung bets for the next day".
-**What:**
-1. One shared date box used everywhere the app has one: Placed date and Game date in the bet form, the dutch form (Betting tool), a ladder's rung form, planned bets, skipped bets, missions, any date filter. Find them all (`type="date"` and the app's own date inputs) and say the list in the report.
-2. "‹" left of the box and "›" right of it, the height of the box, each with a hover title ("Day before", "Day after"). A click changes the date by one day; an empty box starts from the app's today. Typing and the calendar pop-up work as today.
-3. The boxes keep their place in the form's grid: no row gets taller and no column moves (the owner's rule on alignment).
-**Tests:** unit: one day back over a month and a year end. e2e: Game date › twice → two days later, in the bet form and in the dutch form.
-**Estimate:** build ~40 min · suite ~3 min
-
-#### BT-269 — Bets table: a ladder shows only the rung in play
-**In short:** On Today, All, Open and Settled a ladder is one head line and the rung being played (or the one it ended on); the earlier rungs open with a click.
-**Batch:** N
-**Why (owner, 2026-12-27, picture of "Ladder ×3" on the All tab with rungs 1, 2 and 3 and all their splits open):** "I DONT THINK LADDERS SHOULD APPEAR WITH THEIR FULL SPLITS SHOWING HERE EITHER MAKE IT LIKE JUST THE PENDING OR TO BE PLAYED RUNG CAUSE ITS WAY TOO BIG SOMETIMES IF I WANT A MORE DETAILED VIEW WITH EVERYTHING ILL GO TO THE LADDERS TAB".
-**What:**
-1. In the bets table a ladder shows: its head line (as today: name, rung chip, the picks, the money line, "Started from", the + buttons) and under it only the rung that is pending, or planned next when none is placed. A finished ladder (lost, taken, won): only its last rung.
-2. The rungs before it are one thin line: "2 rungs won ›" (or "3 rungs before ›"); a click opens them as today, a second click closes them. Open or closed is kept per ladder as the other folds are (`src/components/useFolds.ts`, BT-168).
-3. The shown rung keeps its own legs or splits open as today (they are what he is waiting on), and "Hide legs" still hides them.
-4. The Ladders page shows everything as today. The head line gets a small "All rungs ↗" link to the ladder there, if it has none.
-5. A search, a filter or a link that lands on a bet inside a folded rung opens that rung.
-**Tests:** unit: which rung is shown for a ladder that is pending, planned, lost, taken. e2e: a 3-rung ladder shows 1 rung and "2 rungs won ›"; the click opens them; a link to a rung-1 bet opens rung 1.
-**Estimate:** build ~60 min · suite ~4 min
-
-#### BT-270 — No progress bar on a bet with one leg
-**In short:** The green or red bar and "1 of 1 leg done" are gone from bets and splits that have only one leg.
-**Batch:** N
-**Why (owner, 2026-12-27, picture of "Rung 1 Morant 4 4q pts" with a full bar and "1 of 1 leg done"):** "completion bars for 1of1 situations makes no sense".
-**What:**
-1. A bet, a rung, a dutch's split with exactly one leg: no bar and no "n of n legs done" words, pending or settled. Its result is already said by the pill at the right.
-2. Two or more legs: the bar as today.
-3. The row's height without the bar is the height of a plain single bet's row, so rows stay aligned.
-**Tests:** unit: the rule for 1, 2 legs and a split. e2e: the picture's row has no bar; a 3-leg combination has one.
-**Estimate:** build ~20 min · suite ~2 min
-
-#### BT-271 — A pending bet says its game's day beside the start time
-**In short:** A row that today says only "17:30" says "Sun 27 Dec · 17:30".
-**Batch:** N
-**Why (owner, 2026-12-27, picture of a settled row "game 20 Dec · started 21:00" above a pending "Rockets ML … 17:30"):** "i should be able to see the date of the game next to the start time".
-**What:**
-1. Every bet, leg and split row that shows a start time shows the game's day before it, in the app's short form ("Sun 27 Dec · 17:30"), also when the game is today. The day is the game's app day (BT-277).
-2. A row with a game date and no known start time: the day alone.
-3. The same in the day cards, the Tonight panel's bet pop-up (BT-272) and the bet's panel at the right.
-**Tests:** unit: the words for today, tomorrow, a game after midnight. e2e: the picture's row.
-**Estimate:** build ~25 min · suite ~2 min
-
 #### BT-272 — Tonight panel: pointing at "1 bet" shows the bets in small
 **In short:** Hovering the green "1 bet" / "3 bets" chip of a game opens a small pop-up with those bets.
-**Batch:** N
+**Batch:** A
 **Why (owner, 2026-12-27, picture of "Grizzlies @ Clippers" with the "1 bet" chip):** "hovering these bets should give me a mini version of the bets".
 **What:**
 1. Where: `src/components/DayRail.tsx`. The pop-up lists each bet on that game, one compact block each: the pick (for a combination, a ladder or a dutch: this game's leg first and bright, the others dim), its tag (Ladder rung 3, Dutch, Rollover, ×2), odds, stake, LIVE or PRE, and the result in its colour once it has one.
@@ -156,78 +63,13 @@ A batch from the owner (2026-12-27, Claude chat, 23 numbered notes with pictures
 
 #### BT-273 — "Ladder alive" box: no "Ladders: 3 dead" line
 **In short:** The box that says how much is riding on live ladders no longer counts the dead ones.
-**Batch:** N
+**Batch:** A
 **Why (owner, 2026-12-27, picture of the box "LADDER ALIVE 3,13u H$ 3.132,58 · Ladders: 3 dead"):** "dont show the dead ladders on this box".
 **What:**
 1. Find the box (the "Ladder alive" tile of the Bets page's header) and take the "Ladders: n dead" line out of it. Nothing takes its place; the box keeps its height in the row of boxes.
 2. The dead ladders stay in the Ladders page's own record (BT-251) and in each day's "1 ladder death".
 **Tests:** e2e: with dead ladders and one alive, the box has no "dead".
 **Estimate:** build ~10 min · suite ~2 min
-
-#### BT-274 — The climb of a dead ladder shows what it would have been
-**In short:** Over the red "Lost" rung a dotted step says the amount the ladder would be at had that rung won.
-**Batch:** O
-**Why (owner, 2026-12-27, picture of a climb that ends "Lost" on rung 4 with H$ 15.337,14 riding):** "show the potential amount that the ladder woulda been at if the dying step had won somehow".
-**What:**
-1. Where: `src/lib/ladderClimb.ts`, `src/components/LadderClimb.tsx`. For a ladder that ended on a lost rung: a dotted step at the height of stake × the rung's total odds, drawn like the "next" step of a live ladder but in grey, with its amount over it and the small words "had it won".
-2. The red drop and "Lost" stay as today. The sentence under the chart adds it: "Lost on rung 4 of a ladder with no goal: H$ 15.337,14 was riding. Had it won: H$ <stake × odds>."
-3. A lost dutch rung: the amount of the split that pays least (what the ladder would have carried on with); the hover says each split's amount.
-4. The chart's scale takes the dotted step in, so it is never cut off.
-5. The same amount in the ladder's line on the Ladders page's list of dead ladders ("would have been H$ …"), if that list has room; say in the report if not.
-**Tests:** unit: the amount for a solo, a combination and a dutch rung; the sentence. e2e: the dotted step is over the lost rung.
-**Estimate:** build ~40 min · suite ~3 min
-
-#### BT-275 — Analytics: the rows with result dots can be clicked
-**In short:** A click on a row like "MORE ASS · NBA — 7 bets 2–5" opens the list of those bets, and a click on one of its dots opens that bet.
-**Batch:** O
-**Why (owner, 2026-12-27, picture of two Analytics rows, "MORE ASS · NBA 7 bets 2–5 28.6% −2,58u" and "Flagg · NBA 6 bets 2–3 40.0% +0,93u", each with five coloured dots):** "these gotta be clickable".
-**What:**
-1. Find the list in the picture (rows of a name and sport, bets, record, rate, units and the last results as dots) and every other Analytics list drawn the same way. Say which in the report.
-2. A click on the row opens its bets with the app's usual list of bets for a breakdown line; if that list has no pop-up yet, it opens the Bets page filtered to them.
-3. Each dot is its own target: the hover says the bet (pick · odds · result · day) and a click opens that bet.
-4. The row shows it is clickable (pointer, a light hover tint), with no change to its size.
-**Chosen in Claude chat, not yet confirmed by the owner:** what the click opens (he only said "clickable").
-**Tests:** e2e: click a row → its bets, the same count as the row says; click the last dot → that bet.
-**Estimate:** build ~40 min · suite ~3 min
-
-#### BT-276 — Results reader knows nicknames ("Wemby" is Wembanyama)
-**In short:** A bet typed "Wemby 30 pts" is read from the box score like "Wembanyama 30 pts", and a name the app cannot place can be taught once.
-**Batch:** P
-**Why (owner, 2026-12-27, picture of three lines "Wemby 30 pts — Left to you — could not read: no such name in the box score"):** "bro wemby is wembanyama should i just put full playern names now".
-**What:**
-1. Read in the code (v0.313.1): `playersNamed` in `src/lib/playerBox.ts` only compares the typed words with the names in ESPN's box score, so a nickname finds nobody. He should not have to type full names.
-2. A table of nicknames used before the compare (Wemby → Wembanyama, SGA → Gilgeous-Alexander, Giannis → Antetokounmpo, KAT → Towns, Ant → Edwards, Luka, Jokic without its accent, and so on: the well-known ones), in one file that is easy to add to.
-3. The names he already joined in "Players & teams" (`src/lib/sameNames.ts`) count too: two names he said are the same player are the same for the reader.
-4. Teaching it: on a "could not read: no such name" line, a "Who is this?" button lists that game's players; one click reads the bet and remembers "Wemby = Victor Wembanyama" for every later bet (kept with his data, in the backup, undoable).
-5. The same line three times in the list (a bet logged twice, a ladder's copy): once the name is known all are read in one go.
-6. After the build, run the reader again over the bets still "Left to you" for this reason.
-**Tests:** unit: the nickname table, a same-names pair, a taught name; "Wemby" with two Wembanyamas in the box → still asks. e2e: teach one name, the three lines are read.
-**Estimate:** build ~60 min · suite ~3 min
-
-#### BT-277 — A game after midnight belongs to the day before, everywhere (and the day turns at 6:00)
-**In short:** A game that starts at 00:30 counts as the night before in the Tonight panel and in the bet's Game date, as the rest of the app already counts it.
-**Batch:** P
-**Why (owner, 2026-12-27, picture of the Tonight panel of Sun 27 Dec listing "00:30 Grizzlies @ Clippers · 1 bet" over the 27th's games):** "same time rules for this day ends/starts at 6am this grizzlies clippers game is from yesterday".
-**What:**
-1. Read in the code (v0.313.1): the panel lists the day's bets by their Game date (`railGames` in `src/lib/dayRail.ts`: `gameDate || placedDate`), and that bet's Game date was 27/12, the calendar day of 00:30. So the game showed on the 27th.
-2. Rule: a game's day is the app day of its start (`appDay`, `src/lib/ramble.ts`). When a leg's game is found on the NBA schedule or the football slate, the form's Game date is set to that app day by itself; under the box, small: "starts 00:30 on 27 Dec, counts as 26 Dec". He can still change it.
-3. The Tonight panel, the day's heading in the table, the calendar and "By game" all put a bet on its game's app day.
-4. Bets already saved one day late (game found on the schedule, start before the day's turn, Game date the calendar day): listed under "Fix old bets" with one button "Move these to their night"; nothing is moved without that click.
-5. The hour: he says 6:00 here; the app has 5:00 since BT-43 (`DAY_START_HOUR` in `src/lib/dates.ts`). Make it 6:00 for the whole app, and check that nothing else writes "5".
-**Chosen in Claude chat, not yet confirmed by the owner:** moving the whole app's day turn from 5:00 to 6:00 on the strength of "6am" in this note.
-**Tests:** unit: the app day of 00:30, 05:59, 06:00; the Game date set from a schedule game; the fix list. e2e: a bet on a 00:30 game is in the night before's Tonight list, not the next day's.
-**Estimate:** build ~60 min · suite ~4 min
-
-#### BT-278 — The feed for the Slate says a bet logged twice as two bets
-**In short:** A bet logged twice (BT-252) is two entries in what the whiteboard's Slate reads, so "Your bets" there can show both.
-**Batch:** Q
-**Why (owner, 2026-12-27, picture of the Slate card menu of Jazz @ Kings: count "1" and one line "Acuff 30 pts or 10 ass 1.59 H$ 1.000,00"):** "HERE THE ACUFF BET SHOULD APPEAR TWICE TOO".
-**What:**
-1. Read what the day feed the gauntlet uses gives for a bet logged twice (the cards of `/api/…` behind `src/betkit`): one card or two. If one: give two, each with its own key, amounts and result, and a `twice: true` mark, as the table shows two rows.
-2. If it already gives two, change nothing here, say so in the report and close the item: the fix is then only gauntlet GT-144.
-3. The count of bets on a game counts both.
-**Tests:** unit: the feed for a twice-logged bet has two entries with different keys.
-**Estimate:** build ~25 min · suite ~2 min
 
 #### BT-279 — "BOARD" on football bets too
 **In short:** A football bet gets the same BOARD button as an NBA bet, opening that match's board on the whiteboard.
@@ -240,6 +82,209 @@ Blocked: waits for gauntlet GT-145
 3. A match the app cannot find: no button, as with the other links.
 **Tests:** unit: the address for a found match; none for an unknown one. e2e: "Coventry x Chelsea" has SS, FM, BOARD.
 **Estimate:** build ~30 min · suite ~2 min
+
+A batch from the owner (2026-12-28, Claude chat, 24 numbered notes with pictures of his live apps; the bettracker ones are below). His words are in quotes. Pictures are not in the repo: what they showed is written in each item.
+
+#### BT-286 — A dutch's odds if both sides win, under its normal odds
+**In short:** In the Odds column a dutch shows a second, smaller number under its odds: what it pays if both splits win.
+**Batch:** R
+**Why (owner, 2026-12-28, picture of the dutch "Acuff 2 4q ass or 9 4q pts", odds 1.47, with the line "Both win +1,94u +H$ 1.943,70"):** "find a way of telling me here what the odds would be for a double dutch win", then, picking the place: "im thinking under the actual one win odds".
+**What:**
+1. Where: the Odds cell of a dutch's main row (`src/components/BetTable.tsx`). Under "1.47", one smaller grey line: "both 2.94".
+2. The number is everything every split pays when all of them win, divided by the whole stake. The picture's dutch: 579,47 at 2.54 plus 420,53 at 3.50 pays 2.943,71 on 1.000,00, so 2.94. It comes from the same code as the "Both win" line (the `x.all` case there and in `src/components/DayRail.tsx`), never a second rule.
+3. It shows exactly where the "Both win" / "All 3 win" line shows today, and nowhere else. Three splits or more: "all 3 5.10".
+4. The column keeps its width and the row its height rule (BT-150): the second line fits under the first.
+5. A dutch drawn as a ladder's rung and the rail's detail of a dutch get the same line.
+**Tests:** unit: 2.94 for the picture's numbers; none for a dutch with no "Both win" line. e2e: the cell reads "1.47" and "both 2.94".
+**Estimate:** build ~25 min · suite ~3 min
+
+#### BT-293 — Pointing at any odds shows them both ways
+**In short:** Hovering odds anywhere in the Bets table shows a small pop-up with the decimal and the American number, like "2.00 · +100".
+**Batch:** R
+**Why (owner, 2026-12-28, picture of the Odds column: 2.22, 1.76, 2.02, 1.99, 1.66):** "if i hover over these odds i should get both versions of them decimals like 2 and the stupid american way like +100".
+**What:**
+1. Every odds number of the Bets table (a bet, a split, a leg, a rung, BT-286's "both" line) and of the "Tonight" panel's detail: on hover and on keyboard focus, "1.76 · -132".
+2. American from decimal: 2.00 or more is "+" (decimal minus 1, times 100); under 2.00 is "-" (100 divided by decimal minus 1); rounded to a whole number. 2.00 is "+100". If `src/lib` already turns odds one way or the other (quick add takes "+220"), use that code.
+3. Nothing on the row moves or changes width; the pop-up never covers the number it is about.
+**Tests:** unit: 2.00 → +100, 1.76 → -132, 2.22 → +122, 1.47 → -213, 2.94 → +194. e2e: hover an odds cell → both numbers.
+**Estimate:** build ~20 min · suite ~3 min
+
+#### BT-288 — "got 1 of 4 · 11 → 12": a shorter line after a bet on part of a game
+**In short:** The grey line after a bet on part of a game says what he got out of what he needed, then where he started and ended: "got 1 of 4 · 11 → 12".
+**Batch:** S
+**Why (owner, 2026-12-28, picture of "NAW 4 4Q pts · had 11 → needs 15 → 1 pts (12 in the game)"):** "i think that the had 11 -> needs 15 -> 1pts could be better gimme some options". Shown three wordings in Claude chat, he picked "Got X of Y first".
+**What:**
+1. Where: `src/lib/had.ts` (the "had 26 → needs 30" text of BT-207) and where the row adds the result to it (`src/components/BetTable.tsx`, about line 311; `src/lib/playerBox.ts`).
+2. Once the number is known: "got 1 of 4 · 11 → 12": what he made in that part, of what the pick asked for in that part, then what he had coming in → what he ended on. The picture's other bet: "Zion 7 more pts · got 11 of 7 · 18 → 29".
+3. Before the number is known (pending, live): "needs 4 · has 11" (what the pick asks for in that part, what he had coming in).
+4. An under: "got 6, max 4 · 11 → 17". No "had" on the bet: only "got 1 of 4".
+5. The same words everywhere that text shows today: the row, a leg, a split, the whiteboard's card (`src/lib/cards.ts`).
+**Chosen in Claude chat, not yet confirmed by the owner:** the pending wording of step 3 and the under of step 4.
+**Tests:** unit: the two picture lines exactly; pending; under; no "had". e2e: a settled 4Q bet shows "got 1 of 4 · 11 → 12".
+**Estimate:** build ~35 min · suite ~3 min
+
+#### BT-290 — "14 min post (est)" and the moment of the bet, in a few words
+**In short:** The line after a bet placed during a game says "14 min post (est)" and when in the game it was placed, in place of the long sentence.
+**Batch:** S
+**Why (owner, 2026-12-28, picture of "Zion 7 more pts · had 18 → needs 25 · played 14 min after the bet (estimated) → 29 total (11 after the bet)"):** "too many words here man its way too long put like 14 min post (est) and on more bets like that imma need the time in here".
+**What:**
+1. Where: `src/lib/minutes.ts` (`MIN_TITLE` and the "played 9 min after the bet" text of BT-281). The text becomes "14 min post", with " (est)" when it is the estimate. The long explanation stays as the hover's text.
+2. "the time": the game clock when the bet was placed, as the app already knows it for the minutes (what `src/lib/stints.ts` and the estimate go by): "at Q3 4:12", with "(est)" when it comes from when the bet was saved. Not known: nothing, never a guess.
+3. Whole line after BT-288: "Zion 7 more pts · got 11 of 7 · 18 → 29 · 14 min post (est) · at Q3 4:12 (est)". When both are estimates, "(est)" is written once, at the end.
+4. On every bet on a later part of a game ("More", 2Q to 4Q, 2H, OT) that has the minutes line today.
+**Chosen in Claude chat, not yet confirmed by the owner:** "the time" read as the game clock when the bet was placed (not the hour of the day).
+**Tests:** unit: the texts with and without the estimate, and with no clock known. e2e: the picture's bet shows the short line.
+**Estimate:** build ~35 min · suite ~3 min
+
+#### BT-289 — The INJURY label says who and when he left
+**In short:** The INJURY chip on a bet can say more, like "INJURY · Kuminga left Q2 4:10".
+**Batch:** S
+**Why (owner, 2026-12-28, picture of "Kuminga 15 pts" with the red INJURY chip):** "the injury label should have more information like left at what time".
+**What:**
+1. Where: `src/lib/injury.ts`, `src/components/Annotator.tsx`. Putting the INJURY label on opens one small line of boxes, all optional: who (filled with the bet's player when it has one), when he left (quarter and clock), and a few words ("ankle", "did not return").
+2. "When he left" is filled by itself when the app has that game's substitutions (`src/lib/stints.ts`): the last moment that player was on the floor, only when he did not come back and the stints add up; shown "(from the box score)". Otherwise it stays empty for him to type. Never a guess.
+3. The chip reads "INJURY · left Q2 4:10"; the hover has all of it. No detail: the chip is as today.
+4. Stored with the label on the bet (or on the dutch / rollover as a whole, as BT-216's reasons are) and dropped with it. In no total; `labelTally` still counts the label once.
+**Tests:** unit: the chip's text with all, some and none of the details; the automatic time from a fixture where the player leaves and does not return, none where he returns. e2e: add the label, type a time, the chip shows it.
+**Estimate:** build ~50 min · suite ~3 min
+
+#### BT-291 — A description for a planned pick
+**In short:** "Plan it" gets a small box for a few words on why, shown with the pick and carried to the bet when it is placed.
+**Batch:** T
+**Why (owner, 2026-12-28, picture of the plan line: the pick box "chelsea g", "odds (optional)", the date, "Plan it", "Close"):** "i should get a little description box for the planned thing".
+**What:**
+1. Where: `PlanForm` (`src/components/LadderPlan.tsx`), `src/lib/plannedBets.ts`, `src/lib/ladderPlan.ts`. One more optional box after the odds: "why (optional)". The line wraps before a box gets too small to read.
+2. The words show under the pick on the Planned tab and on a ladder's planned picks, whole, never cut.
+3. Placing the pick puts them in the bet's Pre note when that note is empty (`src/lib/planForm.ts`); a note already typed is left alone.
+4. An angle pick already has its reason (BT-183): this box is that same reason there, not a second one.
+5. The whiteboard's answer for planned picks (`src/lib/plannedDay.ts`) carries it.
+**Chosen in Claude chat, not yet confirmed by the owner:** the words going into the bet's Pre note when placed.
+**Tests:** unit: saved, shown, carried to the Pre note only when empty. e2e: plan a pick with a why, place it, the bet has the note.
+**Estimate:** build ~35 min · suite ~3 min
+
+#### BT-292 — The "Tonight" panel: arrows and a date picker
+**In short:** The panel at the right gets "‹" and "›" and a date box, so it can show any day's games and bets, one day at a time.
+**Batch:** T
+**Why (owner, 2026-12-28, picture of the panel "Tonight · Mon, 28 Dec" with its four NBA games):** "there should be a date picker and arrows to move 1 day at a time here somehwere".
+**What:**
+1. Where: `src/components/DayRail.tsx`, `src/lib/dayRail.ts`. Beside the date at the top right of the panel: the app's `DateField` (BT-268), small, with its "‹" and "›".
+2. Another day: the title is that day ("Sun, 27 Dec", no "Tonight"), the games, marks, bets and the three buttons (NBA Slate, Football Slate, Nightly: none for a day it has no address for) are that day's, and a "Today" link beside the arrows goes back.
+3. It changes only the panel: the table, the tab and the filters stay. It is a step of ← → (`useView`), and a reload opens on today.
+4. It fetches nothing new: the schedule already loaded has the whole season.
+**Tests:** e2e: "‹" shows yesterday's games and its bets, "Today" returns, the table did not move; pick a date in the box.
+**Estimate:** build ~40 min · suite ~3 min
+
+#### BT-287 — The day's note on its own line, whole
+**In short:** A day's yellow note moves out of the row of buttons to its own line right under the day's bar, and shows every word.
+**Batch:** T
+**Why (owner, 2026-12-28, picture of the bar "Sun, 27 Dec · NBA · Nightly · Football · Board · Games · Copy cards · ✎ tv broke lost actual money missed out on live shit who cares man its…"):** "imma need more space for descriptions here maybe break the line idk gimme some options". Asked which of three, he said "what do u suggest".
+**What:**
+1. The day's bar keeps one height (BT-151: it sticks, and never wraps or grows), so the note cannot wrap inside it. In the bar only the "✎" stays, to write or change the note.
+2. The note itself is a full-width line right under the bar, the first line of that day: yellow as today, wrapping as many lines as it needs, never cut with "…". It scrolls away with the day's rows; it does not stick.
+3. A click on it edits it in place; clicking away saves.
+4. No note: no line.
+**Chosen in Claude chat, not yet confirmed by the owner:** this way of the three (the other two: cut after 2 lines with a click for the rest; stay in the bar and open on hover).
+**Tests:** e2e: a 300-letter note shows whole under the bar; the bar's height is the same as a day's without a note; the arrows still step over the day's rows in order.
+**Estimate:** build ~30 min · suite ~3 min
+
+#### BT-284 — Number the wins or the losses
+**In short:** A "Number them" switch puts #1, #2, #3… on each bet the record counted, so "99W / 91L" can be checked by eye.
+**Batch:** U
+**Why (owner, 2026-12-28, picture of "Win 52.1% 99W / 91L"):** "i should get the option of numbering each win to facilitate checking the math with a toggle so like lets say i have 91 losses iu should be able to see each loss with a number like #1 #2 #3".
+**What:**
+1. Where: `src/components/Headline.tsx` (the wins and the losses already filter the page to the bets they counted). While one of those two filters is on, a switch "Number them" shows beside it.
+2. On: every row the count counted gets a small "#1" … "#91" before its name, oldest first, so the last number is the header's number. A dutch is one number (it counts as one), on its main row; a won bet that became a ladder's rung 1 keeps its number (BT-251).
+3. The numbers come from the same list the count is made of (`countBets`, `src/lib/dutch.ts`), never counted a second way: if the last number and the header ever differ, that is a bug to fix, not to hide.
+4. Off by default, kept for the page (a step of ← →), and off again when the filter is left.
+5. Same switch on the Analytics page's record.
+**Tests:** unit: the numbers of a mix of solos, a dutch and a ladder end on the record's number. e2e: click "91L", switch on, the last row says "#91".
+**Estimate:** build ~40 min · suite ~3 min
+
+#### BT-285 — A "Bigger" button on the ladder's climb
+**In short:** "The climb" chart gets a button that opens it large, over the whole window.
+**Batch:** U
+**Why (owner, 2026-12-28, picture of "The climb" of a dead 4-rung ladder, the rungs' words small):** "i need a button to make this shit bigger".
+**What:**
+1. Where: `src/components/LadderClimb.tsx`. A button "Bigger" at the chart's top right opens the same chart in a window over the page, as large as the browser window allows, same proportions; Esc, a click outside or "Smaller" closes it.
+2. In the large one the words are sized again for the room (`climbSizes`, `fitNames`), so they get larger too; hover and clicks work as in the small one.
+3. On the Ladders page and wherever else the climb is drawn.
+**Tests:** e2e: open it → the chart is at least twice as wide and its text is larger; Esc closes.
+**Estimate:** build ~25 min · suite ~3 min
+
+## calendarkit
+
+### Ready
+
+#### CK-193 — Hoops Calendar opens on today
+**In short:** The public site opens on today's games again; it is stuck on 25 December.
+**Batch:** A
+**Sites:** public only
+**Why (owner, 2026-12-28):** "the hoops calendar public should also open on whatever todays day is its currently stuck on december 25".
+**What:**
+1. Find out first why https://hoops-calendar.vercel.app opens on 25 December on 28 December, and write the cause in the report: the page's own "today" (it must be the viewer's day by the app's rule, a game after midnight belonging to the night before), or the public site's data or build having stopped on the 25th (the `publish` job, the daily data job that adds the scores to `public-release`, `AUTO_PUBLISH`).
+2. Fix the cause, so the public site opens on today on every tab that has a day, as the private one does.
+3. A check that would have caught it: the public browser tests (`e2e/public/`) open the site with the clock set three days after the build and expect that later day; and if the cause was stale data, the data-freshness workflow watches the public site too and goes red when its newest day is more than a day behind.
+4. Only what the owner must do himself (a switch only he turns) goes to him, in one plain sentence.
+**Tests:** e2e public: clock three days after the build → the page shows that day.
+**Estimate:** build ~40 min · suite ~27 min
+
+#### CK-191 — "CLE leads 2–0" never breaks in the middle
+**In short:** The season series line always stays whole: "2–0" is never split over two lines.
+**Batch:** B
+**Sites:** both
+**Why (owner, 2026-12-28, picture of a small box reading "CLE leads 2–" with "0" on the next line):** "cmon man 2- 0 is crazy".
+**What:**
+1. Where: the series' words (`src/data/series.ts`, `src/slate/series.tsx`, `src/components/GameCard.tsx`, the pop-ups). The score part ("2–0", "1–1", "3–1") can never break: it is one piece. In a place too narrow for the whole sentence the line breaks only between words ("CLE leads" / "2–0"), or the box gets the room.
+2. The same for every score written with a dash in a tight place (records "12-19", "W 112-104").
+3. The owner did not say which screen the picture is from. Look for it at his size (1920 wide) on the Slate, the game card's series chip and its pop-up, the calendar's day boxes and the gauntlet's Slate widget; the fix is in the words themselves, so every place gets it.
+**Tests:** unit: the text holds a non-breaking score. e2e @size: the series chip in its narrowest place has "2–0" on one line.
+**Estimate:** build ~20 min · suite ~27 min
+
+#### CK-192 — A finished game still shows when it started
+**In short:** After a game ends its card shows the start time again, small, where it is empty today.
+**Batch:** B
+**Sites:** both
+**Why (owner, 2026-12-28, picture of a finished card: "Raptors 84 · 12-19 L3 · 3d" over "@ Magic 94 · 16-14 W1 · B2B · 6in9", an empty stretch, then the odds 2.50 and 1.56 and "PRE"):** "once games end show the start times again it shouldnt be empty like this".
+**What:**
+1. Where: `src/components/GameCard.tsx` (the Slate's card, and the gauntlet's widget that draws the same card). A finished game keeps its start time in the place it had before the game, smaller and grey ("21:30"), beside "Final" if that is written there.
+2. A live game keeps what it shows today.
+3. No card changes size: the time goes in room that is already there.
+**Tests:** e2e: a finished game's card shows its start time; a live one is unchanged; the card's size is the same as before.
+**Estimate:** build ~20 min · suite ~27 min
+
+#### CK-194 — The Slate card lines up
+**In short:** On a Slate card the two teams' lines sit on the same columns: logo, name, score, record, streak, chips.
+**Batch:** B
+**Sites:** both
+**Why (owner, 2026-12-28, picture of the card "SAS Spurs 93 · 27-6 W4 · 2d" over "@ NYK Knicks 91 · 15-16 L4 · 2d", with the star, "G1/2", "TV" and the share icon around it):** "everything here looks not aligned".
+**What:**
+1. Where: `src/components/GameCard.tsx` and its styles. The away and the home line use the same columns, so each thing sits exactly under the same thing: the "@" has its own narrow column (empty on the away line), then the logo, the name, the score (right-aligned, so 93 and 104 end together), the record, the streak, then the chips from one left edge.
+2. Left side: the star, the series chip ("G1/2") and "TV" are centred on one vertical line, and as a group centred on the card's height. Right side: the share icon and the note mark sit on the card's top and bottom lines, the same distance from the edge.
+3. Every text of a line shares one baseline; chips are centred on it.
+4. The card's size does not change (the owner's rule for the NBA cards). Show the owner a before and after picture in the report.
+**Chosen in Claude chat, not yet confirmed by the owner:** what "aligned" means here (steps 1 to 3); he gave only the picture.
+**Tests:** e2e @size: on a card, the left edges of the two logos, names, records and first chips are equal, and the scores' right edges are equal.
+**Estimate:** build ~45 min · suite ~27 min
+
+#### CK-195 — The trip in words, beside the team's map
+**In short:** Next to a team's travel map there is a short list that says each trip in words, with dates and miles.
+**Batch:** C
+**Sites:** both
+**Why (owner, 2026-12-28, picture of Toronto's two weeks, Dec 27 to Jan 9: the map with Orlando → Toronto 1,050 mi and Toronto ↔ Cleveland 189 mi, empty room at both sides of it):** "the map here is cool but i need actual words here explaining the travel".
+**What:**
+1. Where: the team's Schedule, Calendar view, where the map is drawn. In the empty room at the map's left, a list "The trip", in order, one line per stretch, from the same data the map and the day boxes use:
+   - "Sat 26 Dec: played in Orlando."
+   - "Sun 27 Dec: flies Orlando → Toronto, 1,050 mi."
+   - "Mon 28 Dec to Sun 3 Jan: home, 4 games, no travel."
+   - "Mon 4 Jan: flies Toronto → Cleveland, 189 mi. Plays there Tue 5 Jan."
+   - "Wed 6 Jan: flies Cleveland → Toronto, 189 mi."
+   - "Thu 7 and Fri 8 Jan: home, 2 games on back-to-back nights."
+   - Last line, the total: "3 flights, 1,428 miles in 14 days."
+2. Pointing at a line lights its leg on the map, and pointing at a leg lights its line.
+3. Home stands of several games are one line; a road trip names each city in order. The day a flight is written on is the day the app already gives it in the day boxes ("→ Toronto 1,050 mi").
+4. The map keeps its size; a window too narrow for both puts the list under the map.
+**Tests:** unit: the lines for Toronto's two weeks from a fixture, the total equal to the header's "1,428 miles". e2e @size: hover a line → its leg is lit.
+**Estimate:** build ~60 min · suite ~27 min
 
 ## cartolakit
 
@@ -350,22 +395,6 @@ From the owner, 2026-12-09, after trying v0.21.0 on his PC: "looks ugly as fuck"
   - Bigger places on the pitch, less empty field.
 - Tests: no player name is cut at 1920×1080 and at 1366×768; at least ten players show per list at 1920×1080 without scrolling; every existing Playwright test still passes.
 
-## footykit
-
-### Ready
-
-#### FK-148 — Bug: FootyKit opens on an old day (14 Nov) instead of today
-**In short:** Opening FootyKit from a bookmark or the address bar always lands on today, never on the day the bookmark was saved.
-**Batch:** A
-**Why (owner, 2026-12-26, in Claude chat, with a picture of gauntlet-home.vercel.app/football/?date=2026-11-14):** "everytime i load up footykit im getting directed to nov 14 when i should be directed to whenever today is".
-**What:**
-1. Cause seen in the code: the app writes the day it shows into its own address (`date=`, `src/components/page.ts`), so a bookmark saved on 14 Nov holds `?date=2026-11-14`; and since FK-142 a fresh visit with `date=` and no `view=` opens that day (`pageFromSearch`). Before FK-142 a bookmark's `date=` was never read. (His bookmark itself was not seen: this is what the address in his picture and the code say.)
-2. A fresh visit never reads `date=` again, with or without `view=`: it opens today. ← → inside the app keep working as now (they do not go through a fresh visit).
-3. A link that really means a day uses `day=YYYY-MM-DD`: `pageFromSearch` opens the day view on it (FK-142's rule, moved to that name), and the app's own address never writes `day=`; after opening, the address is cleaned of it, so a bookmark made then holds no day.
-4. bettracker's Football button sends `day=` from bettracker BT-262 on (it sends both names, so the order of the two builds does not matter). Any link inside this repo or its Slate part that means a day uses `day=` too.
-**Tests:** unit: `?date=2026-11-14` → today; `?day=2026-11-14` → that day; `?view=cal&date=…` → today's week, as before FK-142. e2e: load with an old `date=` → today is selected.
-**Estimate:** build ~30 min · suite ~3 min
-
 ## gauntlet
 
 ### Ready
@@ -373,7 +402,7 @@ From the owner, 2026-12-09, after trying v0.21.0 on his PC: "looks ugly as fuck"
 #### GT-133 — Slate on the whiteboard: hovering a team's name shows its week
 **In short:** Pointing at a team's name on a Slate card shows the same week of games that pointing at its logo shows.
 **Batch:** C
-Blocked: it could not be made to happen (2026-12-27). Every team's name opened the pop-up, as its logo does: Pacers @ Jazz of 26 December too, on the NBA Slate and the NBA + Football one, at 60, 100 and 150 %, picked or not, with and without notes, with scores hidden, during and after a game, in the game bar, and on the live site. Only the letters of the name open it, not the empty space between the name and the record. Does it still happen to you, and is the pointer then on the letters or on the empty space after them?
+**Answered (2026-12-28):** it could not be made to happen (2026-12-27). Every team's name opened the pop-up, as its logo does: Pacers @ Jazz of 26 December too, on the NBA Slate and the NBA + Football one, at 60, 100 and 150 %, picked or not, with and without notes, with scores hidden, during and after a game, in the game bar, and on the live site. Only the letters of the name open it, not the empty space between the name and the record. Does it still happen to you, and is the pointer then on the letters or on the empty space after them? → Reverse this item. The week pop-up must open only while the pointer is on the team's logo. Hovering the team's name, or the space between the name and the record, must open nothing. Today the name opens it; remove that. Applies to every Slate card (NBA and NBA + Football), the game bar, and the live site.
 **Why (owner, 2026-12-26, in Claude chat):** "hovering over the team logo on the slate gives me the popups but hovering over team names here doesnt give me the popups this is the slate inside the gauntlet if it isnt clear" (the names "Pacers" and "Jazz" beside their logos).
 **What:**
 1. GT-110 says name or logo; on his whiteboard only the logo works. Reproduce on the Slate widget at 100% and scaled, with full names and with short ones, and find why the name is not a hover target there (it may be covered, or only the logo carries the handler in the whiteboard's copy).
@@ -381,102 +410,6 @@ Blocked: it could not be made to happen (2026-12-27). Every team's name opened t
 3. If the cause is in calendarkit's Slate kit and cannot be fixed from here, leave this item with `Blocked:` naming the calendarkit item needed.
 **Tests:** e2e: hover the name on a Slate card and in the game bar: the seven-game row shows; same on a scaled widget.
 **Estimate:** build ~30 min · suite ~5 min
-
-#### GT-136 — Ladder widget: no title line, and "Alive" with the money
-**In short:** The Ladder widget loses its "Ladder" title line, and its header says "Alive H$ 15.337,14".
-**Batch:** D
-Blocked: waits for bettracker BT-239
-**Why (owner, 2026-12-26, in Claude chat):** "no need for this first line saying just ladder on the widget its just taking up space and it shouldnt say lives on the header there it should say alive with the current amount"; "it should say lives next to result whenever a result just settled and alive whenever its not dead".
-**What:**
-1. Remove the line with "Ladder" and the ⟳ above the card; the refresh goes into the card's header as a small icon (or the right-click menu if there is no room).
-2. The header pill reads "Alive H$ 15.337,14" in blue for a ladder being played, "Dead" in red, "Cashed <amount>" as today.
-3. "Lives" is a result word only: a rung whose bet won while the ladder goes on, and, in a game's "Your bets" (GT-126), a ladder whose bet on that game won. A ladder still waiting on that game says "Alive" there.
-4. Read the two fields bettracker BT-239 sends.
-**Tests:** unit: words from a saved answer with an alive, a dead and a cashed ladder, and a rung just won. e2e: the widget without the title line; the pill.
-**Estimate:** build ~30 min · suite ~5 min
-
-#### GT-137 — Ladder board: a board for one ladder
-**In short:** Every ladder can have its own board: a bar with the ladder on top and pages under it, open from the Ladder widget or from bettracker.
-**Batch:** D
-Blocked: waits for bettracker BT-245
-**Why (owner, 2026-12-26, in Claude chat):** "THERE SHOULD BE AN OPTION OF CREATING A LADDER BOARD ON THE GAUNTLET AND ALL THAT GOES WITH THAT LETS PLAN THIS OUT THERES AN INSANE AMOUNT OF BRANCHES HERE". Shape proposed in chat and not objected to; he added "every rung starts a new page too" (GT-138) and "ill come up with more shit once this feature is live".
-**What:**
-1. One board per ladder, built on the game boards' machinery (GT-60, GT-61): its own pages, its own backup, listed with the game boards.
-2. A fixed bar on top (72 px, like GT-72): the ladder's name, "Alive H$ …" (GT-136's words), the rung it is on, the goal if it has one, "Started from: …" as a link, and links to bettracker's Ladders page and to this ladder's bets.
-3. It opens from: a "Board" button on the Ladder widget, the widget's right-click menu, the ladder picker (GT-79), and bettracker's Board button (BT-245: define the address here, `?ladder=<id>` or as the game boards do).
-4. The ladder lives across days: its board is not tied to a day. It stays with the open boards until the ladder is dead or taken, then moves to Saved boards (GT-43 on) under its last day, and still opens from bettracker's button, read-only first like any saved board.
-5. No "Board" button inside the ladder's own board (GT-73's rule).
-6. Speed: reads bettracker once on open and on ⟳, like the widget; nothing polls.
-**Tests:** e2e with a saved ladder answer: open from the widget and from the address; the bar's words; a dead ladder's board is found in Saved boards; the main whiteboard is untouched.
-**Estimate:** build ~120 min · suite ~5 min
-
-#### GT-138 — Ladder board: page 1 filled in, and a page per rung by itself
-**In short:** A ladder board's first page comes filled with the ladder, and every new rung makes its own page.
-**Batch:** D
-Blocked: waits for bettracker BT-245
-**Why (owner, 2026-12-26, in Claude chat):** the agreed shape of the ladder board; "every rung starts a new page too".
-**What:**
-1. After GT-137. Page 1, made with the board: the Ladder widget for this ladder (rungs so far), the planned picks for the next rung, the skipped bets with their reasons, and a link to the game board of each game on the rung being played (made on click if it does not exist).
-2. Each rung gets a page by itself, named for it ("Rung 4 · Blazers ML + Grizzlies ML", cut at the page list's width with the full name on hover), made when the board is opened or refreshed and bettracker has a rung with no page. Rungs that existed before the board get their pages at once, in order.
-3. A rung page starts with: that rung's bets with their Pre / Post notes (GT-89, GT-90, writable), and a link to each game's board. The rest is empty for writing. A dutch rung is one page with both splits.
-4. A rung deleted or changed in bettracker: the page stays (it may hold writing), its name follows the rung, and a deleted rung's page says "this rung was removed".
-5. Pages can be reordered and renamed by hand (GT-107); a page he deleted is not made again.
-**Tests:** e2e with saved answers: three rungs give page 1 plus three pages in order; a fourth rung after refresh adds one page; a dutch rung is one page; a deleted page stays deleted.
-**Estimate:** build ~120 min · suite ~5 min
-
-#### GT-139 — Page list: pages go by their day, not by "Page n"
-**In short:** The page list shows one group per day with the day as its heading, and "Page 1, 2, 3" only counts the pages inside that day.
-**Batch:** E
-
-Owner's words: "the page numbers are stupid it should be by day and if theres extra
-pages inside each day."
-
-What it does:
-1. The page list (opened from "5 / 7", src/pages/PageArrows.tsx) shows one group per day,
-   oldest day at the top. The group's heading is the day ("Sat 26 Dec 2026").
-2. A day with one page is one row. A day with more pages shows them under the heading as
-   "Page 1", "Page 2", "Page 3": the number is the page's place inside its day, nothing else.
-3. No whiteboard-wide "Page 8 … Page 16" numbers anywhere in the list.
-4. All pages of one day always sit together. A page whose day changes (its Slate or Bets
-   widget is set to another day) moves to that day's group by itself.
-5. "Move up" / "Move down" and dragging only change a page's place inside its own day.
-   The hint text becomes "Drag a page to change its place in its day".
-6. A name the owner typed stays with its page and is shown in place of "Page n".
-7. Which pages leave for Saved boards is unchanged (still by meta `came`, library.ts byArrival).
-8. The day of a page comes from daysOfPages (src/pages/pageDayLive.ts), as today.
-
-Replaces the naming rule of GT-107 (src/pages/pageOrder.ts namesAfterMove, movePages.ts).
-
-Tests (automatic): a day with 3 pages reads Page 1/2/3 under one heading; moving page 2 up
-makes it Page 1; a page of the same day made later lands in that day's group, not at the
-end of the list; a typed name survives a move; the pages that leave for Saved boards are
-the same before and after.
-
-#### GT-140 — Bug: after "Move up" the names in the page list do not follow
-**In short:** After "Move up" the page names in the list read in the right order again (or the bug goes away with GT-139's new names).
-**Batch:** E
-
-Seen 26 Dec 2026: two pages of Sat 26 Dec, "Page 11" then "Page 12". Owner used ⋯ → Move up
-on Page 12. The list then read "Page 12", "Page 11". By GT-107's rule (namesAfterMove) the
-names stay in place, so it should read 11, 12. Also seen in the same list: a third page of
-Sat 26 Dec ("Page 16") sat below Sun 27 Dec instead of with its day.
-Find why the rename did not run on the live whiteboard (the e2e test passes with names
-equal to positions; here the names were 8 to 16 with 14 and 15 deleted). If GT-139 is built
-in the same batch and removes this naming, record the cause in REPORTS.md and close this
-as covered by GT-139.
-
-#### GT-141 — Rosters widget: undo a wrong click, and "Undo my changes" for the whole widget
-**In short:** A status clicked by mistake in the Rosters widget comes back with Ctrl+Z, and one button puts both teams back to what the injury list says.
-**Batch:** F
-**Why (owner, 2026-12-26, in Claude chat, with a picture of a Rosters widget):** "what happens if i click something here by mistake and would like to undo all my changes to this widget".
-**What:**
-1. Today (seen in the code): his statuses are kept per player and day in the browser (`src/rosters/marks.ts`, key `gauntlet:player-marks`), outside the whiteboard's undo. The only way back is one player at a time: the player's menu → "Back to the list's". There is no way to undo all of them.
-2. Ctrl+Z right after a status change (or a "Why…" note) in a Rosters or Injuries widget puts that one change back, and Ctrl+Y redoes it, in step with the whiteboard's own undo order. A toast after each change: "Marked Mathurin Out · Undo".
-3. In the widget's "⋯" menu: "Undo my changes (5)", shown only while something in this widget was set by hand. It puts back EVERYTHING he did by hand in it, in one step (owner, 2026-12-26: "undo all should undo everything i did manually"): every status and "Why…" note of both teams on that day, every player he hid (they show again), and anything else the widget lets him set by hand (the "Stats without…" ticks, a changed order or size of its lists, if it has them: look for every hand-set value the widget keeps and include it). The count is the number of things it will put back. The step is undoable (Ctrl+Z brings all of it back).
-4. Hidden players are kept per team for every board (`src/rosters/hidden.ts`; his rule of 2026-12-21: hidden stays hidden on the team's next boards). So the menu line says what it reaches before he clicks: its hover lists "3 statuses · 2 hidden players (they come back on every board of these teams)". The widget itself is not moved, resized or deleted by it.
-5. The Injuries widget of the same day follows by itself (same store, GT-86).
-**Tests:** unit: clear both teams' marks for a day, other teams and days untouched; undo puts them back. e2e: mark a player Out, Ctrl+Z → back to the list's status; mark three and hide two, "Undo my changes (5)" → no yellow dots and the two are back; Ctrl+Z → all five are as he set them.
-**Estimate:** build ~60 min · suite ~4 min
 
 #### GT-142 — Ladder board: a link to the ladder's SelfChat talk
 **In short:** The bar of a ladder's board has a "Chat" button that opens that ladder's messages in SelfChat, next to the link back to the ladder in bettracker.
@@ -490,48 +423,55 @@ Blocked: waits for gauntlet GT-137, bettracker BT-263, selfchat SC-60
 **Tests:** unit: the bar with and without `chat`. e2e: the button opens the address in a new tab.
 **Estimate:** build ~30 min · suite ~3 min
 
-A batch from the owner (2026-12-27, Claude chat, notes with pictures of the live whiteboard). His words are in quotes.
+A batch from the owner (2026-12-28, Claude chat, 24 numbered notes with pictures of his live apps; the gauntlet ones are below). His words are in quotes. Pictures are not in the repo.
 
-#### GT-143 — Rosters widget arrives at the top left, wide, and as tall as its players
-**In short:** A new Rosters widget lands under the menu button at the left edge, at the width of the owner's picture, and its height fits the longer roster by itself.
-**Batch:** H
-**Why (owner, 2026-12-27, picture of Hornets / Heat Rosters at 100% zoom: left edge of the page, top right under the "☰" button, about 555 px wide and 735 px tall, 18 lines, the "Stats without…" button and "⋯ Full" all in view):** "size and placement of the roster widget has to start like this on the screen i know that the heights are gonna change so tell me if its possible for this widget to be like this but also adjusting to size on default".
+#### GT-147 — Stats window: type any part of a name to find a team or a player
+**In short:** In the Stats window the team and player lists become boxes you can type in, and "blaz" or "port" both find the Trail Blazers.
+**Batch:** J
+**Why (owner, 2026-12-28, picture of the Stats window with the "Which team?" list open):** "this search box is weird it only works with the first letter".
 **What:**
-1. Today (`src/rosters/RostersShape.tsx`): a new widget is 340 × 440 wherever it is dropped.
-2. A new Rosters widget (toolbar, right-click, a game board's one-click widget) is placed with its left edge at the page's left margin and its top just under the "☰" button's row, 555 wide at 100% zoom. If something already sits there, it goes to the first free spot to the right, never on top of another widget.
-3. Height by itself: as tall as its content at that width (the longer of the two rosters, the "out" players under the line, "Stats without…" and the "⋯ Full" line), no empty band under it and nothing cut off.
-4. The height keeps following while he has not sized it by hand: a player hidden or brought back, a status changed to out, "Full" switched, the rosters' data arriving. Once he drags a corner, his size stays (as with every widget: the content scales), and "Fit to content" in the widget's right-click menu gives the automatic height back.
-5. Never taller than the page: a roster too long for the page at that width scales down to fit.
-6. Widgets already on boards keep their size and place.
-**Tests:** unit: the height for 17 and 13 lines with 1 and 4 players out; the free-spot rule. e2e: add Rosters on an empty page → at the top left, 555 wide, no scroll and no empty band; hide two players → shorter; resize by hand, hide one → size stays.
-**Estimate:** build ~70 min · suite ~5 min
-
-#### GT-144 — "Your bets" on a Slate card shows a bet logged twice as two lines
-**In short:** A bet logged twice in bettracker is two lines in the card's menu and counts as 2 on the green button.
-**Batch:** H
-Blocked: waits for bettracker BT-278
-**Why (owner, 2026-12-27, picture of the Jazz @ Kings card menu: the button says "1" and "Your bets" has one line, "Acuff 30 pts or 10 ass 1.59 H$ 1.000,00"):** "HERE THE ACUFF BET SHOULD APPEAR TWICE TOO" ("too": as bettracker's own table does since its BT-252).
-**What:**
-1. Where: `src/bets/gameBets.ts` (`lineOf`, the day's bets by game), `src/slate/CardBets.tsx`, `src/slate/GameRightClick.tsx`, `src/bets/OneGameBets.tsx`.
-2. Each of the two entries bettracker gives (BT-278) is its own line, one under the other, each with a small "×2" mark, its own stake and its own result. Nothing merges two lines because their words are the same.
-3. The count on the card's button, in the game bar and in the right-click menu counts both.
-4. If BT-278's report says bettracker already gave two entries, find where the whiteboard drops one (a key used twice is the first place to look) and fix it here.
-**Tests:** unit: two entries with the same text and different keys → two lines, count 2. e2e: fixture day with a twice-logged bet.
+1. Where: `src/stats/AddStats.tsx`. Today they are the browser's own lists, which only jump by first letter. Every list of that window ("Which team?", "Which player?", "Without which player?", "Against which team?") becomes one box: click it and the whole list shows; type and it keeps the names that have those letters anywhere (city, nickname, short name "POR"; a player's first or last name; accents ignored).
+2. Arrows and Enter pick, Esc closes, clicking away keeps what was there. "Any team" stays the first choice where it is one.
+3. If the app already has such a box (the rosters' or the game picker's), use it; do not draw a second kind.
+**Tests:** e2e: type "blaz" → Portland Trail Blazers only; "port" → the same; "williams" → Robert Williams III among the players.
 **Estimate:** build ~35 min · suite ~4 min
 
-#### GT-145 — Game boards for football matches
-**In short:** A football match gets its own board with pages, made and opened the same way as an NBA game's.
-**Batch:** I
-**Why (owner, 2026-12-27, in Claude chat):** "i should be able to create boards for soccer games too just like with the nba ones". Idea I-11 (2026-12-14) promoted.
+#### GT-148 — Stats window: "Which numbers?" follows what you picked
+**In short:** For "A team's games" the number buttons are a team's numbers, not a player's.
+**Batch:** J
+**Why (owner, 2026-12-28, picture of "Change this stats card" on "A team's games", Portland without Robert Williams III, with the buttons PTS, REB, AST, STL, BLK, TO, FG, FG%, 3PT, 3P%, FT, FT%, PF):** "team options for the \"which numbers\" section have to be dynamic".
 **What:**
-1. Everything GT-60 / GT-61 do for an NBA game, for a football match of footykit's Slate: "Board" on the match's card in the football Slate, My Slate and the NBA + Football Slates (card menu and right-click), the board with its own pages, the list of game boards, the backup, Saved boards.
-2. The match's key is footykit's own match id, never the teams' names; the address is `?match=<id>` beside the NBA's `?game=<id>` (bettracker BT-279 links to it). Say the exact address in the report so BT-279 can be built.
-3. The game bar (GT-72) for a match: home x away (football's order), competition, kick-off in the owner's time, the score live and final as the Slate has it, and the links the football card already has (Sofascore, FotMob, footykit's day). No calendarkit links.
-4. Widgets that are NBA only (Rosters, Lines from the NBA, Play check, Without, the halftime page's NBA parts) are not offered on a football board; Bets of the game, Angle, notes, stamps, text and pictures work as on any board. "Your bets" in the bar reads bettracker's football bets for that match.
-5. The slate pop-up for picking a game board (GT-108) lists the day's football matches under the NBA games.
-6. Nothing changes for NBA boards.
-**Tests:** unit: the key and address of a match; which widgets a football board offers. e2e: Board on a football card → a board with the match's bar; a second click opens the same board; it is in the list and in the backup.
-**Estimate:** build ~120 min · suite ~6 min
+1. Where: `src/stats/AddStats.tsx`, `src/stats/teamStats.ts`. The buttons under "Which numbers?" depend on the first choice. "One player's games" and "A team's players": a player's numbers, as today.
+2. "A team's games": what a team has in a game, from what the box score read by `teamStats.ts` / `espn.ts` really gives: the result and score (W 112-104), points for, points against, the margin, and the team's totals (rebounds, assists, turnovers, shots, 3s, free throws, with their %). Offer only numbers that source has; none it lacks.
+3. Switching the first choice keeps the ticks that exist on both sides and drops the others; a card made before this keeps what it shows.
+**Chosen in Claude chat, not yet confirmed by the owner:** the list of team numbers of step 2.
+**Tests:** unit: the list per choice; ticks kept or dropped on a switch. e2e: pick "A team's games" → "Result" and "Points against" are offered.
+**Estimate:** build ~45 min · suite ~4 min
+
+#### GT-149 — Rosters widget never changes size by itself
+**In short:** A player becoming Questionable or Out no longer makes the Rosters widget wider or taller, so what you placed around it stays put.
+**Batch:** K
+**Why (owner, 2026-12-28, picture of the Rosters widget, Trail Blazers and Pistons, "Smith · Questionable · 11"):** "the size changes of this widget are fucking with my boards cause im placing stuff around this widget and then he gets bigger cause someones questionable and there goes my spacing how do we fix that".
+**What:**
+1. Where: `src/rosters/RostersWidget.tsx`, `RostersShape.tsx`, `rosters.css`. Each team's column has fixed parts: the name, a place for a status chip that is always kept free (as wide as the widest chip, "Questionable"), the minutes. A chip showing up fills its place; nothing gets wider.
+2. The widget's size on the page changes only when he changes it (Small / Full, or resizing it). A refresh of the data never changes its width or its height.
+3. Height: a player moving between the playing list and the list of those out keeps the number of lines. If a refresh brings one line more or fewer (a player added to a team), the widget keeps its top left corner and its width, and only then its height follows; say so in the report if this case can be avoided too.
+4. A name too long for its place goes to its short form before anything is cut.
+5. Goes with GT-143 (how it arrives): build after it if GT-143 is still waiting.
+**Tests:** e2e: with stubbed data, a player turning Questionable, then Out, leaves the widget's four edges where they were to the pixel.
+**Estimate:** build ~45 min · suite ~4 min
+
+#### GT-150 — Main menu: "Library" first, the rest tidied
+**In short:** "Saved boards" is renamed "Library" and sits first in the menu, highlighted; the rarely used file items move into one "Files" line.
+**Batch:** L
+**Why (owner, 2026-12-28, picture of the ☰ menu: Add existing board…, Add existing map…, Clear page, Save board to file, Open board file…, Import Excalidraw file…, Keep this page in the whiteboard, Move to Saved boards, Game and ladder boards, Saved boards, Backups, Edit, View, Export, Preferences, Language, Keyboard shortcuts):** "this menu needs some work on the gauntlet theres a lot of trash here main thing should be change the saved boards buttoin to library and make it highlighted and shit".
+**What:**
+1. Where: `src/whiteboard/MainMenu.tsx`. "Saved boards" becomes "Library" everywhere it is written (the menu, its page `src/library/page`, "Move to Saved boards" → "Move to Library", "Let this page move to Saved boards" → "…to Library", every message). No address changes.
+2. Order: **Library** first, alone in its group, drawn as the menu's main line (bold, the accent colour, its icon). Then "Game and ladder boards". Then this page: "Keep this page in the whiteboard", "Move to Library", "Clear page". Then "Add existing board…", "Add existing map…". Then one line "Files ›" holding "Save board to file", "Open board file…", "Import Excalidraw file…", "Backups", "Export". Then Edit, View, Preferences (Language inside it), Keyboard shortcuts.
+3. Nothing is removed from the app: every item is still one or two clicks away.
+**Chosen in Claude chat, not yet confirmed by the owner:** the order and the "Files ›" line (he said only: Library, highlighted, and that there is "a lot of trash").
+**Tests:** e2e: the menu's first item is "Library" and opens the library; no "Saved boards" text is left anywhere; every moved item still does its job.
+**Estimate:** build ~40 min · suite ~4 min
 
 ### Held (needs the owner's "go"; never built from "build the backlog")
 
@@ -596,12 +536,75 @@ answering, don't build: put a `Blocked:` note with this question.
 **What:** on game boards only, keep a small tally in the browser: per widget kind, how many times it was added, how many were deleted within a minute, and which size it was left at; per board, which kinds it ended with. No service, no request, nothing leaves the PC; it is inside the backup. One plain page under the main menu, "What I use on game boards", lists the counts. Used later to lay out I-22.
 **Tests:** unit: the tally from a saved run of adds and deletes. e2e: add and delete widgets on a game board, the page shows the counts; nothing is counted on the main whiteboard; no network request is made by it.
 
+## rotationkit
+
+### Ready
+
+#### RK-62 — No text written for strangers, on every page
+**In short:** Every sentence that explains how to read the site moves behind a "?", on all pages, so each page starts with its content.
+**Batch:** G
+**Sites:** private only
+**What:**
+1. Go through Home, Games (a game, the 4th-quarter view, Full Q4), Averages, Leaders (its three views) and the player page: every line whose job is to explain a rule, a mark or a number ("players with at least 3 of the last 5…", "Each dot is a player…", the garbage-time rule under Leaders' switches, the tagline on Home) leaves the page.
+2. Each goes into the hover of one "?" beside the thing it explains, word for word, and stays on "How to read this". Nothing is deleted from the help page.
+3. What stays visible: names of things, counts, and any words that change with the filters (which games are listed, how many).
+4. The report lists every line moved, page by page, so he can ask for one back.
+5. A test holds the result: on a 1920 × 1080 window the first row of content of each page starts no lower than 300 px from the top of the page area.
+**Tests:** e2e desktop: the 300 px rule on every page; each "?" opens its text. Phone: no sideways scroll.
+**Estimate:** build ~80 min · suite ~6 min
+
+#### RK-63 — From a player, one click to your other tools
+**In short:** The player's left column gets a row of small buttons: his page on the StatMuse builder, the team on CalendarKit, tonight's game board on the whiteboard, and the last box score on Hoops Junkie.
+**Batch:** G
+**Sites:** private only
+**What:**
+1. Under his team in the left column (RK-52), small labelled buttons in the order he uses elsewhere (HJ, HR is this site, CAL), each opening a new tab, each with RK-56's hint:
+   - "StatMuse": the StatMuse builder with this player filled in (the address the gauntlet's Rosters widget already builds for a player: its `src/rosters/links.ts`; copy that rule, do not invent one);
+   - "CAL": his team's schedule on the private CalendarKit (gauntlet-home.vercel.app/calendar);
+   - "Board": the whiteboard's board of his next game (`?game=<NBA game id>` on gauntlet-home.vercel.app), only when a next game is scheduled;
+   - "Box": his team's last game on Hoops Junkie (the link game rows already have).
+2. The roster lines get the StatMuse and Box buttons on hover, so a teammate is one click too.
+3. `SITES.md` gains these as private-only lines.
+**Tests:** unit: each address from a fixture player and game. e2e: the four buttons and their hints; no Board button with no next game.
+**Estimate:** build ~50 min · suite ~6 min
+
+#### RK-68 — Tonight's game while it is played
+**In short:** A game in progress shows each player's stretches on the floor so far, refreshed about once a minute while you have it open.
+**Batch:** J
+**Sites:** private only
+**What:**
+1. Today the data comes from a job that runs hourly on game nights, so a live game is up to an hour behind. This adds a live read for the one game on screen.
+2. A small server function on this site reads that game's play-by-play from the NBA's feed and answers the stints so far, built by the same code as the finished games (`stintsPbp.ts`), nothing else. The browser asks it once a minute only while a live game's page (or the page of a player whose team is playing) is open and its tab is in view; never in the background, never for finished games.
+3. The page says "LIVE · Q3 4:12 · updated 20 s ago" in red beside the score, the bars grow, and the player on the floor now has his open stint drawn to the current clock. When the game ends the page goes back to the stored data once the job has it, and says "final, full data in up to an hour" until then.
+4. Vercel budget, measured before it ships: the requests one watched game costs (expected about one a minute, so a few hundred a game). Say the number in the report. If one game costs more than 500, stop and ask the owner.
+5. The feed not answering: the last good stints stay, with "live data stopped at Q3 4:12".
+**Chosen in Claude chat, not yet confirmed by the owner:** once a minute; the 500-request stop.
+**Tests:** unit: stints from a half-played fixture play-by-play equal the first half of the finished one. e2e with a stubbed function: the LIVE line, a bar that grows between two answers, no request when the tab is hidden.
+**Estimate:** build ~150 min · suite ~6 min
+
+From the owner's batch of 2026-12-28 (Claude chat).
+
+#### RK-69 — Compare: two players, or one player against himself
+**In short:** A "Compare" button puts two sets of rotation bars one above the other: two players, two stretches of one player, or one game against his usual.
+**Batch:** K
+**Sites:** private only
+**Why (owner, 2026-12-28):** "compare option on rotationkit". Asked what to compare: "2 players and same player two stretches / usual stretch to a game".
+**What:**
+1. Where: the player page. A "Compare" button in its filter bar opens a second half under the first, on the same clock scale (the quarters line up exactly), each half with its own small filter bar.
+2. Three ways to fill the second half, one switch: **Another player** (the search box; same filters as the first half until changed), **Same player, another stretch** (his own second set of filters: Last 5 against Season, With X against Without X, Home against Away…), **One game against his usual** (pick one of his games: that game's bar on top, his usual pattern over the chosen filters under it).
+3. Between the two halves, one line of differences in plain words, from numbers the page already has: minutes, and by quarter when he first sits and when he comes back ("Q4: usually sits at 7:10, that night played all 12").
+4. The address holds the comparison, so it can be reopened; "Close compare" goes back to the page as it was.
+5. Phone (390 px): the halves stack and nothing scrolls sideways.
+**Chosen in Claude chat, not yet confirmed by the owner:** the line of differences (step 3); stacked rather than side by side, so the clocks line up.
+**Tests:** unit: the differences line from two fixtures. e2e desktop and phone: each of the three ways shows two halves on one scale; the address reopens it.
+**Estimate:** build ~120 min · suite ~6 min
+
 ## selfchat
 
 ### Approved
 
-#### SC-59 — Copy buttons show that they worked
-Owner, 2026-12-26 (with a picture of the copy button): "i need a little animation for when these get clicked in selfchat". Every copy button (a message's copy, copy text beside a picture, Copy batch) answers a click: the icon turns into a green tick with a small pop for about 1 second, then goes back; a failed copy shakes once and shows the existing error toast. No layout moves, no sound, and it respects "reduce motion" (the tick without the pop). Tests: click copy → the button has the "copied" state, and loses it after the delay.
+#### SC-61 — "Move message": pinned chats first
+Owner, 2026-12-28, picture of the "Move message" window with its "Move to" list on "BetTracker": "pinned chats should be pinned on these move tmessage thing too". The "Move to" list shows the chats in the same order as the chat list at the left: pinned chats first, in their order, with the pin mark, then the others in their order. The same in every other place that lists chats to pick one (moving several selected messages, SC-52). The chat the message is in is left out as today. Tests: with two pinned chats, they are the first two choices.
 
-#### SC-60 — A Ladders chat: messages tied to a ladder
-Owner, 2026-12-26 (with a picture of his "ladders" chat): "also figure out a way of linking ladders and the ladder boards and the ladder selchat thing". The way chosen in Claude chat, not confirmed by the owner: a new chat power "Ladders" in `CHAT_POWERS` (chat menu → Make Ladders chat; his "ladders" chat is the one). Above the typing box, a row of chips: the ladders alive and the ones that ended today, from bettracker's ramble feed (`ladders` in `GET /api/ramble`, BT-263), each with its name and rung. The chip that is on ties every message sent (`ramble: ladder:<id>` on the message, as games and bets do in the Bets chat); a tag on the message opens that ladder's view (all its messages); the tag's menu has "Open ladder" (bettracker) and "Open board" (the `board` address from the feed). `?ramble=ladder:<id>` opens the Ladders chat on that ladder's view, also for a ladder that is over. SC-46's picker changes a message's ladder afterwards. Offline rules as the Bets chat. No stored message is changed by the update. Blocked: waits for bettracker BT-263
+#### SC-62 — "Edit message" in place of "Edit caption"
+Owner, 2026-12-28, picture of a message's menu (Reply, Copy text, Copy message link, Star message, Pin message, Add message title, Edit tags, Duplicate message, Edit caption, Add sticker, Set project, Add section above, Select, Move, Delete): "should be edit message instead of edit caption". The menu line reads "Edit message" on every kind of message, with or without a picture; what it opens and does is unchanged. The same word in the window it opens, its toast and the shortcuts list, if they say "caption". Tests: the menu of a picture message and of a text message both say "Edit message".

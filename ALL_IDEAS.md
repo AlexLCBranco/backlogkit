@@ -113,6 +113,10 @@ Ideas only (not planned), by repo.
 - I-4 — Steps maps: moving a split carries its branches with it (PROJECT.md, Steps "v2 if wanted")
 - I-5 — Drop a screenshot (for example a tournament bracket) and build a tree from it automatically (2026-10-16, chat)
 
+## rotationkit
+
+- I-1 — "Solo banana minutes": show the minutes in which a player scores less than usual (the owner's name for it; he thinks it is when the player is on the floor without the other scorers and gets "quadruple teamed"). He does not know yet how to show it; it has no rule. (2026-11-21, kept 2026-12-27) [why: decision]
+
 ## selfchat
 
 - I-1 — Cross-device sync (formerly SC-20). Dropped from the code on 2026-11-24 because the owner uses one desktop; the v2.10.0 implementation remains in git history (`e80931f`).
