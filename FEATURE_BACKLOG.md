@@ -9,6 +9,19 @@ results in one line). Everything automatable is tested automatically; no manual 
 
 ## Ready
 
+### BL-85 — A stopped label says it is from the last run and that the batch will be tried again
+**In short:** A batch that stopped in the last run reads "Stopped in the last run (today 02:15) · the runner will try it again", so an old stop no longer looks like a problem that is still there.
+**Batch:** A
+**Why (owner, 2026-12-28, picture of the Run list after BL-83 and BL-84 went live: "bettracker · Batch Q · BT-278 — This batch stopped · the runner went on to the next one", "gauntlet · Batch H · GT-143 — This batch stopped · the run ended here", next to "If you start the runner now it builds 6 batches, starting with bettracker Batch Q"):** "its live so why is backlogkit still showing this". The labels were right, they came from the run that ended at 05:15Z, before the fixes; but nothing on the line says they are about a past run, or that the next run tries the batch again.
+**What:**
+1. In the Run list box and on the Runner page, when the run in `RUNNER_STATUS.md` has ended and a stopped batch is still on the Run list, its label starts with when: `Stopped in the last run (today 02:15)` (the run's `Ended` time in the owner's time zone; "yesterday 02:15", then the date for older).
+2. It ends with what happens next, from what the site already knows: `· the runner will try it again` when a start now would build it; the present "Waiting on your answer:" text when the item asks the owner something; `· stuck, it will be skipped` when every item of the batch is blocked.
+3. What the label says today (the runner went on / the run ended here) moves into the fold with the session's last words, as its first line.
+4. While a run is going, labels of that run stay as they are today.
+5. The colour of a stopped batch that will simply be tried again is the plain grey of a note, not the orange of a warning; orange stays for one that waits on the owner.
+**Tests (automatic):** unit: the three endings, from a status file plus lists; today / yesterday / older date; a run still going keeps today's text. Playwright (local): the Run list box and the Runner page show the new label and the old sentence inside the fold.
+**Estimate:** build ~25 min · suite ~7 min
+
 ## Held (needs the owner's "go"; never built from "build the backlog")
 
 ### BL-56 — BacklogKit shows what the build runner's last run did
