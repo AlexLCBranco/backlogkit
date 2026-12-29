@@ -50,6 +50,7 @@ Ideas only (not planned), by repo.
 - I-23 — Cup › History, a year's Groups page: the "Knockout rounds" strip is a tiny bracket in a half-empty box; private site only (2026-12-20, chat) [why: later]
 - I-24 — The Cup Simulator between the Final and the next Cup: every result is real, so there is nothing to pick and the page still says "pick the games to come"; ideas from chat: a "replay this Cup" mode where every game can be picked, or the sub-tab hidden until the next Cup; also its results on top are seven columns of small grey text. Owner: "the cup already fucking ended this tab in general will barely be used at all" (2026-12-20, chat) [why: later]
 - I-27 — Links to more outside sites the owner keeps open: pbpstats.com, and from his bookmarks StatDunk and RealGM NBA player stats. Owner, 2026-12-24: "these websites should have links maybe lets talk it through", then of these: "the others idk". pbpstats.com could not be opened from chat that day. Not here any more: "runthesims" (owner, same day: "is paid never mind"); NBA Nightly (CK-177, bettracker BT-210); PropsMadness and Radar NBA (statmuse-builder SM-38, SM-39); StatsHub is in CK-165 (2026-12-24) [why: decision]
+- I-28 — Slate: last night's final scores, one small box of score lines ("CLE 104 @ 112 BOS"), in a free cell of the last row when there is one. Offered in Claude chat for the dead space left by CK-196; the owner: "idk man" (2026-12-28, chat) [why: decision]
 
 ## cartolakit
 
@@ -81,6 +82,7 @@ Ideas only (not planned), by repo.
 - I-19 — The Slate's live scores pop-out window, removed by FK-140. Owner, 2026-12-18: cut it and "keep it as an idea or something ill do it when i have more resources" (2026-12-18) [why: later]
 - I-20 — The Slate's "⏱ Countdown" button (a timer to the day's next kick-off, FK-61), removed by FK-140. Owner, 2026-12-18: "same for countdown" (2026-12-18) [why: later]
 - I-21 — The Brasileirão Série B as a regular league: its schedule, table and clubs like the Série A. Owner, 2026-12-24: "is serie b brasileirão gettable for footykit as a regular for schedules". Checked in chat that day: yes. ESPN's feed, the one the whole app reads (`src/data/espn.ts`), has it as `bra.2` ("Brazilian Serie B"); its scoreboard for 18 Apr 2026 gave 7 matches with kick-off times and stadiums (Sport at América Mineiro, São Bernardo at Náutico and others). Not checked: its standings feed, the crests, past seasons, and what 20 more clubs with all their matches add to the daily data job. It would be a seventh `LeagueSlug` with its own rules in `config/leagues.ts` (4 up, 4 down), and the Copa do Brasil and state games of its clubs. He asked whether it can be had, not for it to be built: becomes a backlog item on his "go" (2026-12-24, chat) [why: decision]
+- I-22 — The grid: a colour per competition, and improving the grid in general. Owner, 2026-12-28: "i have some ideas for the footykit grid so put in ideas the colors for competitions and improving the grid in general" (2026-12-28, chat)
 
 ## gauntlet
 
@@ -104,6 +106,7 @@ Ideas only (not planned), by repo.
 - I-21 — Links to watch a past game (or one play) from the board: the owner wants to "possibly get links to watch the games" a team played without a player, and to watch each assist. No source for such links is known: the NBA's play-by-play file has no video address (2026-12-21) [why: waiting]
 - I-22 — A first page of a game board that comes already laid out (a "game sheet": big roster and the widgets he always adds). Owner, 2026-12-21: "first page could be more of a detailed view", then "we only gonna get this right after a big sample size". Waits for real use of the game-board widgets (and GT-101's counts, if built) (2026-12-21) [why: waiting]
 - I-23 — Ask StatMuse any question from the whiteboard and get the answer as a live table, through StatMuse's own paid door for apps (its API, in beta: https://developer.statmuse.com/). Read on 2026-12-22: it comes with StatMuse+ ($20 a month plus tax, only for people in the United States), for personal use only, never to make money from the numbers (ask them whether using it for bets is fine), and the monthly limit is not published. Reading its pages without paying is against its rules, and its pages can't be shown inside another site. Owner, 2026-12-22: "put the statmuse thing under ideas"; the Stats button uses ESPN instead (2026-12-22)
+- I-24 — Bracket widget (GT-154) filled with a tennis tournament's draw. Owner, 2026-12-28: "tennis in general cause its a tournament style system". Waits for his tennis app, which is not built yet; until then a tennis bracket is made by hand in Linkkit (2026-12-28, chat) [why: waiting]
 
 ## linkkit
 
