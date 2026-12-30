@@ -11,18 +11,6 @@ results in one line). Everything automatable is tested automatically; no manual 
 
 From the owner's batch of 2026-12-28 (Claude chat).
 
-### BL-87 — See how far a chain of batches got
-**In short:** While a repo builds batch after batch, its box shows a line like "Chain: A built · Q built · R is next · S waiting".
-**Batch:** A
-**Why (owner, 2026-12-28):** "when i ask a repo to keep building the next batch on backlogkit for that project each on a new session whats the best way of tracking that progress like which batches are done".
-**What:**
-1. Each batch already ends with one push that moves its items to `BUILT.md` and adds `## <date> — Batch A: <IDs>` to `REPORTS.md`, which the site reads. The chain adds two lines to `REPORTS.md`, written by the foreman of BL-86: at the start `## <date> — Chain started: Batch A, Batch Q, Batch R` and at the end `## <date> — Chain ended: built A, Q · stopped at R: <why in one sentence>` (or "built all 3"). `REPORTS.md` is a list file, so these pushes deploy nothing.
-2. The site: on that repo's box in "Will be built next" and on the Runner page, one strip, a piece per batch of the chain: "built 12:40" (green, opens its report), "is next" (the first one with no report yet), "waiting", "stopped: <why>" (red, with the button that copies the message to go on from there).
-3. Said plainly under it, as everywhere on this site: "This is the last thing the chat reported. The site cannot see whether it is still working." A chain with no new line for 3 hours says "No word since 14:10".
-4. The build runner's runs show in the same strip from their own status, so there is one way to read progress, whoever is building.
-**Tests:** unit: the strip from fixtures of `REPORTS.md` (started; two built; stopped; ended; nothing for 3 hours). e2e: a repo with a chain shows the strip and a stopped piece has its copy button.
-**Estimate:** build ~60 min · suite ~5 min
-
 From the owner's batch of 2026-12-28, second message (Claude chat).
 
 ### BL-88 — "Public vs private" as one clear table per project

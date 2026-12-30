@@ -43,4 +43,5 @@ export function itemMarkdown(item: { id: string | null; title: string; heading?:
 export function backlogMarkdown(sections: Section[]): string
 export interface Report { date: string; heading: string; batch: string | null; ids: string[]; first: string | null; text: string }
 export function parseReports(text: string | null | undefined): Report[]
+export function datedReports(text: string | null | undefined): (Report & { line: number })[]
 export function plainReportLine(line: string): string

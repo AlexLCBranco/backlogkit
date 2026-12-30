@@ -55,7 +55,8 @@ export type Files = Record<string, Record<string, string>>; // repo → path →
 export type Fails = Record<string, number>; // repo (or "list", "projects", "commits:<repo>") → HTTP status
 
 // snapshotAt: the date the commits API answers for backlogkit's ALL_*.md files (BL-41).
-export function mockGithub({ repos, files, fails = {}, projectsJson, snapshotAt }: { repos: Repo[]; files: Files; fails?: Fails; projectsJson?: string; snapshotAt?: string }) {
+// lineTimes: repo → when each line of its REPORTS.md was saved (BL-87); a repo without one answers an error.
+export function mockGithub({ repos, files, fails = {}, projectsJson, snapshotAt, lineTimes = {} }: { lineTimes?: Record<string, (string | null)[]>; repos: Repo[]; files: Files; fails?: Fails; projectsJson?: string; snapshotAt?: string }) {
   const calls: { url: string; headers: Record<string, string> }[] = [];
   const fetchImpl = async (input: string | URL | Request, init?: RequestInit) => {
     const url = String(input);
@@ -69,6 +70,12 @@ export function mockGithub({ repos, files, fails = {}, projectsJson, snapshotAt 
           ? repos.map((r) => ({ name: r.name, html_url: `https://github.com/AlexLCBranco/${r.name}`, private: !!r.private, pushed_at: r.pushed_at ?? '2026-11-17T10:00:00Z', created_at: r.created_at ?? '2026-01-01T00:00:00Z', default_branch: r.default_branch ?? 'main', owner: { login: 'AlexLCBranco' } }))
           : [];
       return text(JSON.stringify(list));
+    }
+    if (url === 'https://api.github.com/graphql') {
+      const { variables: v } = JSON.parse(String(init?.body)) as { variables: { r: string; p: string } };
+      const times = v.p === 'REPORTS.md' ? lineTimes[v.r] : undefined;
+      if (!times) return text('{}', 502);
+      return text(JSON.stringify({ data: { repository: { object: { blame: { ranges: times.flatMap((t, n) => (t ? [{ startingLine: n + 1, endingLine: n + 1, commit: { committedDate: t } }] : [])) } } } } }));
     }
     const c = url.match(/api\.github\.com\/repos\/AlexLCBranco\/([^/]+)\/commits\?(.*)$/);
     if (c) {

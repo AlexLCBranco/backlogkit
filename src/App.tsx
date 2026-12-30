@@ -12,6 +12,8 @@ import type { Data, Estimate, Idea, Project } from './types';
 import { SiteVersion } from './SiteVersion';
 import { BUILD_INFO } from './build-info';
 import { CopyButton, CopyMessage } from './CopyButton';
+import { ChainStrip } from './ChainStrip';
+import { stripsOf } from './chain';
 import { BATCH_HELP, CHAIN_HELP, CHAIN_LABEL, chainCopy, batchChoices, batchesOf, batchName, batchPlaces, NO_BATCH_NOTE, batchRef, projectBatchLine, type Batch } from './batches';
 import { BatchMenu, dropBatch, dragged, setDragged } from './BatchMenu';
 import { BatchWarnings } from './BatchWarnings';
@@ -525,7 +527,7 @@ function DoneGroup({ repo, items }: { repo: string; items: BoardItem[] }) {
  * copies what to type in a new Claude Code chat. `all` is every board item, so the top batch and the counts stay
  * right while a search or filter hides some items.
  */
-function NextLane({ items, again, all }: { items: BoardItem[]; again: BoardItem[]; all: BoardItem[] }) {
+function NextLane({ items, again, all, data, now }: { items: BoardItem[]; again: BoardItem[]; all: BoardItem[]; data: Data; now?: Date }) {
   const o = useOwner();
   const [over, setOver] = useState<string | null>(null);
   const repos = [...new Set([...items, ...again].map((i) => i.repo))];
@@ -547,6 +549,8 @@ function NextLane({ items, again, all }: { items: BoardItem[]; again: BoardItem[
               <ProjectLabel repo={repo} /> <span className="muted" data-testid="sessions-left">{projectBatchLine(batches)}</span>
               {chain && <CopyMessage text={CHAIN_LABEL} copy={chain} repo={repo} help={CHAIN_HELP} testId="copy-chain" />}
             </h3>
+            {/* BL-87: how far a chat's chain, or the runner, got in this repo. */}
+            {stripsOf(data, repo, now).map((s) => <ChainStrip key={s.key} strip={s} />)}
             {batches.map((b) => {
               const list = b.open.filter((i) => shown.has(i.key));
               if (!list.length) return null;
@@ -771,7 +775,7 @@ export function Home({ data, all = data, q, selected: valid, sort, now }: { data
         </>
       }
     >
-      <NextLane items={of('next')} again={visible.filter((i) => i.readyAgain && i.section === 'ready')} all={items} />
+      <NextLane items={of('next')} again={visible.filter((i) => i.readyAgain && i.section === 'ready')} all={items} data={all} now={now} />
     </Lane>
   );
 

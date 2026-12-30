@@ -6,6 +6,8 @@ import { useEffect, useId, useState } from 'react';
 import type { Data } from './types';
 import { cutOffSentence, endedSentence, lifeNote, lifeSentence, lineName, lineNotes, longCheckNote, longCheckSentence, runningSentence, staleSentence, when } from './runStatus';
 import { runProgress, type ProgressRow } from './runProgress';
+import { ChainStrip } from './ChainStrip';
+import { chainStrips, runnerStrips, type Strip } from './chain';
 import { StartButton } from './RunListBox';
 import { CopyButton } from './CopyButton';
 import { ItemsButton, ItemsPanel, useOpenItems } from './ItemsInfo';
@@ -122,6 +124,19 @@ function Row({ r, n, line, last, data, open, toggle }: { last: LastStop | null; 
   );
 }
 
+/** BL-87: one strip per project: how far a chat's chain, or this run, got. */
+function Strips({ title, strips }: { title: string; strips: Strip[] }) {
+  if (!strips.length) return null;
+  return (
+    <div className="chains" data-testid="chains">
+      <h3>{title}</h3>
+      {strips.map((s) => <ChainStrip key={s.key} strip={s} named />)}
+    </div>
+  );
+}
+export const CHAINS_TITLE = 'Chats that build batch after batch';
+export const RUN_STRIPS_TITLE = 'This run, project by project';
+
 export function RunnerPage({ data, now: fixed }: { data: Data; now?: Date }) {
   const status = data.runnerStatus ?? null;
   const now = useClock(status?.state === 'running', fixed);
@@ -129,6 +144,7 @@ export function RunnerPage({ data, now: fixed }: { data: Data; now?: Date }) {
   if (!status)
     return (
       <section className="runner-page" data-testid="runner-page">
+        <Strips title={CHAINS_TITLE} strips={chainStrips(data, now)} />
         <p data-testid="runner-never">{RUNNER_NEVER}</p>
         <p className="runner-start">
           {data.runnerCheck?.button ? (
@@ -150,6 +166,7 @@ export function RunnerPage({ data, now: fixed }: { data: Data; now?: Date }) {
   const overAny = p.rows.some((r) => r.over);
   return (
     <section className="runner-page" data-testid="runner-page" data-phase={p.phase}>
+      <Strips title={CHAINS_TITLE} strips={chainStrips(data, now)} />
       <p className={`runner-said runner-said-${p.phase.replace(' ', '-')}`} data-testid="runner-said" role="status">{said}</p>
       {/* BL-66: is it working, stuck or gone: the last sign of life from the runner's 10-min saves. */}
       {p.phase === 'running' && lifeSentence(status, now) && (
@@ -201,6 +218,7 @@ export function RunnerPage({ data, now: fixed }: { data: Data; now?: Date }) {
           <Row key={n} r={r} n={n} line={status.lines[n]} last={lasts.get(status.lines[n]!) ?? null} data={data} open={items.open === rowKey(n)} toggle={() => items.toggle(rowKey(n))} />
         ))}
       </ol>
+      <Strips title={RUN_STRIPS_TITLE} strips={runnerStrips(data, now)} />
       <p className="muted runner-how" data-testid="runner-how">
         {status.saveEveryMinutes ? RUNNER_HOW_SAVES(status.saveEveryMinutes) : RUNNER_HOW}
         {p.mode === 'count' && <> {RUNNER_COUNT_ONLY}</>}

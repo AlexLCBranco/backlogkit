@@ -32,17 +32,17 @@ export const BATCH_FILES = {
   delta: { 'BUILT.md': '# Built — delta\n\n## 2026-12-01\n- DE-1 — Done thing (v1.0.0)\n' },
 };
 
-export async function batchData(files: Record<string, Record<string, string>> = BATCH_FILES): Promise<Data> {
+/** lineTimes and now: BL-87, when each line of a repo's REPORTS.md was saved. */
+export async function batchData(files: Record<string, Record<string, string>> = BATCH_FILES, { lineTimes, now }: { lineTimes?: Record<string, (string | null)[]>; now?: () => Date } = {}): Promise<Data> {
   const repos = Object.keys(files).map((name) => ({ name, backlog_changed: '2026-12-05T10:00:00Z' }));
   const { fetchImpl } = mockGithub({
     repos,
     files,
+    lineTimes,
     projectsJson: projectsJson(repos.map((r) => ({ repo: r.name, description: `${r.name} app`, url: null, status: 'active', devices: null }))),
   });
-  return (await loadAll({ token: 'test-token', fetchImpl })) as Data;
+  return (await loadAll({ token: 'test-token', fetchImpl, now })) as Data;
 }
-
-
 
 const moveItem = (id: string, ...rest: string[]) => [`### ${id} — Title ${id}`, `**In short:** ${id} in plain words.`, ...rest, 'Spec text.', ''].join('\n');
 /** BL-27 / BL-28: a backlog with batches A and B, a no-letter item and a Held item (DM-3 waits for DM-1). */

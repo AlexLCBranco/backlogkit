@@ -1,6 +1,7 @@
 // What /api/projects answers (lib/github.mjs: loadAll).
 import type { AddedToday } from '../lib/added.mjs';
 import type { GoPublic } from '../lib/go-public.mjs';
+import type { Chain } from '../lib/chain.mjs';
 import type { SitesFile } from '../lib/sites.mjs';
 import type { RunList } from '../lib/run-list.mjs';
 import type { RunnerCheck } from '../lib/runner-check.mjs';
@@ -37,6 +38,8 @@ export interface Project {
   suite: SuiteRecord | null;
   /** BL-30: REPORTS.md's newest reports (none when the repo has no such file). */
   reports: Report[];
+  /** BL-87: the newest chain (one chat building batch after batch) in REPORTS.md; null = none. */
+  chain?: Chain | null;
   /** BL-47: GO_PUBLIC.md, read; null = the repo has none (it is then not on the Going public page). */
   goPublic?: GoPublic | null;
   /** BL-60: SITES.md, read; null or missing = the repo has none (one site: its projects.json link). */
