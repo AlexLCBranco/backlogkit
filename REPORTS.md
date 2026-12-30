@@ -2,6 +2,13 @@
 
 Claude Code's end-of-run reports, newest first (rules: CLAUDE.md, "Feature backlog, built list and ideas").
 
+## 2026-12-30 — Runner page: the two Start button gaps
+
+**Built** (v1.82.1): the two gaps named in the report of BL-90, on the owner's word. When the runner has said nothing for too long, the Runner page
+now has the "Start the runner" button next to "start it again". After a cut-off, and before the first run ever, it looks like a button, not like text.
+**Tests:** 679 unit + 152 Playwright passed, 3 skipped (the live-site ones), 5.2 min. Both new checks failed on the old code.
+**Blocked / ideas added:** none. **To test by hand:** nothing. **Still waiting:** no batch; BL-56 is on hold until the owner says "go".
+
 ## 2026-12-30 — Batch A: BL-90
 
 **Built** (v1.82.0): BL-90. While the site thinks a run is going, the Run list box and the Runner page keep a smaller "Start the runner" button, with
