@@ -6,11 +6,12 @@ Names, IDs, versions and times only.
 
 Run: running
 Started: 2026-12-29T13:28:08.599Z
-Updated: 2026-12-30T00:02:00.685Z
+Updated: 2026-12-30T00:05:15.792Z
 Ended: -
 Session time limit: 180 min
 Saved every: 10 min while a batch builds
-Last sign of life: 2026-12-30T00:01:55.927Z
+Last sign of life: 2026-12-30T00:05:03.272Z
+Full check: bettracker since 2026-12-30T00:04:47.826Z
 
 - calendarkit Batch C: CK-197 (guess none, took 0 min) → skipped: already built (v1.230.0).
 - gauntlet Batch J: GT-147, GT-148 (guess none, took 0 min) → skipped: already built.
@@ -33,7 +34,7 @@ Last sign of life: 2026-12-30T00:01:55.927Z
 - rotationkit Batch K: RK-69 (guess 126 min, took 31 min) → built: 0.46.0
 - rotationkit Batch L: RK-70 (guess 30 min, took 18 min) [not built: RK-70] → stopped: …". - **Small side effect:** the right column on Averages can now appear on slightly narrower windows, because the Heat map no longer reserves space. - `SITES.md` never mentioned the Heat map, so it…
   not pushed: 1 commit; finished: RK-70
-- statmuse-builder Batch A: SM-41, SM-42 (guess 93 min) → building: 2026-12-29T23:51:56.047Z
+- statmuse-builder Batch A: SM-41, SM-42 (guess 93 min) [full check: waiting since 2026-12-30T00:05:02.199Z; bettracker has it] → building: 2026-12-29T23:51:56.047Z
 - gauntlet Batch M: GT-151 (guess 119 min) → waiting
 - gauntlet Batch N: GT-152, GT-153 (guess 179 min) → waiting
 - gauntlet Batch O: GT-154 (guess 164 min) → waiting
