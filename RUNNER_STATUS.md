@@ -6,7 +6,7 @@ Names, IDs, versions and times only.
 
 Run: running
 Started: 2026-12-30T03:34:19.962Z
-Updated: 2026-12-30T10:28:28.326Z
+Updated: 2026-12-30T10:28:42.450Z
 Ended: -
 Session time limit: 180 min
 Saved every: 10 min while a batch builds
@@ -24,7 +24,7 @@ Last sign of life: 2026-12-30T10:20:42.683Z
 - statmuse-builder Batch B: SM-43, SM-44 (guess 83 min, took 40 min) → built: 0.57.0
 - statmuse-builder Batch C: SM-45, SM-46 (guess 158 min, took 34 min) → built: 0.59.0
 - statmuse-builder Batch D: SM-47 (guess 68 min, took 18 min) → built: 0.60.0
-- gauntlet Batch Q: GT-157 (guess 194 min) → waiting
+- gauntlet Batch Q: GT-157 (guess 194 min, took 0 min) → skipped: It is stuck: GT-157 waits for TK-21, which is in no project.
 - gauntlet Batch R: GT-159, GT-160, GT-161 (guess 204 min) → waiting
 - gauntlet Batch S: GT-162, GT-163 (guess 209 min) → waiting
 - linkkit LK-3 (guess none) → waiting
