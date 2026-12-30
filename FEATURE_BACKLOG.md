@@ -9,21 +9,6 @@ results in one line). Everything automatable is tested automatically; no manual 
 
 ## Ready
 
-From the owner's batch of 2026-12-28, second message (Claude chat).
-
-### BL-89 — The runner always says when the whole run should end
-**In short:** The Runner page always shows an end time for the whole run, also when one batch has no time estimate.
-**Batch:** C
-**Why (owner, 2026-12-28, picture of the Runner page: "3 of 17 batches done · about 21%", then "No guess: selfchat Batch A has no time estimate."):** "i need a estimate end time for the whole runner session in here".
-**What:**
-1. Where: `src/runProgress.ts` and `src/RunnerPage.tsx`. Today one batch with no estimate replaces the whole line with "No guess: …".
-2. New line, always there while a run is going, in large type right under the bar: "Should end around 04:40 · about 6 h 10 min left (a guess)". It adds the guesses of the batch being built (what is left of it by the clock) and of every waiting batch, plus the full-check waits already seen in this run, averaged, per waiting batch.
-3. A batch with no estimate is counted with the average of what that repo's batches really took in `BUILT.md` (the "took N min" numbers, last 10). The line then ends with "counting selfchat Batch A as 45 min, its repo's usual". A repo with no measured batch at all: the line says "at least" in front and ends with "not counting selfchat Batch A: no time known".
-4. A batch building past its guess moves the end time with the clock, never back.
-5. When the run is over the same place says "Ended 04:52 · took 7 h 02 min (the first guess was 6 h 30)".
-**Tests:** unit: every case above from fixtures (all guessed; one missing with repo history; one missing without; a batch over its guess; ended). e2e: the line is on the Runner page while a run is going.
-**Estimate:** build ~45 min · suite ~5 min
-
 ## Held (needs the owner's "go"; never built from "build the backlog")
 
 ### BL-56 — BacklogKit shows what the build runner's last run did

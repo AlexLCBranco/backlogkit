@@ -89,7 +89,7 @@ test.describe('The Runner page (BL-63)', () => {
     // done 45 + 30, building 30 of 60 min: (75 + 30) / 175 = 60%
     await expect(page.getByTestId('runner-bar-text')).toHaveText('2 of 4 batches done · about 60%');
     expect(await width(page, 'runner-bar-fill')).toBeCloseTo(60, 0);
-    await expect(page.getByTestId('runner-left')).toHaveText('About 70 min left · should end around 03:40 (a guess)');
+    await expect(page.getByTestId('runner-end')).toHaveText('Should end around 03:40 · about 1 h 10 min left (a guess)');
     await expect(page.getByTestId('runner-row-name')).toHaveText(['alpha Batch A · AL-1, AL-2', 'alpha Batch C · AL-6', 'alpha Batch B · AL-4', 'alpha AL-5']);
     await expect(words(page)).toHaveText([
       'built v1.4.0 · took 37 min (guess was 45)',
@@ -121,7 +121,20 @@ test.describe('The Runner page (BL-63)', () => {
     const colour = await row.getByTestId('runner-row-bar-fill').evaluate((el) => getComputedStyle(el).backgroundColor);
     expect(colour).toBe('rgb(232, 176, 75)'); // --warn
     await expect(page.getByTestId('runner-how')).toContainText('Over the guess is not an error');
-    await expect(page.getByTestId('runner-left')).toHaveText('About 40 min left · should end around 03:54 (a guess)');
+    await expect(page.getByTestId('runner-end')).toHaveText('Should end around 03:54 · about 40 min left (a guess)');
+  });
+
+  test('BL-89: a batch with no time estimate: the end time is still there, right under the bar, in large type', async ({ page }) => {
+    const s = running();
+    s.lines[3]!.guess = null;
+    await site(page, () => ({ 'RUNNER_STATUS.md': runnerStatusText(s) }));
+    await page.goto('/#/run');
+    const end = page.getByTestId('runner-end');
+    await expect(end).toHaveText('At least: should end around 03:00 · about 30 min left (a guess) · not counting alpha AL-5: no time known');
+    const [bar, line, text] = await Promise.all([page.getByTestId('runner-bar').boundingBox(), end.boundingBox(), page.getByTestId('runner-bar-text').boundingBox()]);
+    expect(line!.y).toBeGreaterThanOrEqual(bar!.y + bar!.height);
+    expect(line!.y + line!.height).toBeLessThanOrEqual(text!.y);
+    expect(await end.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(20);
   });
 
   test('no word for too long: says so, no end-time guess', async ({ page }) => {
@@ -129,7 +142,7 @@ test.describe('The Runner page (BL-63)', () => {
     await page.goto('/#/run');
     await expect(page.getByTestId('runner-page')).toHaveAttribute('data-phase', 'stale');
     await expect(page.getByTestId('runner-said')).toHaveText('No word from the runner since 02:00. It may have been closed. If its window is gone, start it again. Last report 02:00.');
-    await expect(page.getByTestId('runner-left')).toHaveCount(0);
+    await expect(page.getByTestId('runner-end')).toHaveCount(0);
   });
 
   test('BL-65: a cut-off run: says when and where, with the Start button; the bar stops there; the row says how to go on', async ({ page }) => {
@@ -139,7 +152,7 @@ test.describe('The Runner page (BL-63)', () => {
     await expect(page.getByTestId('runner-said')).toHaveText('The last run was cut off at 02:00 (the PC went off or the runner was closed) while building alpha Batch B. Start the runner to go on.');
     await expect(page.getByTestId('runner-page').getByTestId('run-start-button')).toBeVisible();
     await expect(page.getByTestId('runner-stopped')).toHaveText('The run was cut off at alpha Batch B.');
-    await expect(page.getByTestId('runner-left')).toHaveCount(0);
+    await expect(page.getByTestId('runner-end')).toHaveCount(0);
     await expect(words(page).nth(2)).toHaveText('cut off (building since 02:00). Start the runner to go on: it builds this again first.');
     await expect(words(page).nth(3)).toHaveText('not reached');
   });
@@ -165,7 +178,7 @@ test.describe('The Runner page (BL-63)', () => {
     await expect(page.getByTestId('runner-bar-text')).toHaveText('1 of 3 batches done · about 31%'); // 45 / 145
     await expect(page.getByTestId('runner-stopped')).toHaveText('The run stopped at alpha Batch B.');
     await expect(page.getByTestId('runner-needs-you')).toHaveText('1 batch stopped and needs you: alpha Batch B'); // it asks something
-    await expect(page.getByTestId('runner-left')).toHaveCount(0);
+    await expect(page.getByTestId('runner-end')).toHaveText('Ended 02:20 · took 1 h 35 min (the first guess was 2 h 25)'); // BL-89
     await expect(words(page).nth(1)).toHaveText('Stopped in the last run (today 02:20) · the runner will try it again · Waiting on your answer: which colour should it be? · took 20 min (guess was 60)');
     // BL-67: the last words are in a fold, closed by default; an old file names no built / not built IDs
     const stop = page.getByTestId('runner-row').nth(1).getByTestId('runner-stop');
@@ -235,7 +248,7 @@ test.describe('The Runner page (BL-63)', () => {
     await site(page, () => ({ 'RUNNER_STATUS.md': runnerStatusText(s) }));
     await page.goto('/#/run');
     await expect(page.getByTestId('runner-bar-text')).toHaveText('1 of 3 batches done · 33%');
-    await expect(page.getByTestId('runner-left')).toHaveCount(0);
+    await expect(page.getByTestId('runner-end')).toHaveCount(0);
     await expect(page.getByTestId('runner-how')).toContainText('no time guesses, so the bar counts batches only');
     expect(await width(page, 'runner-row-bar-fill', 1)).toBe(0);
   });

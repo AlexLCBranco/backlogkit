@@ -160,7 +160,7 @@ export function RunnerPage({ data, now: fixed }: { data: Data; now?: Date }) {
   const lasts = new Map(status.lines.map((l) => [l, lastStop(data, status, l, now)])); // BL-85
   // an old stop that the runner simply tries again does not need the owner
   const needs = (l: StatusLine) => lasts.get(l)?.warn ?? true;
-  const p = runProgress(status, now, (l) => lasts.get(l)?.[stopNeeds(data, l).some((n) => n.question) ? 'short' : 'text'] ?? null, needs);
+  const p = runProgress(status, now, (l) => lasts.get(l)?.[stopNeeds(data, l).some((n) => n.question) ? 'short' : 'text'] ?? null, needs, data);
   const said = p.phase === 'running' ? runningSentence(status, now) : p.phase === 'cut off' ? cutOffSentence(status, now) : p.phase === 'stale' ? `${staleSentence(status, now)} Last report ${when(status.updatedAt, now)}.` : `${endedSentence(status, now)} Last report ${when(status.updatedAt, now)}.`;
   const rowKey = (n: number) => `${status.startedAt}:${n}`; // a new run starts with every panel closed
   const overAny = p.rows.some((r) => r.over);
@@ -188,6 +188,8 @@ export function RunnerPage({ data, now: fixed }: { data: Data; now?: Date }) {
       )}
       <div className="runner-whole">
         <Bar fill={p.fill} kind={(p.phase === 'ended' || p.phase === 'cut off') && p.stoppedText ? 'stopped' : 'whole'} testId="runner-bar" label="The whole run" />
+        {/* BL-89: when the whole run should end (always there while it is going), or when it ended. */}
+        {p.endText && <p className="runner-end" data-testid="runner-end">{p.endText}</p>}
         <p className="runner-bar-text" data-testid="runner-bar-text">{p.barText}</p>
         {/* BL-67: a stopped batch is not counted as done; this names each one, with a link to its row. */}
         {p.needsYou && (
@@ -210,7 +212,6 @@ export function RunnerPage({ data, now: fixed }: { data: Data; now?: Date }) {
             ))}
           </p>
         )}
-        {p.leftText && <p className="runner-left" data-testid="runner-left">{p.leftText}</p>}
         {p.stoppedText && <p className="runner-stopped" data-testid="runner-stopped">{p.stoppedText}</p>}
       </div>
       <ol className="runner-rows" data-testid="runner-rows">

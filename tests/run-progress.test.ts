@@ -1,7 +1,8 @@
 // BL-63: the Runner page's maths (src/runProgress.ts) and RUNNER_STATUS.md's minutes (lib/runner-status.mjs).
 import { describe, expect, it } from 'vitest';
 import { cutOffStatus, parseRunnerStatus, runnerStatusText, type RunnerStatus, type StatusLine } from '../lib/runner-status.mjs';
-import { runProgress } from '../src/runProgress';
+import { parseBuiltDays } from '../lib/lists.mjs';
+import { runProgress, usualMinutes } from '../src/runProgress';
 import { batchGuess, lifeNote, lifeSentence, lineMark, longCheckSentence } from '../src/runStatus';
 import type { Data } from '../src/types';
 
@@ -54,7 +55,7 @@ describe('the Runner page maths', () => {
     expect(p.mode).toBe('minutes');
     expect(p.fill).toBeCloseTo(75 / 200);
     expect(p.barText).toBe('2 of 5 batches done · about 37%');
-    expect(p.leftText).toBe('About 125 min left · should end around 04:05 (a guess)');
+    expect(p.endText).toBe('Should end around 04:05 · about 2 h 05 min left (a guess)');
     expect(p.rows[0]).toMatchObject({ mark: '✓', fill: 1, words: 'built v1.156.0 · took 37 min (guess was 45)' });
     expect(p.rows[3]).toMatchObject({ mark: '', fill: 0, words: 'waiting · guess 40 min' });
     expect(p.rows[4]!.name).toBe('boardkit BD-9');
@@ -66,7 +67,7 @@ describe('the Runner page maths', () => {
     expect(p.rows[2]).toMatchObject({ mark: '▶', fill: 0.5, over: false, words: 'building · 30 min so far (since 02:00) · guess 60 min' });
     expect(p.fill).toBeCloseTo((75 + 30) / 200);
     expect(p.barText).toBe('2 of 5 batches done · about 52%');
-    expect(p.leftText).toBe('About 95 min left · should end around 04:05 (a guess)');
+    expect(p.endText).toBe('Should end around 04:05 · about 1 h 35 min left (a guess)');
   });
 
   it('at its guess and over it: the bar waits at 95%, warning, "over the guess by N min"; never 100% before the report', () => {
@@ -75,14 +76,14 @@ describe('the Runner page maths', () => {
     const over = runProgress(five(), new Date(at('03:14')));
     expect(over.rows[2]).toMatchObject({ fill: 0.95, over: true, words: 'building · 74 min so far (since 02:00) · guess 60 min · over the guess by 14 min' });
     expect(over.fill).toBeCloseTo((75 + 57) / 200);
-    expect(over.leftText).toBe('About 65 min left · should end around 04:19 (a guess)');
+    expect(over.endText).toBe('Should end around 04:19 · about 1 h 05 min left (a guess)');
   });
 
-  it('a batch with no guess: no end time, it says which batch has none', () => {
+  it('a batch with no guess: the end time is still there, and says which batch is not in it', () => {
     const s = five();
     s.lines[3]!.guess = null;
     const p = runProgress(s, new Date(at('02:30')));
-    expect(p.leftText).toBe('No guess: footykit Batch J has no time estimate.');
+    expect(p.endText).toBe('At least: should end around 03:25 · about 55 min left (a guess) · not counting footykit Batch J: no time known');
     expect(p.rows[3]!.words).toBe('waiting · no guess');
     // its share of the bar is the average guess, so the others still add up
     expect(p.fill).toBeCloseTo((75 + 30) / (200 - 40 + 40));
@@ -100,7 +101,7 @@ describe('the Runner page maths', () => {
     const p = runProgress(s, new Date(at('04:00')));
     expect(p.phase).toBe('ended');
     expect(p.barText).toBe('1 of 3 batches done · about 45%');
-    expect(p.leftText).toBeNull();
+    expect(p.endText).toBe('Ended 03:00 · took 2 h 00 min (the first guess was 1 h 40)');
     expect(p.stoppedText).toBe('The run stopped at calendarkit Batch K.');
     expect(p.rows[1]).toMatchObject({ mark: '■', fill: 0, words: 'This batch stopped · the run ended here · took 41 min (guess was 30)' });
     expect(p.needsYou).toBe('1 batch stopped and needs you: calendarkit Batch K');
@@ -127,7 +128,7 @@ describe('the Runner page maths', () => {
     const p = runProgress(s, new Date(at('02:50')));
     expect(p.mode).toBe('count');
     expect(p.barText).toBe('3 of 5 batches done · 60%');
-    expect(p.leftText).toBeNull();
+    expect(p.endText).toBeNull();
     expect(p.rows[3]).toMatchObject({ fill: 0, over: false, words: 'building · 50 min so far (since 02:00)' });
     expect(p.rows[4]!.words).toBe('waiting');
     expect(p.rows[0]!.words).toBe('built v1.0.0');
@@ -136,7 +137,68 @@ describe('the Runner page maths', () => {
   it('a stale run: no end-time guess (the runner may be gone)', () => {
     const p = runProgress(five(), new Date(at('05:30'))); // updated 02:00, limit 180 + 10
     expect(p.phase).toBe('stale');
-    expect(p.leftText).toBeNull();
+    expect(p.endText).toBeNull();
+  });
+});
+
+describe('BL-89: when the whole run should end', () => {
+  const built = (repo: string, took: string[]) => ({ projects: [{ repo, built: parseBuiltDays(`# Built\n\n## 2026-12-16\n${took.map((t, n) => `- XX-${n + 1} — Thing (v1.0.${n})${t && ` (took ${t})`}\n`).join('')}`) }] }) as unknown as Data;
+  const end = (s: RunnerStatus, hhmm: string, data?: Data) => runProgress(s, new Date(at(hhmm)), undefined, undefined, data).endText;
+  const without = (n = 3) => {
+    const s = five();
+    s.lines[n]!.guess = null;
+    return s;
+  };
+
+  it("a repo's usual: the average of its newest 10 measured times; lines with none do not count", () => {
+    const data = built('footykit', ['40 min, suite 5 min', '', '50 min, suite 5 min']);
+    expect(usualMinutes(data, 'FootyKit')).toBe(45);
+    expect(usualMinutes(data, 'footykit', ['XX-1'])).toBe(50);
+    expect(usualMinutes(built('footykit', [...Array(10).fill('20 min, suite 1 min'), '500 min, suite 1 min']), 'footykit')).toBe(20);
+    expect(usualMinutes(built('footykit', ['']), 'footykit')).toBeNull();
+    expect(usualMinutes(data, 'nope')).toBeNull();
+    expect(usualMinutes(undefined, 'footykit')).toBeNull();
+  });
+
+  it('a batch with no estimate counts as its repo\'s usual, and the line says so', () => {
+    const data = built('footykit', ['40 min, suite 5 min', '50 min, suite 5 min']);
+    expect(end(without(), '02:30', data)).toBe("Should end around 04:10 · about 1 h 40 min left (a guess) · counting footykit Batch J as 45 min, its repo's usual"); // 30 + 45 + 25
+    const two = without();
+    two.lines[4]!.guess = null; // boardkit has no measured batch
+    expect(end(two, '02:30', data)).toBe("At least: should end around 03:45 · about 1 h 15 min left (a guess) · counting footykit Batch J as 45 min, its repo's usual · not counting boardkit BD-9: no time known");
+  });
+
+  it('the batch being built, with no estimate, counts what is left of the usual', () => {
+    expect(end(without(2), '02:30', built('gauntlet', ['50 min, suite 5 min']))).toBe("Should end around 03:55 · about 1 h 25 min left (a guess) · counting gauntlet Batch Q as 50 min, its repo's usual"); // 20 + 40 + 25
+  });
+
+  it('every minute and second: the end time never goes back; past the guess it moves with the clock', () => {
+    const s = five('building', new Date('2026-12-17T02:00:30').toISOString());
+    let last = '';
+    for (let sec = 60; sec < 80 * 60; sec += 10) {
+      const t = /around (\d\d:\d\d)/.exec(runProgress(s, new Date(new Date(at('02:00')).getTime() + sec * 1000)).endText!)![1]!;
+      expect(t >= last, `${t} after ${last}`).toBe(true);
+      last = t;
+    }
+    expect(end(s, '03:00')).toContain('around 04:05');
+    expect(end(s, '03:20')).toContain('around 04:25');
+  });
+
+  it('full-check waits seen in this run count for every waiting batch', () => {
+    const s = five();
+    s.lines[0]!.waited = 20;
+    s.lines[1]!.waited = 10; // 15 on average, for 2 waiting batches
+    expect(end(s, '02:30')).toBe('Should end around 04:35 · about 2 h 05 min left (a guess)');
+  });
+
+  it('over: when it ended, how long it took, and the guess it started with', () => {
+    const s = without();
+    s.lines.forEach((l) => Object.assign(l, { state: 'built', detail: '1.0.0' }));
+    Object.assign(s, { state: 'ended', startedAt: at('01:00'), endedAt: at('08:02') });
+    expect(end(s, '09:00', built('footykit', ['50 min, suite 5 min']))).toBe('Ended 08:02 · took 7 h 02 min (the first guess was 3 h 30)');
+    expect(end(s, '09:00')).toBe('Ended 08:02 · took 7 h 02 min (the first guess was at least 2 h 40)');
+    s.lines.forEach((l) => (l.guess = null));
+    expect(end(s, '09:00')).toBe('Ended 08:02 · took 7 h 02 min');
   });
 });
 
@@ -145,7 +207,7 @@ describe('BL-65: a cut-off run on the Runner page', () => {
     const s = cutOffStatus(five(), at('09:00'))!;
     const p = runProgress(s, new Date(at('09:01')));
     expect(p.phase).toBe('cut off');
-    expect(p.leftText).toBeNull();
+    expect(p.endText).toBeNull();
     expect(p.stoppedText).toBe('The run was cut off at gauntlet Batch Q.');
     expect(p.rows[2]).toMatchObject({ kind: 'cut off', mark: '✗', fill: 0, words: 'cut off (building since 02:00). Start the runner to go on: it builds this again first.' });
     expect(p.rows[3]!.words).toBe('not reached');
@@ -175,7 +237,7 @@ describe('standing in line for the full check (BL-78)', () => {
     const p = runProgress(inLine(), NOW);
     expect(p.rows[2]).toMatchObject({ kind: 'building', inLine: true, mark: '⧗', over: false, words: 'waiting for the full check · gauntlet has it · 34 min in line · built for 9 min · guess 28 min' });
     expect(p.rows[2]!.fill).toBeCloseTo(9 / 28);
-    expect(p.leftText).toMatch(/^About 84 min left/); // 19 + 40 + 25
+    expect(p.endText).toBe('Should end around 04:30 · about 1 h 33 min left (a guess)'); // 19 + 40 + 25, and the 14 min waited over 3 batches, for the 2 waiting ones
     expect(runProgress(inLine({ waited: 0, guess: 5 }), NOW).rows[2]).toMatchObject({ over: true, words: expect.stringContaining('built for 23 min · guess 5 min · over the guess by 18 min') });
     expect(runProgress(inLine({ waitingFor: undefined }), NOW).rows[2]!.words).toContain('waiting for the full check · 34 min in line');
   });

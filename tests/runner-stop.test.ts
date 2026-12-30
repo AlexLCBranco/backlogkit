@@ -113,7 +113,7 @@ describe('BL-75: a batch whose question was answered during the run', () => {
   });
   it('the time left counts its minutes again; the running sentence says why an earlier line is being built', () => {
     const s = run([stoppedM({ state: 'waiting', detail: null, guess: 20, took: null, again: true }), { entry: e('selfchat', 'A', 'SC-46'), state: 'building', detail: at('17:50'), guess: 30, took: null }]);
-    expect(runProgress(s, now).leftText).toMatch(/^About 40 min left/);
+    expect(runProgress(s, now).endText).toContain('about 40 min left (a guess)');
     s.lines[0] = stoppedM({ state: 'building', detail: at('17:55'), guess: 20, took: null, again: true });
     s.lines[1]!.state = 'built';
     expect(runningSentence(s, now)).toContain('footykit Batch M (answered during the run)');
