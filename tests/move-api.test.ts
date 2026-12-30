@@ -269,7 +269,7 @@ describe('/api/move (BL-11)', () => {
     expect(gh.file('demo', 'IDEAS.md')).toBe(IDEAS);
     expect((await POST(post({ ...req, list: 'Somewhere' }))).status).toBe(409);
     // BL-88: every list the page names is taken.
-    for (const list of Object.values(LIST)) expect((await POST(post({ ...req, list, answer: ' ' }))).json()).resolves.toMatchObject({ error: 'Type what should change first' });
+    for (const list of Object.values(LIST)) await expect((await POST(post({ ...req, list, answer: ' ' }))).json()).resolves.toMatchObject({ error: 'Type what should change first' });
     expect((await POST(post({ ...req, answer: ' ' }))).status).toBe(409);
     expect((await POST(post(req, 'wrong'))).status).toBe(401);
     expect(gh.log('demo')).toHaveLength(3);
