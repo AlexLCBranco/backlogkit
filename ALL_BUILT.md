@@ -7,8 +7,12 @@ Newest day first; "### Internal" housekeeping left out.
 ## 2026-12-30
 
 **backlogkit**
+- BL-88 — “Public vs private” as one clear table per project (v1.80.0) (took 5 min, suite 5.4 min) Each project with two sites has one table: a row per feature, what the private and the public site have, and grey rows for what is planned for only one; filters with counts on top, and a “⋯” on each row saves your wish as an idea, marks the row “asked 28 Dec” and has an Undo.
 - BL-87 — See how far a chain of batches got (v1.79.0) (took 5 min, suite 6.1 min) While a chat (or the build runner) builds batch after batch, its project’s box and the Runner page show one line like “Chain: A built 12:40 · Q is next · R waiting”; a built one opens its report, and a stopped one says why and has the button to go on.
 - BL-86 — “Copy: build every batch” for one repo (v1.78.0) (took 9 min, suite 6.1 min) A project with two or more batches waiting has a second copy button: its message makes one Claude Code chat build them all, one after another, each in a fresh helper with a clean memory, and stop at the first one that goes wrong.
+
+**bettracker**
+- Opening a bet from a ladder's climb always shows it selected (v0.363.1) Now and then the Bets page loaded a second time and nothing was selected.
 
 **calendarkit**
 - CK-196 — The Slate without its two extra boxes (v1.233.0) The "Note for the night" and "Tonight" boxes are gone from the Slate's last row: the note is one thin line over the games, and the header line goes on with the night's facts ("9 games · 2 on TV · 2nd night: …"). On both sites; the whiteboard's Slate gets the same with its next calendarkit version.
@@ -51,6 +55,10 @@ Newest day first; "### Internal" housekeeping left out.
 ## 2026-12-29
 
 **bettracker**
+- BT-322 — "Wolves" everywhere instead of "Timberwolves" (v0.363.0) The app writes "Wolves" for Minnesota, and "Fix old bets" (Analytics, Part of game) lists every bet, planned pick and skipped bet that still says "Timberwolves", with one button to rename them.
+- BT-321 — "got 6 pts" instead of "got 6 of 2" (v0.362.3) After a pick on part of a game the grey words say what he got with the pick's own word for the stat; an under still says its "max".
+- BT-320 — A click anywhere on a banked line ticks it (v0.362.2) In the odds box's "Add to a banked bet" list a click on a line, or Space or Enter, only ticks it; the button under the list opens the bet window for the ticked ones.
+- BT-319 — "Ladder death" in the calendar day's top right corner (v0.362.1) On the Analytics calendar, how a ladder ended ("1 ladder death") stands in the day's top right corner; the line under the net has only the record and the banked wins.
 - BT-279 — "BOARD" on football bets too (v0.362.0) A football bet whose match is in FootyKit has BOARD after SS and FM: it opens that match's board on the whiteboard, from the row, a leg, the panel, the bets pop-up and the whiteboard's ladder card.
 - "Copy from a bet…" when building a mission's bets (v0.361.0) "Build the bets" fills its pick rows from a logged or planned bet, one row per leg; rows already filled stay, and the tier is yours to choose.
 - Empty mission conditions say "Any sport", "Any market", "Any stake" (v0.360.1) In the mission window an empty condition says in grey that anything counts, not a number that looks already typed.

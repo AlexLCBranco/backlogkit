@@ -8,22 +8,6 @@ Planned items only, by repo.
 
 ### Ready
 
-#### BL-88 — "Public vs private" as one clear table per project
-**In short:** The Public vs private page becomes a table per project: one row per feature, a Private and a Public column, grouped by part of the site, with filters and plain buttons in place of "change this".
-**Batch:** B
-**Why (owner, 2026-12-28, picture of calendarkit's two bullet lists, 20 and 3):** "the public vs private thing will escalate a lot the page has to look insanely better man this looks lazy". And of the "change this" buttons: "what will the change this button do exactly it has to be incorporated on this new redesigned section".
-**What:**
-1. Where: `src/BothSitesPage.tsx` (BL-82). The head of each project stays (name, both live versions, red when the public one is behind).
-2. Under it, one table in place of the two bullet lists. A row is one difference from `SITES.md`, in the owner's words as written there. Columns: the feature · Private · Public. A cell is a green tick, a grey dash, or the words of that site when the two differ ("Live scores" / "Scores once a day"). Rows keep one height; long words wrap, nothing is cut with "…".
-3. Rows are grouped under small headings by part of the site. The group is the first word of the difference's id in `SITES.md` where the repo gives one (calendarkit's `@site <id>` lines: slate, cup, schedule, standings…); a row with none goes under "Other". Never guess a group from the sentence.
-4. Over the table, filter chips with their counts: "All 23 · Only private 20 · Only public 3 · Different 0". One click, remembered per project, a step of ← →.
-5. Items planned for only one site (today's "coming" list) are rows too, greyed, with their ID and "planned" in the cell of the site they are for.
-6. "change this" goes. Each row has a "⋯" at its right end with what can be asked, in plain words, only the ones that make sense for that row: "Put this on the public site too", "Take this off the public site", "Make it private only", "Something else…" (the typing box of today). Said once under the page's title: "These buttons change no site. They save your wish as an idea in that project, for Claude chat to plan." A click saves the same idea as today (BL-82's `AnswerForm` path) with the sentence chosen, confirms in one line with Undo, and marks the row "asked 28 Dec" until that idea leaves the project's ideas.
-7. A project with no `SITES.md` or an unreadable one keeps today's plain sentence.
-**Chosen in Claude chat, not yet confirmed by the owner:** the table layout itself (he asked for "insanely better", no design); grouping by the id's first word; the three ready-made sentences.
-**Tests:** unit: rows, groups and counts from fixtures of `SITES.md` (only private, only public, different, planned, no id). e2e: the filters; a row's menu saves an idea with the chosen sentence and Undo takes it back; no row is cut at 1900 px wide.
-**Estimate:** build ~90 min · suite ~5 min
-
 #### BL-89 — The runner always says when the whole run should end
 **In short:** The Runner page always shows an end time for the whole run, also when one batch has no time estimate.
 **Batch:** C
@@ -68,52 +52,6 @@ Blocked: waits for statmuse-builder SM-42
 **Estimate:** build ~45 min · suite ~3 min
 
 A batch from the owner (2026-12-29, Claude chat, 27 numbered notes with pictures of his live apps; the bettracker ones are below, each with its number in that list). His words are in quotes. Pictures are not in the repo: what they showed is written in each item. Choices he made in the chat are written as decided; what Claude chat chose alone is under "Chosen in Claude chat, not yet confirmed by the owner".
-
-#### BT-319 — Calendar day: "ladder death" sits in the top right corner
-**In short:** On a day of the Analytics calendar, "1 ladder death" moves out of the record line to the day's top right corner.
-**Batch:** G
-**Why (owner, 2026-12-29, note 1, picture of a day cell: "27", "-5,48u", then "4W-8L 1 ladder death 3 banked · 1.59 1.59 1.76" wrapping on two lines):** "ladder death should be placed on the top right corner".
-**What:**
-1. Where: the day cell of the Analytics calendar (`src/components/CalendarView.tsx`, `LadderEnds`).
-2. Every way a ladder ended that day ("1 ladder death", "1 ladder won", "1 ladder cashed") is drawn in the cell's top right corner, level with the day's number, in its own colour as today. It leaves the record line, which then holds the record and the banked wins only.
-3. Its click (opens the ladder) and its hover stay. Nothing is cut with "…": two kinds on one day stack in that corner.
-**Tests:** e2e: a day with a dead ladder shows it in the corner and not in the record line; the click opens the ladder.
-**Estimate:** build ~20 min · suite ~3 min
-
-#### BT-320 — Banked list: a click anywhere on a line ticks it
-**In short:** In "Add to a banked bet", clicking a line only ticks it; nothing opens until the button under the list is pressed.
-**Batch:** G
-**Why (owner, 2026-12-29, note 3, picture of the list under "Add to a banked bet", 17 banked lines each with a tick box):** "clicking anywhere inside a banked bet here just marks them as one of the selected ones i dont wanna go to the banked bet from here im just selecting them".
-**What:**
-1. Where: the list of `src/components/OddsBox.tsx` (BT-260's ticks). Today a click on a line's text opens that bet's next leg at once.
-2. A click anywhere on a line ticks or unticks it, the same as its box. The line no longer opens anything.
-3. The button under the list adds the bet to every ticked line, as today; with one line ticked it does what a click on the line did before. With none ticked it is not there.
-4. Keyboard: Space or Enter on a line ticks it.
-**Tests:** e2e: a click on a line's name ticks it and opens no window; one ticked line plus the button opens that bet's next leg; two ticked add to both.
-**Estimate:** build ~20 min · suite ~3 min
-
-#### BT-321 — "got 6 pts" instead of "got 6 of 2"
-**In short:** The grey words after a pick on part of a game say what he got with the stat's name, like "got 6 pts".
-**Batch:** G
-**Why (owner, 2026-12-29, note 16, picture of "Harden 2 4q pts · got 6 of 2"):** "here instead of saying 'got 6 of 2' say 'got 6 pts'".
-**What:**
-1. Where: `gotText` / `hadText` (`src/lib/had.ts`, BT-288), and so every place that shows them (the row, the cards, the whiteboard's card through `saidActual`).
-2. "got 6 of 2" becomes "got 6 pts": the number, then the stat as the pick names it (pts, ass, reb …; the pick's own word). The "of 2" goes. An under keeps its "max": "got 6 pts, max 4". The rest of the line ("· 11 → 12") stays.
-3. A pick whose stat cannot be read keeps the number alone: "got 6".
-**Tests:** unit: points, assists, an under, a pick with no readable stat, with and without "had".
-**Estimate:** build ~15 min · suite ~2 min
-
-#### BT-322 — "Wolves" everywhere instead of "Timberwolves"
-**In short:** The team is written "Wolves" everywhere in the app, and old bets that say "Timberwolves" can be renamed in one click.
-**Batch:** G
-**Why (owner, 2026-12-29, note 2, picture of a row "Timberwolves @ Nuggets" with its buttons wrapping):** "can u change everywhere thats written as timberolves to wolves for the sake of space does that break everything". Checked in Claude chat: games are matched by team code and "wolves" is already a known way to write Minnesota (`SHORT` in `src/lib/boxScore.ts`), so nothing breaks.
-**What:**
-1. The name the app writes for MIN is "Wolves" (`TEAMS` / `nbaTeamName` in `src/lib/boxScore.ts`); "Timberwolves" and "Minnesota Timberwolves" stay known ways to write it, so every match by name still finds the team.
-2. Saved bets are never changed silently: "Fix old bets" lists every bet, leg, planned pick and skipped bet whose game, selection or bet text has the word "Timberwolves", with one button that writes "Wolves" in its place (one undo step). Watched marks, links and results keep working, since they go by the team's code.
-3. Players & teams: "Timberwolves" and "Wolves" are one team there without him joining them.
-4. Suggestions in the forms offer "Wolves", not both.
-**Tests:** unit: both names give MIN; the rename's changes for a bet, a leg and a planned pick. e2e: a new game from the panel reads "Wolves @ Nuggets"; "Fix old bets" renames an old one and its watched mark stays.
-**Estimate:** build ~40 min · suite ~4 min
 
 #### BT-323 — Hover "At stake" / "If all win": every bet behind the number
 **In short:** Pointing at the day's "At stake" or "If all win" in the panel lists every bet in it, small, and for "If all win" what each one adds.
