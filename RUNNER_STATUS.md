@@ -6,14 +6,14 @@ Names, IDs, versions and times only.
 
 Run: running
 Started: 2026-12-30T18:01:46.228Z
-Updated: 2026-12-30T19:37:00.038Z
+Updated: 2026-12-30T19:41:35.383Z
 Ended: -
 Session time limit: 180 min
 Saved every: 10 min while a batch builds
 Last sign of life: 2026-12-30T19:36:46.144Z
 
 - gauntlet Batch O: GT-154 (guess 164 min, took 75 min) [left out: GT-155, blocked] → built
-- footykit Batch D: FK-156 (guess 40 min) → building: 2026-12-30T19:16:55.078Z
+- footykit Batch D: FK-156 (guess 40 min, took 25 min) → built: 0.169.0
 - gauntlet Batch Q: GT-157 (guess 194 min) → waiting
 - bettracker Batch F: BT-318 (guess 48 min) → waiting
 - bettracker Batch H: BT-323, BT-324, BT-325, BT-326 (guess 189 min) → waiting
