@@ -6,7 +6,7 @@ Names, IDs, versions and times only.
 
 Run: running
 Started: 2026-12-30T03:34:19.962Z
-Updated: 2026-12-30T07:03:30.466Z
+Updated: 2026-12-30T07:06:34.657Z
 Ended: -
 Session time limit: 180 min
 Saved every: 10 min while a batch builds
@@ -17,7 +17,7 @@ Last sign of life: 2026-12-30T07:03:07.663Z
 - footykit Batch C: FK-152, FK-153, FK-154 (guess 180 min, took 46 min) → built: 0.161.0
 - footykit Batch D: FK-155, FK-156 (guess 115 min, took 28 min) [left out: FK-156, not built] → built: 0.162.0
 - footykit Batch E: FK-157 (guess 100 min, took 83 min) → built: 0.163.1
-- footykit Batch F: FK-158, FK-159, FK-160 (guess 145 min) → building: 2026-12-30T06:33:25.236Z
+- footykit Batch F: FK-158, FK-159, FK-160 (guess 145 min, took 33 min) → built: 0.166.0
 - footykit Batch G: FK-161 (guess 130 min) → waiting
 - footykit Batch H: FK-162 (guess 130 min) → waiting
 - calendarkit Batch B: CK-196 (guess 72 min) → waiting
