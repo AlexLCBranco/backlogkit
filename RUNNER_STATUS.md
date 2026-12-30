@@ -6,7 +6,7 @@ Names, IDs, versions and times only.
 
 Run: running
 Started: 2026-12-30T03:34:19.962Z
-Updated: 2026-12-30T04:35:32.581Z
+Updated: 2026-12-30T04:41:41.820Z
 Ended: -
 Session time limit: 180 min
 Saved every: 10 min while a batch builds
@@ -14,7 +14,7 @@ Last sign of life: 2026-12-30T04:35:23.492Z
 
 - gauntlet Batch O: GT-154 (guess 164 min, took 0 min) → skipped: It is stuck: GT-154 waits for linkkit LK-3 → run linkkit LK-3 first.
 - footykit Batch B: FK-150, FK-151 (guess 110 min, took 21 min) → built: 0.158.0
-- footykit Batch C: FK-152, FK-153, FK-154 (guess 180 min) → building: 2026-12-30T03:55:26.609Z
+- footykit Batch C: FK-152, FK-153, FK-154 (guess 180 min, took 46 min) → built: 0.161.0
 - footykit Batch D: FK-155, FK-156 (guess 115 min) → waiting
 - footykit Batch E: FK-157 (guess 100 min) → waiting
 - footykit Batch F: FK-158, FK-159, FK-160 (guess 145 min) → waiting
