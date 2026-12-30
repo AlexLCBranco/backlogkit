@@ -8,34 +8,6 @@ Planned items only, by repo.
 
 ### Ready
 
-#### BL-86 — "Copy: build every batch" for one repo
-**In short:** A repo's box gets a second copy button whose message makes one Claude Code chat build that repo's waiting batches one after another, each in a fresh helper with a clean memory.
-**Batch:** A
-**Why (owner, 2026-12-28):** "on backlogkit when i copy a build the backlog i should get the option of copying the backlog and on that message it sets up the repo to build each new batch on a new chat once the previous one finishes".
-**What:**
-1. What is true first, in plain words on the button's hover: a Claude Code chat cannot open another chat. What it can do is start a helper (a sub-agent) that has its own clean memory, which is what a new chat is for. So the copied message makes the chat a foreman that builds nothing itself.
-2. Where: next to "Copy" on a repo in "Will be built next" (`src/batches.ts`, `CopyMessage`). "Copy: build every batch" copies a message that names every batch waiting and not blocked in that repo, in order, with every ID (the BL-36 rule): "Build these batches one after another: Batch A: BT-272, BT-273. Batch Q: BT-278. For each one start a fresh sub-agent that builds exactly that batch by this repo's rules (its own full check, one push, its report) and wait for it. Build nothing yourself. After each one, read its report. Stop the chain at the first batch that was stopped, failed its check or built nothing, and tell me which and why. If main shows different batches or items than these, build nothing and tell me the difference."
-3. The "Batches" section of CLAUDE.md, the same text in every repo, gets one rule for this message: one batch per sub-agent, the foreman keeps only each report's ten lines, a `Blocked:` question is never answered by the foreman, and the chain's lines of BL-87 are written.
-4. Before shipping, try it once on a throwaway repo with two tiny batches: a sub-agent must be able to run the full check and push. If it cannot, build nothing more, leave this item with a `Blocked:` line saying exactly what failed.
-5. The build runner stays as it is; this is for when he is at the PC and wants one repo emptied from the desktop app.
-**Chosen in Claude chat, not yet confirmed by the owner:** sub-agents as the "new chat" (the only way one pasted message can do it).
-**Tests:** unit: the message for a repo with a blocked batch in the middle (left out, named as left out). e2e: the button copies it; a repo with one waiting batch has no second button.
-**Estimate:** build ~60 min · suite ~5 min
-
-#### BL-87 — See how far a chain of batches got
-**In short:** While a repo builds batch after batch, its box shows a line like "Chain: A built · Q built · R is next · S waiting".
-**Batch:** A
-**Why (owner, 2026-12-28):** "when i ask a repo to keep building the next batch on backlogkit for that project each on a new session whats the best way of tracking that progress like which batches are done".
-**What:**
-1. Each batch already ends with one push that moves its items to `BUILT.md` and adds `## <date> — Batch A: <IDs>` to `REPORTS.md`, which the site reads. The chain adds two lines to `REPORTS.md`, written by the foreman of BL-86: at the start `## <date> — Chain started: Batch A, Batch Q, Batch R` and at the end `## <date> — Chain ended: built A, Q · stopped at R: <why in one sentence>` (or "built all 3"). `REPORTS.md` is a list file, so these pushes deploy nothing.
-2. The site: on that repo's box in "Will be built next" and on the Runner page, one strip, a piece per batch of the chain: "built 12:40" (green, opens its report), "is next" (the first one with no report yet), "waiting", "stopped: <why>" (red, with the button that copies the message to go on from there).
-3. Said plainly under it, as everywhere on this site: "This is the last thing the chat reported. The site cannot see whether it is still working." A chain with no new line for 3 hours says "No word since 14:10".
-4. The build runner's runs show in the same strip from their own status, so there is one way to read progress, whoever is building.
-**Tests:** unit: the strip from fixtures of `REPORTS.md` (started; two built; stopped; ended; nothing for 3 hours). e2e: a repo with a chain shows the strip and a stopped piece has its copy button.
-**Estimate:** build ~60 min · suite ~5 min
-
-From the owner's batch of 2026-12-28, second message (Claude chat).
-
 #### BL-88 — "Public vs private" as one clear table per project
 **In short:** The Public vs private page becomes a table per project: one row per feature, a Private and a Public column, grouped by part of the site, with filters and plain buttons in place of "change this".
 **Batch:** B
@@ -81,131 +53,6 @@ Tests (automatic): the runner writes the file's lines for built, skipped, stoppe
 
 ### Ready
 
-#### BT-279 — "BOARD" on football bets too
-**In short:** A football bet gets the same BOARD button as an NBA bet, opening that match's board on the whiteboard.
-**Batch:** Q
-Blocked: waits for gauntlet GT-145
-**Why (owner, 2026-12-27, in Claude chat):** "i should be able to create boards for soccer games too just like with the nba ones".
-**What:**
-1. Where: `boardOf` and `gameBoardUrl` (`src/lib/boxScore.ts`, `src/lib/dayLinks.ts`). A football leg whose match is found on footykit's day (as the SS and FM buttons find it) gets BOARD after them, with the address gauntlet GT-145 gives for a football match.
-2. Everywhere the NBA BOARD shows: the row, the leg lines, the day's Board button list, the Tonight panel's row.
-3. A match the app cannot find: no button, as with the other links.
-**Tests:** unit: the address for a found match; none for an unknown one. e2e: "Coventry x Chelsea" has SS, FM, BOARD.
-**Estimate:** build ~30 min · suite ~2 min
-
-A batch from the owner (2026-12-28, Claude chat, 24 numbered notes with pictures of his live apps; the bettracker ones are below). His words are in quotes. Pictures are not in the repo: what they showed is written in each item.
-
-A batch from the owner (2026-12-28, Claude chat): missions he described one by one, all hypothetical ("its all hypotheticals man let me just go through scenarios and u add dtuff to the backlog"), then a list of other kinds of missions books run, written by Claude from general knowledge and not checked against his books, to which he said "add all these in". His words are in quotes. Every new condition and target below is off / absent on the missions already saved, and the hand (bets put on or taken off a mission) still wins over every rule.
-
-#### BT-309 — A mission's bonus followed into the PP batch it paid for
-**In short:** A PP batch placed with a mission's bonus says which mission, and the mission's plus/minus then counts what that batch really paid, not the bonus's face value.
-**Why (owner, 2026-12-28, told that BT-308 counts a claimed bonus at face value):** "if its a bonus payout then its a 99% chance it will go towards a pp batch".
-**What:**
-1. Needs BT-308. Where: the PP batch's bonus (`bonus` on the batch, or an all-bonus batch; BT-134, `src/lib/ppBonus.ts`), the batch's form, `src/lib/missionStats.ts`, the mission's card.
-2. A batch that uses a bonus gets a select "Bonus from mission…": the claimed bonus missions at that book not yet tied to a batch, newest first, and "none". Saved as the mission's id on the batch (one mission, one batch); nothing is moved in the bankroll, it only links. Offered once more on the mission's card after "Claim": "Used on a PP batch…".
-3. The mission's card and the Stats tab then say: "R$ 25 bonus → PP batch of 12 Jan: paid R$ 38,40" (the real money its bonus PPs paid, from `ticketView`; "still running" while PPs are open).
-4. The plus/minus of BT-308 changes: the bets' net + what the tied batch's bonus PPs paid in real money. A bonus claimed and not tied to a batch, or whose batch is still running, is shown apart ("R$ 25 bonus not yet played") and is in no sum. Face value is never added to real money.
-5. PP batches stay out of the Bets and Analytics totals as today: only the Missions stats read this.
-6. A link that finds nothing (batch or mission deleted) is not shown.
-**Chosen in Claude chat, not yet confirmed by the owner:** the whole design: tying one mission to one batch by a select, and replacing face value by the batch's real payout.
-**Tests:** unit: the plus/minus with a bonus not tied, tied and running, tied and settled. e2e: claim a bonus mission, make a bonus batch from it, settle a PP won → the mission's line shows what it paid.
-**Estimate:** build ~60 min · suite ~3 min
-
-#### BT-310 — A mission's start and due hour
-**In short:** A mission's start and end each get an optional hour, and the card counts down to the due hour.
-**Why (owner, 2026-12-28):** "another thing si the due date theres always a start date and a due date" … "theres an hour". Today the dates are whole days: a mission due at 18:00 counts a bet of 22:00.
-**What:**
-1. Where: `Mission` (`startTime`, `endTime`, "HH:MM" local, null = the whole day, as every mission already saved), `validateMission`, `matchesMission`, `missionProgress`, `timeLeftText`, `endingSoon` (`src/lib/missions.ts`), the form (an hour box beside each `DateField`), the `missions` table, import and backup.
-2. A bet placed on the start or the end day counts only when the moment it was saved (`createdAt`, read as local time) is inside the hours. Days in between are whole. A bet saved late for a wager really made in time is put on by hand, as today.
-3. The card: "due Fri 02 Jan · 18:00", and on the last day "5 h left" / "40 min left" in place of "ends today"; Expired from the due hour on, not from the next day.
-4. The top bar's mark (ending soon with work left) says the hour too.
-**Chosen in Claude chat, not yet confirmed by the owner:** the hour of a bet is the moment it was saved in the app (bets have no typed time of their own).
-**Tests:** unit: a bet before, at and after the due hour on the end day; no hour = whole day; the countdown's words. e2e: a mission due an hour ago is Expired today.
-**Estimate:** build ~40 min · suite ~3 min
-
-#### BT-311 — A mission whose bonus can only be played on one game
-**In short:** A mission's reward can be tied to a game ("only on Brazil x …, live"): the claim puts it in the bankroll with that limit, the app reminds him on the game's day, and the bet placed with it is tied back to the mission.
-**Why (owner, 2026-12-28):** "one other type of bonus is like bet on a game and ull get a nonus to bet on that game exclusively so bet 10 bucks on this dumbass brasil friendly game and ull get 10 bucks IN BONUS TO BET ON THAT SAME BRASIL FRIENDLY LIVE".
-**What:**
-1. Needs BT-299 (the mission's Game condition and live / pregame): the first half, "bet 10 on this game", is a mission with that game as its condition.
-2. Where: `Mission`, the form, `claimEntry` (`src/lib/missions.ts`), the bankroll's entries (`src/lib/bankroll.ts`), the bet form, the mission's card. Reward, new optional part "Only to bet on": a game and its date (filled with the mission's own Game condition by one click, "the same game"), and live only / pregame only / either.
-3. Claim: the bonus entry gets the game's date as its `expiry` (the bankroll already drops an expired bonus) and its note says the limit ("Mission: … · only on Brazil x …, live"). `MoneyEntry` keeps the mission's id so the limit can be read back, never from the note's words.
-4. On the game's day, while that bonus is not yet played: a line on the Missions page and in the top bar's mark ("R$ 10 bonus to play on Brazil x … today, live"). No game time is fetched for it: the day only.
-5. A bet saved in bonus money at that book on that game (and live, when the limit says so) is offered "Played with the mission's bonus?" once; yes ties the bet to the mission. The card then says what it paid, and BT-308 / BT-309 count that bet's real winnings as the bonus's worth, as they do a PP batch's.
-6. The app only warns, never refuses: a bonus bet on another game saves as today.
-**Chosen in Claude chat, not yet confirmed by the owner:** the whole design: the limit as part of the reward, the reminder by day only, tying the bonus bet by a question after its save.
-**Tests:** unit: the claim's entry (expiry, mission id), the reminder's day, which bet is offered the tie. e2e: a game mission done and claimed, a live bonus bet on that game tied, the card shows what it paid.
-**Estimate:** build ~70 min · suite ~3 min
-
-#### BT-312 — Hypothetical missions, kept out of the bet log
-**In short:** A mission can be in H$ ("bet H$ 1000 on the NBA by Friday for H$ 1000 of bonus"), and the H$ bets made for it count nowhere in the Bets log, its record or Analytics.
-**Why (owner, 2026-12-28):** "hypotheticals gotta work too here cause ill log some shit as example once this gets built so the mission will be like bet H$1000 on the nba by friday to get 1000 in hyupothetical bonus money so the hypothetical money wagered on these missions doesnt count on the actual bet log for the shots". His shots are logged in H$, so a mission's H$ bets must never mix with them.
-**What:**
-1. Needs BT-300 (which money counts): its choice gets a fourth value, `hypothetical`. The reward can already be H$; a hypothetical mission's reward is H$ and its claim goes to the H$ side of the bankroll only (a rehearsal, as a PP batch's bonus in H$: no real or bonus balance moves).
-2. A hypothetical mission never counts a bet by the rule alone: his H$ shots on the same sport and days are not the mission's. Only bets made FOR it count: the builder's (BT-306, `source` of kind `mission`), a bet saved with the bet form's new select "For mission…" (the active missions whose money the bet is in; it sets the same `source`), and a bet put on by hand on the card, which is asked "Take it out of the bet log?" (yes sets the source too). The conditions still say which of those fit: one that breaks a condition is listed on the card with its reason and does not move the bar.
-3. Out of the log: a bet whose `source` is a hypothetical mission is in no row of the Bets page, no count, record, net, wagered, open amount, banked list, day card, calendar day, Analytics figure, swing, feed for the whiteboard or CSV. One place decides it: AppProvider gives `bets` without them and `missionBets` apart (as PP batches are apart), so no total has to know; `/api/cards` and the other server answers leave them out the same way. The JSON backup keeps them.
-4. They are seen, settled, edited and deleted on the mission's card (its list of bets gets W / L / V and the row's menu) and counted in the Missions stats (BT-308), H$ never added to real money.
-5. Taking the mission off a bet ("Not for this mission" in its menu) puts it back in the log as an ordinary bet; deleting the mission asks whether its bets go back to the log or are deleted with it.
-6. Real-money and bonus missions do not change: their bets stay ordinary bets in the log and its totals (BT-308's point 9), counted by the rule as today; "For mission…" on such a bet only ties it (the stats, the system) and takes nothing out.
-7. CLAUDE.md's Missions line says all of this.
-**Chosen in Claude chat, not yet confirmed by the owner:** only H$ mission bets leave the log, real-money ones stay; a hypothetical mission counts only bets made for it, never his other H$ bets by the rule; they are settled on the mission's card.
-**Tests:** unit: a bet for an H$ mission is in `missionBets` and in none of the log's totals or counts (bet count, record, net, wagered, open); the rule alone never counts an H$ bet. e2e: an H$ mission, a bet saved "For mission…": the Bets page and its header do not change, the card's bar moves, W on the card completes it, Claim adds H$ only.
-**Estimate:** build ~110 min · suite ~4 min
-
-From the owner's batch of 2026-12-28 (Claude chat, 18 items with pictures).
-
-#### BT-313 — Order a day's bets "Pregame first" or "Live first"
-**In short:** The order menu of a day's bets gets two more choices: "Pregame first" and "Live first".
-**Batch:** D
-**Why (owner, 2026-12-28, picture of the order menu: As added … No brainers first):** "one of the orders should be pregame first/live first".
-**What:**
-1. `src/lib/dayOrder.ts`, `src/components/DayOrder.tsx`: two new entries after "Pending first". Pregame or live is `src/lib/situation.ts`'s rule and nothing else (a dutch is live when any split is, a rollover or ladder goes by its first bet).
-2. Inside each half the day's own order is kept. Whole blocks move, as with every other order.
-**Tests:** unit: both orders on a day with a live dutch, a ladder and plain bets. e2e: picking each one.
-**Estimate:** build ~15 min · suite ~3 min
-
-#### BT-314 — The calendar's day view as rows, not cards
-**In short:** A day opened from the calendar shows one line per bet with the result first, so the whole night reads at a glance; the cards stay one click away.
-**Batch:** D
-**Why (owner, 2026-12-28, picture of Sun 27 Dec, 17 bets as cards):** "cards in here is stupid gimme some other options where seeing every bet and the result is quicker". He picked rows. On the order: "i should be able to order them with the same usual options but by default its by earliest to latest in that day". On grouping by game: "i would have to see how it looks first".
-**What:**
-1. Where: `src/components/DayPanel.tsx`. The header (figures, links, the day's note) stays.
-2. Under it the bets are rows, the look the whiteboard already draws (`src/betkit/Rows.tsx` through the same data, `drawnCards`): no second design. One line per bet: the result word first, coloured (Won, Lost, Open, Dead, Cashed…), then the pick, "×2" and the tags, the odds, the stake, what it made or has banked. Columns line up down the panel; nothing is cut with "…", a long pick wraps.
-3. Legs, a dutch's splits and a ladder's rungs are folded under their line; a click on the line opens them.
-4. At the panel's top right, the Bets page's order menu (`DayOrder`, with BT-313's two), its own choice for this panel, remembered. It opens on "By start time", earliest game first. "By game" there is how he sees the grouped look.
-5. Beside it a switch "Rows | Cards", opening on Rows, remembered. Cards is today's view unchanged ("Copy cards" and the whiteboard keep using cards).
-**Chosen in Claude chat, not yet confirmed by the owner:** "earliest to latest" read as the games' start time, not when the bet was saved ("As added" is in the menu for that).
-**Tests:** unit: the rows of a day with a twin, a dutch, a ladder and a banked shot say what their cards say. e2e: the panel opens on rows by start time; the order menu and the switch work and are remembered; a line opens its legs.
-**Estimate:** build ~75 min · suite ~3 min
-
-#### BT-315 — The TV mark sits under the time in the panel's games
-**In short:** In the "Tonight" panel a game's TV mark moves under its start time, lined up with it.
-**Batch:** E
-**Why (owner, 2026-12-28, picture of four games, "TV" at the far end of the second team's line):** "the tv labels are on the wrong place it should be under the time but like aligned".
-**What:** `src/components/RailTeams.tsx`: a game is two lines, the time on the first. The TV mark goes on the second line in the time's column, its left edge on the time's left edge. It leaves the row of chips, so those lines get that room back. Its hover stays.
-**Tests:** e2e: the TV mark's left edge equals the time's, on the second line, and no game changes height.
-**Estimate:** build ~15 min · suite ~3 min
-
-#### BT-316 — The panel's date in large type
-**In short:** The "Tonight" panel says its date in large white type next to the title.
-**Batch:** E
-**Why (owner, 2026-12-28, picture: "Tonight" large, "Mon, 28 Dec" small and grey at the far right):** "the date also has to be more highlighted".
-**What:** `src/components/DayRail.tsx`: the title line reads "Tonight · Mon 28 Dec", the date in the title's size and white. Another day: the date alone, as now, in that size. The big-day chip stays under it.
-**Tests:** e2e: the date is in the title line at the title's type size, for today and for another day.
-**Estimate:** build ~10 min · suite ~3 min
-
-#### BT-317 — CalendarKit's month pop-up picks the panel's day
-**In short:** The panel's date box is replaced by a small calendar button that opens a month to click a day in, as in CalendarKit.
-**Batch:** E
-**Why (owner, 2026-12-28, pictures of the panel's "24/12/2026" box and of CalendarKit's calendar icon):** "gimme the calendar date picker that calendarkit has".
-**What:**
-1. Where: the date box of `DayRail.tsx`. `DateField` gets a `calendar` look (the rule "every date box is DateField" stays): "‹", a calendar button, "›", and "Today".
-2. The button opens a month pop-up copied from the PRIVATE CalendarKit's (its `src/components/PeriodNav.tsx`; change it there first if it must change): month and year with arrows, the days in a grid, today ringed, the picked day filled. A click on a day picks it and closes; Esc or a click outside closes.
-3. Days with a bet of his carry a small dot (from the bets already loaded; no request).
-4. Picking a day is the same step of ← → as today (`rail-date`).
-**Tests:** e2e: open, change month, pick a day, the panel shows it; Esc closes; the dot is on a day with a bet.
-**Estimate:** build ~40 min · suite ~3 min
-
 #### BT-318 — A player's page shows his face and who he is
 **In short:** A player's page in Players & teams starts with his face, number, team, age, year in the league, draft pick, college and home town.
 **Batch:** F
@@ -219,6 +66,222 @@ Blocked: waits for statmuse-builder SM-42
 5. The file unreadable: the page as today, nothing said.
 **Tests:** unit: the match (full name, joined name, nickname, shared name → none). e2e: a player's page shows the face and line from a fixture file; an unknown name shows neither.
 **Estimate:** build ~45 min · suite ~3 min
+
+A batch from the owner (2026-12-29, Claude chat, 27 numbered notes with pictures of his live apps; the bettracker ones are below, each with its number in that list). His words are in quotes. Pictures are not in the repo: what they showed is written in each item. Choices he made in the chat are written as decided; what Claude chat chose alone is under "Chosen in Claude chat, not yet confirmed by the owner".
+
+#### BT-319 — Calendar day: "ladder death" sits in the top right corner
+**In short:** On a day of the Analytics calendar, "1 ladder death" moves out of the record line to the day's top right corner.
+**Batch:** G
+**Why (owner, 2026-12-29, note 1, picture of a day cell: "27", "-5,48u", then "4W-8L 1 ladder death 3 banked · 1.59 1.59 1.76" wrapping on two lines):** "ladder death should be placed on the top right corner".
+**What:**
+1. Where: the day cell of the Analytics calendar (`src/components/CalendarView.tsx`, `LadderEnds`).
+2. Every way a ladder ended that day ("1 ladder death", "1 ladder won", "1 ladder cashed") is drawn in the cell's top right corner, level with the day's number, in its own colour as today. It leaves the record line, which then holds the record and the banked wins only.
+3. Its click (opens the ladder) and its hover stay. Nothing is cut with "…": two kinds on one day stack in that corner.
+**Tests:** e2e: a day with a dead ladder shows it in the corner and not in the record line; the click opens the ladder.
+**Estimate:** build ~20 min · suite ~3 min
+
+#### BT-320 — Banked list: a click anywhere on a line ticks it
+**In short:** In "Add to a banked bet", clicking a line only ticks it; nothing opens until the button under the list is pressed.
+**Batch:** G
+**Why (owner, 2026-12-29, note 3, picture of the list under "Add to a banked bet", 17 banked lines each with a tick box):** "clicking anywhere inside a banked bet here just marks them as one of the selected ones i dont wanna go to the banked bet from here im just selecting them".
+**What:**
+1. Where: the list of `src/components/OddsBox.tsx` (BT-260's ticks). Today a click on a line's text opens that bet's next leg at once.
+2. A click anywhere on a line ticks or unticks it, the same as its box. The line no longer opens anything.
+3. The button under the list adds the bet to every ticked line, as today; with one line ticked it does what a click on the line did before. With none ticked it is not there.
+4. Keyboard: Space or Enter on a line ticks it.
+**Tests:** e2e: a click on a line's name ticks it and opens no window; one ticked line plus the button opens that bet's next leg; two ticked add to both.
+**Estimate:** build ~20 min · suite ~3 min
+
+#### BT-321 — "got 6 pts" instead of "got 6 of 2"
+**In short:** The grey words after a pick on part of a game say what he got with the stat's name, like "got 6 pts".
+**Batch:** G
+**Why (owner, 2026-12-29, note 16, picture of "Harden 2 4q pts · got 6 of 2"):** "here instead of saying 'got 6 of 2' say 'got 6 pts'".
+**What:**
+1. Where: `gotText` / `hadText` (`src/lib/had.ts`, BT-288), and so every place that shows them (the row, the cards, the whiteboard's card through `saidActual`).
+2. "got 6 of 2" becomes "got 6 pts": the number, then the stat as the pick names it (pts, ass, reb …; the pick's own word). The "of 2" goes. An under keeps its "max": "got 6 pts, max 4". The rest of the line ("· 11 → 12") stays.
+3. A pick whose stat cannot be read keeps the number alone: "got 6".
+**Tests:** unit: points, assists, an under, a pick with no readable stat, with and without "had".
+**Estimate:** build ~15 min · suite ~2 min
+
+#### BT-322 — "Wolves" everywhere instead of "Timberwolves"
+**In short:** The team is written "Wolves" everywhere in the app, and old bets that say "Timberwolves" can be renamed in one click.
+**Batch:** G
+**Why (owner, 2026-12-29, note 2, picture of a row "Timberwolves @ Nuggets" with its buttons wrapping):** "can u change everywhere thats written as timberolves to wolves for the sake of space does that break everything". Checked in Claude chat: games are matched by team code and "wolves" is already a known way to write Minnesota (`SHORT` in `src/lib/boxScore.ts`), so nothing breaks.
+**What:**
+1. The name the app writes for MIN is "Wolves" (`TEAMS` / `nbaTeamName` in `src/lib/boxScore.ts`); "Timberwolves" and "Minnesota Timberwolves" stay known ways to write it, so every match by name still finds the team.
+2. Saved bets are never changed silently: "Fix old bets" lists every bet, leg, planned pick and skipped bet whose game, selection or bet text has the word "Timberwolves", with one button that writes "Wolves" in its place (one undo step). Watched marks, links and results keep working, since they go by the team's code.
+3. Players & teams: "Timberwolves" and "Wolves" are one team there without him joining them.
+4. Suggestions in the forms offer "Wolves", not both.
+**Tests:** unit: both names give MIN; the rename's changes for a bet, a leg and a planned pick. e2e: a new game from the panel reads "Wolves @ Nuggets"; "Fix old bets" renames an old one and its watched mark stays.
+**Estimate:** build ~40 min · suite ~4 min
+
+#### BT-323 — Hover "At stake" / "If all win": every bet behind the number
+**In short:** Pointing at the day's "At stake" or "If all win" in the panel lists every bet in it, small, and for "If all win" what each one adds.
+**Batch:** H
+**Why (owner, 2026-12-29, note 7, picture of "At stake 5u H$ 5.000,00 · If all win +9,05u +H$ 9.046,44"):** "hovering over the units should get me a popup with every bet like with the individual bet buttons in that section but with all the bets for the day so they have to be smaller and in the if they all win imma need something there to cause i think that counts double dutch wins too so a breakdown of what needs to happen sounds redundant but i think its worth it".
+**What:**
+1. Where: the two lines of `src/components/DayRail.tsx`, in the panel's own pop-up (`MarkPopups`, a new kind; never a second pop-up system).
+2. "At stake": one short line per bet the number counts (pick, odds, stake), smaller than the "1 bet" pop-up's blocks, grouped by game. A click opens the bet.
+3. "If all win": the same lines, each with what it adds to the number, and the lines always add up to the number shown (picked and added by the figure's own function, as BT-214).
+4. Dutches: under each dutch, in words, which case the number counts (for example "both sides win: +2,10u" or "its normal win: +0,62u"). The builder reads how `ifAllWin` counts a dutch today and writes that; if it counts every split winning, the pop-up's first line says so: "Dutches are counted with every side winning."
+5. One list per kind of money, as the lines are.
+**Tests:** unit: the lines add up to both numbers, with a dutch, a rollover and a ladder in the day. e2e: the pop-up opens on both lines; a click opens the bet.
+**Estimate:** build ~60 min · suite ~4 min
+
+#### BT-324 — Sport chips say shown or hidden with a mark
+**In short:** The "NBA" and "Football" chips over the panel's games get a green check when that sport's games are shown and a red cross when they are hidden.
+**Batch:** H
+**Why (owner, 2026-12-29, note 10, picture of "GAMES (NBA) (Football)"):** "gimme a green v check if the games of that league are selected and the negative equivalent if they arent selected".
+**What:** Where: the sport chips of the panel (`useHiddenSports`, `shownGames`). A shown sport's chip starts with a green "✓", a hidden one with a red "✕" and its name dimmed. The click and what it hides stay as today (games with no bet only). The chip's hover says "NBA games are shown. Click to hide the ones with no bet." / the reverse.
+**Tests:** e2e: both states of a chip, and the mark flips with the click.
+**Estimate:** build ~15 min · suite ~2 min
+
+#### BT-325 — Busy-stretch chip: which game it is, on the chip's corner
+**In short:** The purple "3in4" chip in the panel gets a small number on its top right corner: 2 means tonight is the 2nd game of the stretch.
+**Batch:** H
+**Why (owner, 2026-12-29, note 15, picture of the purple "3in4" chip):** "i gotta know what number the game is inside of this it has to say 1st 2nd 3rd 4th shit like that gimme some design options for this thing". Four looks were drawn in chat ("3in4·2nd", "2/3 in 4", dots, "2nd of 3in4"); he asked for another: "i was thinking the number on the top right corner of the chip somehow it cant make the chip insanely bigger man". Of three corner looks he picked the filled round badge: "im leaning E but the number has to be a little smaller".
+**What:**
+1. Where: `stretchLook` (`src/components/markLooks.tsx`), the chip of the "Tonight" list and of a team's games pop-up; the position is this game's place among the stretch's dates (`src/lib/teamNights.ts`).
+2. A filled round badge rides the chip's top right corner: light purple (the chip's text colour) with the chip's dark background colour as its digit. The chip's own width and text do not change; the badge sticks out a few pixels up and to the right and never covers the chip's text.
+3. Its digit is clearly smaller than the chip's text, and never under 7px: draw it at 7px first, at the owner's size (about 1900 x 870). The size is one constant, so he can ask for another in one line.
+4. Longer stretches ("4in6", "5in7") the same way, with 4 or 5.
+5. The chip's pop-up and hover say it in words too: "2nd of 3 games in 4 days".
+6. A team's line that is scaled down because its chips do not fit counts the badge in its width.
+7. CalendarKit is not changed: its chips already write the position in words ("3in4·2nd"). The owner knows this look is the panel's only.
+**Tests:** unit: the position for the 1st, 2nd and last game, and for a merged stretch. e2e: the badge's digit, that the chip's width is unchanged, and the hover's words.
+**Estimate:** build ~35 min · suite ~3 min
+
+#### BT-326 — Tonight panel: which meeting of the season, and his bets on the earlier ones
+**In short:** Each NBA game in the panel gets a "G2/2" chip; a dot on it means he bet an earlier meeting, and pointing at it lists those meetings with his bets.
+**Batch:** H
+**Why (owner, 2026-12-29, note 6, picture of the Slate card's "↗ G2/2" button):** "i need a way of seeing the bets i made on earlier games of the same matchup happening like the pacers are playing the clippers today i vaguely remember betting on the pacers ml so instead of having to seacrh manually it should appear next to the games on bettracker somehow similarly with this button maybe". Of three places offered he took the chip in the panel plus a line in the bet window (BT-327): "im fine with that".
+**What:**
+1. Where: a game's line in the "Tonight" list, from the schedule already loaded (the whole season): no new request.
+2. The chip "G2/2": this game's number among the two teams' meetings this season, and how many there are. The rule for what counts as a meeting is CalendarKit's season-series chip (its private build): copy it, change it there first.
+3. A small dot on the chip when he has a bet, of any kind of money, on an earlier meeting this season.
+4. Its pop-up (the panel's own, `MarkPopups`): the earlier meetings, newest first, each with its date and final score, and under it his bets on that game as the "1 bet" pop-up draws them (`GameBets`: pick, odds, stake, how it ended). A click on a bet opens it. A meeting he did not bet on is one line with date and score. Later meetings are listed with their dates.
+5. A bet is on a meeting by the game's teams and day (`watchKey`), however it was typed. A ladder or rollover is its rung on that game.
+6. NBA only. The chip follows the same rules as the other marks: one line height, a name goes short before a chip is cut.
+**Chosen in Claude chat, not yet confirmed by the owner:** this season's meetings only.
+**Tests:** unit: the game's number and the earlier meetings from a fixture schedule; which bets are on a meeting. e2e: a game with an earlier bet shows the dot and the bet in the pop-up; one without shows the chip only.
+**Estimate:** build ~75 min · suite ~4 min
+
+#### BT-327 — Bet window: "You bet this matchup before"
+**In short:** Once the game is typed in the bet window, a line under it names the bets he made on earlier meetings of the same two teams.
+**Batch:** I
+**Why (owner, 2026-12-29, note 6):** as BT-326; this is the second place he agreed to ("im fine with that"), so the reminder is there at the moment he places the bet.
+**What:**
+1. Where: under the Game box of the bet form and of the dutch form, and of each leg row whose game differs.
+2. When the game is an NBA game found on the schedule and BT-326's rule finds bets on an earlier meeting this season: "You bet this matchup before: Pacers ML · won · 12 Dec", newest first, three at most, then "and 2 more". Each is a link that opens that bet in a new tab.
+3. No earlier bet, or a game not found: no line, no room kept.
+4. It reads the bets already loaded: no request.
+**Tests:** unit: the line's words for one, three and five earlier bets. e2e: typing a game with an earlier bet shows the line; another game shows none.
+**Estimate:** build ~35 min · suite ~3 min
+
+#### BT-328 — Bet window: bet text from the selection, league from the game
+**In short:** A solo's Bet text fills itself with the selection, and League fills itself with "NBA" or the football competition of the game.
+**Batch:** I
+**Why (owner, 2026-12-29, note 23, picture of the form: Sport "Soccer", Game "example", Market "4q pts", Selection "bronson 4 4q pts", Bet text and League empty):** "the bet text should be pre filled with the selection text and the league should be filled automatically by whatever game it is right can the website handle those".
+**What:**
+1. Bet text, Solo: an empty Bet text shows and saves the Selection's text, as a combination's already follows its legs (`autoText`, `withAutoText` in `src/lib/form.ts`, BT-266): it follows the selection until he types his own, and a saved text that only repeats the selection is read as empty again. The box's label says "Bet text (from the selection, until you type your own)".
+2. League, NBA: a game found on the NBA schedule fills "NBA".
+3. League, football: today it is filled only from the matches he starred in footykit's My Slate (`leagueOfGame`, `src/lib/league.ts`). It is filled from any match in footykit's data whose two teams are both found, starred or not. That needs footykit's `snapshot.json` without a star: it is asked for once, only when a bet window is open on a football bet, never on a page load (BT-191's rule for the panel does not move).
+4. The rules of BT-301 stay: never guessed (a game not found, or found in two competitions: empty), a League typed or emptied by hand stays, never for the games a saved bet was opened with.
+5. A mission's League condition reads these as it reads a typed one.
+**Tests:** unit: a solo's text follows and stops following; "NBA" for a found game; a football match not starred; a game in two competitions gives none. e2e: both boxes fill for an NBA solo; an unknown game leaves League empty.
+**Estimate:** build ~50 min · suite ~4 min
+
+#### BT-329 — Analytics: TV games, NBA only
+**In short:** Analytics' Overview gets a "TV game" breakdown for NBA bets: how he does on national TV games and on the others.
+**Batch:** J
+**Why (owner, 2026-12-29, note 11):** "is stats for tv games on analytics they should be those are for nba only situations cause every soccer game is essentially a tv game its really not but like way too complicated to track so whatever". Checked in Claude chat: no breakdown reads the "TV game" tick today.
+**What:**
+1. A breakdown "TV game" beside the others of the Overview (`DIMENSIONS` in `src/lib/analytics.ts`), from the bet's "TV game" tick (`nationalTv`): rows "TV game" and "Not a TV game".
+2. NBA bets only: bets of other sports are in no row, and the table's title says "NBA only".
+3. A dutch, rollover or ladder is "TV game" when all its games are, "Not a TV game" when none is, "Mixed" otherwise.
+4. Its rows open the bets, and `?tv=` filters the Bets page, as the Watched breakdown does.
+**Tests:** unit: the rows for a solo, a dutch on one TV game, a chain on a TV game and another. e2e: the breakdown shows and a row opens its bets.
+**Estimate:** build ~35 min · suite ~3 min
+
+#### BT-330 — Dutches: every number of splits on its own
+**In short:** The Dutches tab gets a "Splits" switch (All · 2 · 3 · 4 …) that the whole tab follows, and its table has one row per number of splits.
+**Batch:** J
+**Why (owner, 2026-12-29, note 14, picture of a dutch tagged "×3" with its three splits):** "3 split dutches should be logged separatedly from 2 split dutches on analytics like x split dutches should each have their own category or something". Checked in Claude chat: the tab already has a "By number of splits" table with rows 2, 3 and "4+"; what is missing is seeing the rest of the tab for one number.
+**What:**
+1. A switch "Splits" beside "Dutch type" on the Dutches tab: All, then one button per number of splits he has dutches with. Every tile and table of the tab then counts those dutches only, with the other switches (type, pregame or live) still applying.
+2. The "By number of splits" table has one row per number (2, 3, 4, 5 …), no "4+" row.
+3. The switch is a step of ← → like the others, and the rows' links carry it.
+**Tests:** unit: the tab's figures for 3 splits only; rows for 4 and 5 apart. e2e: the switch changes the tiles; a row opens its dutches.
+**Estimate:** build ~40 min · suite ~3 min
+
+#### BT-331 — Analytics: second night of a back-to-back, NBA only
+**In short:** Analytics' Overview gets a "Back-to-back" breakdown: his bets on a side playing its second night in a row, and against one.
+**Batch:** J
+**Why (owner, 2026-12-29, note 25):** "are stats like like bets made on teams/ players on the second leg of a b2b or against teams on the second leg of a b2b in analytics of bettracker is that possible to get". Checked in Claude chat: the schedule already says each team's back-to-backs (`src/lib/teamNights.ts`); a player's team on a given night is in the saved box score (BT-247).
+**What:**
+1. A breakdown "Back-to-back (NBA only)": rows "His side on its 2nd night", "Against a side on its 2nd night", "Both sides on their 2nd night", "Neither", "No side" (a pick on the game as a whole, like a game total) and "Not known".
+2. The pick's side: a team pick is that team; a player's pick is the team he played for that night, read from the game's saved box score. No box score yet, or a name two players share: "Not known", never a guess.
+3. A back-to-back is the schedule's own (`teamNights`), so it is CalendarKit's rule.
+4. Counted per bet as the other breakdowns; a combination, dutch or chain whose picks fall in different rows is "Mixed", and (as "Part of game" does for mixed bets) its legs are then counted each under its own row in a second table, "Leg record by back-to-back", their money in no row.
+5. The rows open the bets.
+**Chosen in Claude chat, not yet confirmed by the owner:** only the second night has rows (he asked for the second leg); the first night of a back-to-back is under "Neither".
+**Tests:** unit: a team pick, a player pick with a box score, one without, a game total, a mixed combination. e2e: the breakdown shows and a row opens its bets.
+**Estimate:** build ~90 min · suite ~4 min
+
+#### BT-332 — Analytics: find any stat, and jump inside Overview
+**In short:** Analytics gets a search box that finds any table or number on any tab and takes him there, and Overview gets a row of chips that jump to each breakdown.
+**Batch:** J
+**Why (owner, 2026-12-29, note 12, picture of the Analytics page with its seven tabs and the Overview's first screen):** "the analytics page should be grouped better i shouldnt have to scroll down overview to find the stat that i want there should at least be a search box here". Offered in chat: the search box plus jump chips, with the sections left in today's order; his answer: "ok as is i think".
+**What:**
+1. A search box in the Analytics header, beside the period switch: typing lists every tile, table and breakdown of every tab whose name has the words typed ("TV", "splits", "label", "watched"), each with its tab's name. Picking one opens its tab, scrolls it into view and flashes it once. Esc clears.
+2. What can be found is one list kept beside the page's sections, so a new section is found without being added twice; a test fails when a section of the page is not in it. Build this item last in the batch, so BT-329 to BT-331 are in it.
+3. Overview: under the tabs, a row of small chips, one per breakdown, that stays in view while the page scrolls; a click scrolls to that breakdown.
+4. The sections keep today's order and grouping.
+5. Both are steps of ← → like any click on the page.
+**Tests:** unit: the search's matches, and that every section is in the list. e2e: "splits" finds the Dutches table and lands on it; a chip scrolls to its breakdown.
+**Estimate:** build ~75 min · suite ~4 min
+
+#### BT-333 — "Spot": a short, reusable why on every pick
+**In short:** Every pick can carry a "Spot", a short tag from his own list saying the kind of situation it was (like "opponent missing key players"), set in one click.
+**Batch:** K
+**Why (owner, 2026-12-29, note 26):** "easy quicker descriptions on bettracker could work and would facilitate analytics cause theres a lot of situations that happen a lot like teams missing a lot of players vs decent team and i get the decent teams ml that type of bet has been killing ladders and i want shit like that to appear on analytics". His example: "2 ladders died because i involved a blazers ml against the nets and the wizards both teams without some key players and then another ladder died because i involved a rockets ml against the thunder without basically all their fucking key players so i wanted to showcase the percentages around these and other types of bets that happen a lot".
+**What:**
+1. `spot` on the leg, a solo's too (as `league` and `had` are): one short text. It says the situation only ("opponent missing key players"); the market is the bet's own and is never typed again.
+2. His list: every spot he has used, kept with the app's other lists. The app never makes one up and never sets one by itself: bettracker has no injury data, so a spot is always his pick.
+3. The forms: one "Spot" box on a solo, on each leg row and on a dutch (one for the whole dutch, as League), opening with his most used spots as one-click chips; typing a new one adds it to the list.
+4. Bets already made: "Set spot…" in a row's menu, on a leg's menu, and in the bar of ticked rows (the same spot on all of them, one undo step).
+5. Shown as a small grey chip after the pick on the row, the legs and the cards.
+6. Carried by "Copy from a bet", by a leg copied by hand and by a planned pick placed; an "×2" pair shares it. Read by no total or money figure.
+7. Renaming a spot renames it on every pick; two spots can be joined into one.
+**Chosen in Claude chat, not yet confirmed by the owner:** the word "Spot" (he said "i was thinking concept but idk"; it is one label, kept in one place so it can be renamed); one spot per pick, not several.
+**Tests:** unit: set, rename and join; what is carried by a copy. e2e: set one in the form with a chip, on an old bet from the row's menu, and on three ticked rows.
+**Estimate:** build ~90 min · suite ~5 min
+
+#### BT-334 — Analytics: his record by spot
+**In short:** Analytics gets a "Spots" section: for each spot and market, his record, the win rate the odds needed, the money, the last 30 days and how many ladders died on it.
+**Batch:** K
+**Why (owner, 2026-12-29, notes 26 and 27):** as BT-333: "i wanted to showcase the percentages around these and other types of bets that happen a lot".
+**What:**
+1. A "Spots" tab in Analytics (and in BT-332's search): one row per spot and market ("Moneyline · opponent missing key players"), with a line per spot adding its markets up.
+2. Counted per pick, since a ladder dies on one leg: picks, won, lost, win rate, average odds, the win rate those odds need to break even, and the same record over the last 30 days. Net money only for the bets where that pick was the whole bet (a solo), as "Leg record by market" does; said so under the table.
+3. "Ladders died on it": the ladders whose losing pick had that spot. A click lists them.
+4. Every number opens the picks it counts (`BetsPopup`), so the lines always make the number.
+5. Small counts are dimmed as elsewhere (`SmallSample`).
+**Tests:** unit: a spot on a solo, in a combination and on the leg that killed a ladder; the 30 days; break-even. e2e: the tab's rows and the list behind a number.
+**Estimate:** build ~80 min · suite ~4 min
+
+#### BT-335 — A loud warning on a spot he keeps losing
+**In short:** The record box in the panel and the bet window say in red when he keeps losing a spot: "You are 1–7 on this in the last 30 days at average odds 1.20. You fall for it every time. STOP."
+**Batch:** K
+**Why (owner, 2026-12-29, note 27, picture of the panel's record box: "Dutch ass / pts · NBA · First bet on this market", then "Jokic · NBA · 6 bets · 1–5 · 16.7% · H$ -3,5u" with five result squares):** "this last one would help these make mroe sense like yo ur 1-7 on these type of bets in the last 30 days even though the odds are 1,2 u fall for it every time STOP".
+**What:**
+1. The record box (`src/components/MarketRecord.tsx`) gets a line for the pick's spot beside its market and player lines, in the same style: "Opponent missing key players · last 30 days · 8 picks · 1–7 · 12.5%" with the result squares; a click lists the picks.
+2. The line is red, with the sentence above under it, when in the last 30 days the spot has at least 5 settled picks and a win rate under what their average odds need to break even (at 1.20: 83%). The sentence's numbers are the spot's own.
+3. The same red sentence shows in the bet window as soon as that spot is picked on a new bet. It never stops the save.
+4. On the spot and market together when that pair alone meets the rule; otherwise on the spot.
+**Chosen in Claude chat, not yet confirmed by the owner:** the rule for "bad" (5 settled picks in 30 days, win rate under break-even).
+**Tests:** unit: the rule at 4 and 5 picks, above and under break-even. e2e: the red line in the panel and in the bet window; the bet still saves.
+**Estimate:** build ~50 min · suite ~4 min
 
 ### Held (needs the owner's "go"; never built from "build the backlog")
 
@@ -241,52 +304,6 @@ Blocked: waits for statmuse-builder SM-42
 3. Saving makes a new mission. The bets put on or taken off by hand and the claim are not copied; the old mission is not touched.
 **Tests:** e2e: "Again" on a 7-day mission that ended yesterday opens the form on today to today + 6 with the same boxes; Save gives two missions.
 **Estimate:** build ~20 min · suite ~3 min
-
-## calendarkit
-
-### Ready
-
-#### CK-196 — The Slate without its two extra boxes
-**In short:** The Slate loses the "Note for the night" box and the "Tonight" box: the note becomes a thin line over the games and the night's facts go in the header line.
-**Batch:** B
-**Sites:** both (each part only on the site that has it today)
-**Why (owner, 2026-12-28, picture of a four-game Slate with the two boxes in the last row):** "these 2 extra cells here aint it i think the note thing should be over the slate as like a small line and the dead space is better than this thing". On the header facts: "yeah valuable information there like that". "im starting to think that we just gonna have to have some dead space sometimes".
-**What:**
-1. The two cells go from the grid (`src/slate/DayNote.tsx`, `src/slate/TonightCard.tsx`). The last row's free cells stay empty.
-2. The note of the night is one thin line over the first row of games, the grid's full width: greyed "Note for the night…" while empty, his text when written. It grows downward only while he types in it and goes back to one line (the rest in its hover) when he leaves it. Same store, same text as today (CK-182), so the Notes page and the gauntlet's Slate keep it.
-3. The header line that says "SLATE · Tue, Dec 29 · NBA" goes on with the night's facts: "9 games · 2 on TV · 2nd night: CLE DEN GSW MIN". The "Not playing" teams are the hover of "9 games".
-4. The gauntlet's Slate widget gets the same, since it draws this code.
-**Tests:** unit: the header facts for a night with and without TV games and second nights. e2e @size: no extra cell on a 4-game and a 9-game night; the note line saves and shows on the Notes page; the header says the facts.
-**Estimate:** build ~45 min · suite ~27 min
-
-#### CK-195 — The trip in words, beside the team's map
-**In short:** Next to a team's travel map there is a short list that says each trip in words, with dates and miles.
-**Batch:** D
-**Sites:** both
-**Why (owner, 2026-12-28, picture of Toronto's two weeks, Dec 27 to Jan 9: the map with Orlando → Toronto 1,050 mi and Toronto ↔ Cleveland 189 mi, empty room at both sides of it):** "the map here is cool but i need actual words here explaining the travel".
-**What:**
-1. Where: the team's Schedule, Calendar view, where the map is drawn. In the empty room at the map's left, a list "The trip", in order, one line per stretch, from the same data the map and the day boxes use:
-   - "Sat 26 Dec: played in Orlando."
-   - "Sun 27 Dec: flies Orlando → Toronto, 1,050 mi."
-   - "Mon 28 Dec to Sun 3 Jan: home, 4 games, no travel."
-   - "Mon 4 Jan: flies Toronto → Cleveland, 189 mi. Plays there Tue 5 Jan."
-   - "Wed 6 Jan: flies Cleveland → Toronto, 189 mi."
-   - "Thu 7 and Fri 8 Jan: home, 2 games on back-to-back nights."
-   - Last line, the total: "3 flights, 1,428 miles in 14 days."
-2. Pointing at a line lights its leg on the map, and pointing at a leg lights its line.
-3. Home stands of several games are one line; a road trip names each city in order. The day a flight is written on is the day the app already gives it in the day boxes ("→ Toronto 1,050 mi").
-4. The map keeps its size; a window too narrow for both puts the list under the map.
-**Tests:** unit: the lines for Toronto's two weeks from a fixture, the total equal to the header's "1,428 miles". e2e @size: hover a line → its leg is lit.
-**Estimate:** build ~60 min · suite ~27 min
-
-#### CK-198 — A Standings square opens the schedule on that game
-**In short:** Clicking a game's square in the Standings opens the team's schedule with that very game ringed.
-**Batch:** D
-**Sites:** both
-**Why (owner, 2026-12-28, picture of the West's "Last 5 · next 3" squares):** "clicking a game here should highlight that game on the calendar at least".
-**What:** `src/components/StandingsSquares.tsx`: one click already opens the row's team's schedule. It now opens it on the Calendar view at that game's month, the game scrolled into view and ringed for about three seconds (the soft ring the app uses for a picked day), and ← brings him back to the Standings where he was. The double click (the game's page) stays.
-**Tests:** e2e: a click on a past and on a coming square lands on the Calendar with that game ringed; ← returns to the Standings at the same scroll.
-**Estimate:** build ~25 min · suite ~27 min
 
 ## cartolakit
 
@@ -401,59 +418,22 @@ From the owner, 2026-12-09, after trying v0.21.0 on his PC: "looks ugly as fuck"
 
 ### Ready
 
-#### FK-149 — Cup brackets handed to the gauntlet
-**In short:** Nothing changes on screen here: footykit gives the gauntlet each cup's knockout bracket, so its Bracket widget can show it.
-**Batch:** A
-**Why (owner, 2026-12-28, on playable brackets in the gauntlet):** "soccer with the cups" (gauntlet GT-155 waits for this).
-**What:** For every competition whose knockout rounds footykit already draws (the Champions League, the Libertadores, the domestic cups and the World Cup where it has them), one function, shared with the gauntlet the way the football Slate is, that gives the bracket as plain data: the rounds in order with their names, each tie with both sides, the legs played with scores, the aggregate and who went through, and the ties not drawn yet as empty places. It reads the data the app already has: no new source, no new request. A competition with no knockout round gives none.
-**Tests:** unit: the bracket of a two-legged cup and of a one-game cup from fixtures; a round not drawn yet.
-**Estimate:** build ~45 min · suite ~10 min
+#### FK-156 — Slate: a note for the whole day
+**In short:** The Slate gets one note box for the day as a whole, beside the matches' own.
+**Batch:** D
+**Why (owner, 2026-12-29, note 8):** from CalendarKit; model CK-182.
+**What:** As CK-182: one box per day, saved with the notes, shown with them and hidden with them, in the Notes page (FK-155) and in the export (FK-154).
+**Tests:** e2e: a day's note stays on that day only and is back after a reload.
+**Estimate:** build ~30 min · suite ~10 min
 
 ## gauntlet
 
 ### Ready
 
-#### GT-151 — Football in the combined Slate is lines, not cards
-**In short:** Under the NBA games, football matches are one tidy line each across the widget, with the note opening only when asked.
-**Batch:** M
-**Why (owner, 2026-12-28, picture of nine NBA cards with three football cards under them):** "i know that the soccer slate has to adapt to the nba slate and thats still the case but this looks disgusting gimme some options here". He picked: "lines".
-**What:**
-1. Where: the football part of the combined Slate (`src/slate/sport/SportSlateWidget.tsx`). The NBA cards do not change in any way.
-2. A thin heading "FOOTBALL · 3", then one line per match, the widget's full width, in columns that line up: start time · home (with its place in the table) · "v" · away · the round · each side's last result (W1, D1, L2) · the three prices as today · a pencil.
-3. The note: hidden while empty. The pencil opens it under the line; a match whose note has text shows it open by itself. Same text, same saving as today (GT-29, GT-33: this replaces "notes shown by default" for football).
-4. The hover is today's, unchanged (GT-24, GT-30), and now also holds what left the line: the squares of each side's last results and the stadium.
-5. Right-click, Hide scores / Show score and everything else a match does today still work on its line.
-**Tests:** unit: a line's pieces from a fixture match. e2e: three matches are three lines with equal column edges; the pencil opens a note that saves; a match with a note opens by itself; the hover shows the squares and the stadium; the NBA cards measure the same as before.
-**Estimate:** build ~75 min · suite ~44 min
-
-#### GT-152 — Standings widget: West and East side by side
-**In short:** A new widget puts the NBA standings on any board, both conferences side by side.
-**Batch:** N
-**Why (owner, 2026-12-28, picture of CalendarKit's Standings):** "i wanna have this as in the gauntlet somehow". Then: "initially just the standing side by side i dont need the last 5 next 3 thing and also add a widget for it cause i see some situations where i would wanna add that into other free boards im making on the fly".
-**What:**
-1. "Standings" in the widget picker. It draws CalendarKit's own table from its code and data (never a copy of its rules): seed, the move arrow, team, W, L, Pct, GB, L10, Strk, Diff, with the play-in and playoff lines. No "Last 5 · next 3" squares.
-2. A live widget like the Slate: the hover and clicks of CalendarKit's table work here (a team opens its schedule).
-3. Its day: on a board that has a day it shows the standings as they were before that day's games ("Before the games of Tue 29 Dec"). On a free board it shows today's and says so; its small menu has "Pin to a day…".
-4. Like every widget it scales by its corners, arrives fitted to the page, and never changes size by itself.
-**Tests:** unit: the table before a given day from fixture results. e2e: add it on a dated board and on a free one; pin a day; resize; the hover of a team works.
-**Estimate:** build ~75 min · suite ~44 min
-
-#### GT-153 — "Extras": a second page for a day's board
-**In short:** A day's board gets an "Extras" button that makes a page right after it, with that day's standings on top and the rest free to write on.
-**Batch:** N
-**Why (owner, 2026-12-28):** "i was thinking that every gauntlet page for a day gets a complimentary page full of extra useful information like this + space where i get to write shit". The standings on it: "the standings for that day before the games were played". How it appears: he left it to Claude chat ("its a complimentary page what do u suggest").
-**What:**
-1. On a day's board, one button "Extras" beside the day's other buttons. The first click makes the page, places it right after that day's board, names it "<the day> · Extras", puts GT-152's widget at its top pinned to that day, and goes there. Later clicks only go there. On the Extras page a button "Back to the day" does the reverse.
-2. A day never clicked has no second page.
-3. The rest of the page is an ordinary page: he writes and drops anything on it. More ready-made widgets can be added to what it starts with later; it is built as a list of starters, with one entry today.
-4. It is a page like any other for saving, the page count and the rule of the 30 newest pages; it moves to the saved boards together with its day.
-**Chosen in Claude chat, not yet confirmed by the owner:** a button, not a page made by itself for every day (every day would get a second page whether used or not, and the page count is what slows the whiteboard).
-**Tests:** unit: where the page goes and what it is called. e2e: the button makes the page once, the standings are that day's, the second click only goes there, "Back to the day" returns, a day without a click has one page.
-**Estimate:** build ~60 min · suite ~44 min
-
 #### GT-154 — Bracket widget: the NBA playoffs and the NBA Cup, clickable
 **In short:** A new widget drops a bracket on the board, filled with the NBA playoffs as they stand or with the NBA Cup, and a click on a team sends it to the next round.
 **Batch:** O
+Blocked: waits for linkkit LK-3. Linkkit's bracket cannot draw the play-in's second game (checked 2026-12-30 on its v0.0.120, point 6 below): every place after the first round takes only the winner of one fixed earlier match, never a loser, and a loser put there is replaced by the winner when the map loads; a match cannot send its winner to one game and its loser to another; and no team can start in a later round, as seeds 1 to 6 do. It also has no home-court mark on a row (point 3).
 **Why (owner, 2026-12-28, picture of CalendarKit's "if the season ended today" bracket):** "i need playable brackets like that for the gauntlet too thats one of the things that linkkit does well maybe look into that". Which sports: "nba with the playoffs and the cup and soccer with the cups and tennis in general cause its a tournament style system".
 **What:**
 1. No new bracket is written. Linkkit's bracket (its map kind `bracket`: a click on a player makes them the winner of their match, a hover lights the path, the "Rounds" menu, pinned rounds) is what is drawn; this widget only fills one in.
@@ -469,11 +449,49 @@ From the owner, 2026-12-09, after trying v0.21.0 on his PC: "looks ugly as fuck"
 #### GT-155 — Bracket widget: football cups
 **In short:** The Bracket widget can also be filled with a football cup from footykit.
 **Batch:** O
-Blocked: waits for footykit FK-149
+Blocked: waits for footykit FK-149, gauntlet GT-154
 **Why (owner, 2026-12-28):** "soccer with the cups".
 **What:** The picker's list of GT-154 gets the cups footykit hands over (FK-149), each with the rounds already played filled in. Two-legged ties are one match in the bracket, its aggregate in the hover. Everything else is GT-154's.
 **Tests:** e2e: place a cup from a fixture, advance a team, reset.
 **Estimate:** build ~45 min · suite ~44 min
+
+From the tenniskit plan (2026-12-29, Claude chat; the owner's answers are in tenniskit TK-20 and TK-21). TennisKit is private and runs only on the owner's PC (`http://localhost:4270`), with no Vercel: these three items cost the site no requests.
+
+#### GT-157 — A board for every tennis tournament
+**In short:** A "Board" button next to a tournament in the Tennis Slate opens that tournament's own board: its draw, its matches of the day, and room to write.
+**Batch:** Q
+Blocked: waits for tenniskit TK-21, gauntlet GT-156
+**Why (owner, 2026-12-28):** "each tournament with its own board". 2026-12-29, what goes on it: "the draw, that day's Slate for this tournament only, and space for notes".
+**What:**
+1. Each tournament's heading in the Tennis Slate gets a "Board" button, as game cards have. The first click makes the board; later clicks open the same one. One board per tournament and year. Challenger tournaments have no button (tenniskit has no draw for them).
+2. Top bar, fixed as on game boards (GT-72): name, year, surface, level, first and last day, his note on the tournament (click to change it), and links to its pages in TennisKit.
+3. Page 1: the draw, across the page. It is TennisKit's own draw piece (tenniskit TK-21): Full | Half | Quarter, real results with the green ✓, a click lets a player win (purple ✓), Reset. A small menu on it picks which draw (men's singles, women's singles, doubles). What-ifs are the same ones as in TennisKit.
+4. Page 2: the Tennis Slate with only this tournament ticked, on today's date, on the left; the rest of the page is empty for his notes. More pages are added as on game boards.
+5. A match in the draw and a line in that Slate both have the match's "Board" button (GT-158).
+6. "Tennis draw" is also a widget of its own, for any free board: it asks which tournament and which draw.
+7. Tournament boards are listed, backed up and deleted with the game boards (GT-61), under "Tennis".
+8. TennisKit not running: the bar and the pieces show the messages of GT-156; everything he wrote or drew on the board is there as always.
+**Chosen in Claude chat, not yet confirmed by the owner:** the draw alone on page 1 and the day's matches with the writing room on page 2 (the draw of a big tournament needs the whole page).
+**Tests:** unit: one board per tournament and year; no button for a Challenger. e2e (saved copies of tenniskit's answers): open a board from the Slate, the bar, switch the draw, zoom to a quarter, pick a winner and Reset, page 2 shows only that tournament, the board is in the list and comes back from a backup.
+**Estimate:** build ~150 min · suite ~44 min
+
+#### GT-158 — A board for one tennis match
+**In short:** A "Board" button on a tennis match opens that match's own board, with the two players side by side on top and the rest free to write on.
+**Batch:** Q
+Blocked: waits for tenniskit TK-21, gauntlet GT-157
+**Why (owner, 2026-12-28):** "each match gets an individual board". 2026-12-29: "the two players side by side, with ranking, head-to-head, last matches, days of rest", his numbers and notes; made "only when the owner clicks that match, never all at once".
+**What:**
+1. Every match line of the Tennis Slate and every match of a draw has a "Board" button. A board is made only by that click, never for a whole day or draw at once. A match whose two players are not both known yet has no button.
+2. The top of the board is TennisKit's match sheet (tenniskit TK-21), fixed as a game board's header: both players with ranking and points, their last 5 matches, days and hours of rest, head-to-head (since 2023 and the typed career one), round, court, start, delays, the score once played, his numbers and his note. He can type notes, numbers, the career head-to-head and the end time right there; they are saved in TennisKit's file and show in TennisKit too.
+3. Under it the page is empty. Pages are added as on game boards.
+4. Links in the header: both players' pages in TennisKit, the draw, and this tournament's board (GT-157).
+5. No "Board" button for this match inside its own board (the rule of GT-73).
+6. Match boards are listed, backed up and deleted with the game boards (GT-61), under "Tennis", grouped by tournament.
+7. TennisKit not running: the header shows the message of GT-156; what he wrote on the board is there as always.
+**Tests:** unit: one board per match; no button when a player is not known. e2e (saved copies): open a match board from the Slate and from the draw, the header, type a note and an end time, add a page, the link back to the tournament board, the board is in the list and comes back from a backup.
+**Estimate:** build ~120 min · suite ~44 min
+
+A batch from the owner (2026-12-29, Claude chat, 27 numbered notes with pictures of his live apps; the gauntlet ones are below, each with its number in that list). His words are in quotes. Pictures are not in the repo.
 
 ### Held (needs the owner's "go"; never built from "build the backlog")
 
@@ -546,7 +564,7 @@ answering, don't build: put a `Blocked:` note with this question.
 **In short:** A game in progress shows each player's stretches on the floor so far, refreshed about once a minute while you have it open.
 **Batch:** J
 **Sites:** private only
-Blocked: the code is built and live (v0.45.0), but the NBA's feed refuses Vercel's server (HTTP 403 on 2026-12-29 01:53 UTC, while the owner's PC got the same two files), so the live site shows no live game. The same page works when the site runs on the owner's PC (seen with NOP @ TOR on 2026-12-28). Should the live game be read by your own PC (it has to be on, and it only works there), or should the live game be taken out again?
+**Answered (2026-12-30):** the code is built and live (v0.45.0), but the NBA's feed refuses Vercel's server (HTTP 403 on 2026-12-29 01:53 UTC, while the owner's PC got the same two files), so the live site shows no live game. The same page works when the site runs on the owner's PC (seen with NOP @ TOR on 2026-12-28). Should the live game be read by your own PC (it has to be on, and it only works there), or should the live game be taken out again? → First test if the browser can fetch the NBA files directly instead of the Vercel server. If yes, do that. If no, remove the live game.
 **What:**
 1. Today the data comes from a job that runs hourly on game nights, so a live game is up to an hour behind. This adds a live read for the one game on screen.
 2. A small server function on this site reads that game's play-by-play from the NBA's feed and answers the stints so far, built by the same code as the finished games (`stintsPbp.ts`), nothing else. The browser asks it once a minute only while a live game's page (or the page of a player whose team is playing) is open and its tab is in view; never in the background, never for finished games.
@@ -559,23 +577,6 @@ Blocked: the code is built and live (v0.45.0), but the NBA's feed refuses Vercel
 
 From the owner's batch of 2026-12-28 (Claude chat).
 
-#### RK-69 — Compare: two players, or one player against himself
-**In short:** A "Compare" button puts two sets of rotation bars one above the other: two players, two stretches of one player, or one game against his usual.
-**Batch:** K
-**Sites:** private only
-**Why (owner, 2026-12-28):** "compare option on rotationkit". Asked what to compare: "2 players and same player two stretches / usual stretch to a game".
-**What:**
-1. Where: the player page. A "Compare" button in its filter bar opens a second half under the first, on the same clock scale (the quarters line up exactly), each half with its own small filter bar.
-2. Three ways to fill the second half, one switch: **Another player** (the search box; same filters as the first half until changed), **Same player, another stretch** (his own second set of filters: Last 5 against Season, With X against Without X, Home against Away…), **One game against his usual** (pick one of his games: that game's bar on top, his usual pattern over the chosen filters under it).
-3. Between the two halves, one line of differences in plain words, from numbers the page already has: minutes, and by quarter when he first sits and when he comes back ("Q4: usually sits at 7:10, that night played all 12").
-4. The address holds the comparison, so it can be reopened; "Close compare" goes back to the page as it was.
-5. Phone (390 px): the halves stack and nothing scrolls sideways.
-**Chosen in Claude chat, not yet confirmed by the owner:** the line of differences (step 3); stacked rather than side by side, so the clocks line up.
-**Tests:** unit: the differences line from two fixtures. e2e desktop and phone: each of the three ways shows two halves on one scale; the address reopens it.
-**Estimate:** build ~120 min · suite ~6 min
-
-From the owner's batch of 2026-12-28 (Claude chat).
-
 #### RK-70 — The Heat map is removed
 **In short:** A team's Averages page has two views, "Typical stints" and "Game by game"; the Heat map is gone.
 **Batch:** L
@@ -584,36 +585,3 @@ From the owner's batch of 2026-12-28 (Claude chat).
 **What:** `src/components/TeamView.tsx`: the "Heat map" button and view go, with their code, styles and tests (`chartLayout.ts`'s `fit` only if nothing else uses it). An old address that asks for the heat map opens "Typical stints". `PROJECT.md` and `SITES.md` are brought in line.
 **Tests:** e2e (desktop and phone): two buttons; an old heat-map address lands on Typical stints.
 **Estimate:** build ~20 min · suite ~10 min
-
-## selfchat
-
-### Approved
-
-#### SC-63 — Copy batch starts with "new feature backlog batch" and saves the pictures in the same click
-**In short:** One click on "Copy batch" copies the list with "new feature backlog batch" as its first line and also saves that batch's pictures, so they can be dragged into Claude chat together. Owner, 2026-12-28 (picture of the button): "whenever i hit copy batch here the text should start with \"new feature backlog batch\" and why arent the images being sent with the messages im having to fucking send them individually". Why they are not sent: a clipboard holds text or one picture, never a list plus many pictures, so Copy batch has only ever copied the text and the pictures go through "Save pictures" (SC-30). What: (1) the copied text's first line is exactly `new feature backlog batch`, then an empty line, then the numbered list as today. (2) When the batch has pictures, the same click also does what "Save pictures" does (img 1, img 2, … in the list's numbering), and the toast says "Copied 18 items · saved 20 pictures to Downloads: drag them into the chat together" with Undo for the "Sent" mark as today. No pictures: the toast of today. (3) "Save pictures" stays as its own button. (4) Offline and on the phone: the text is copied; pictures are saved where the device allows, and the toast says what it did, never more. Chosen in Claude chat, not yet confirmed by the owner: saving the pictures in the same click as the fix for "sent individually". Tests (automated): the copied text's first line; one click triggers the downloads with the right names for a batch with pictures and none for a batch without. Estimate: build ~30 min.
-
-## statmuse-builder
-
-### Ready
-
-#### SM-41 — Birthday, season numbers and shooting on the player's line
-**In short:** The line under the question also says when the player was born, his main numbers this season and how he shoots.
-**Batch:** A
-**Why (owner, 2026-12-28, picture of "SAC · 20 · Rookie · Draft 2026, pick 7 · Arkansas 2025-26 · Detroit, MI"):** "can i get player birthdays and main stats and shooting splits here".
-**What:**
-1. Where: `src/features/bio/BioLine.tsx`, `src/domain/bio.ts`. The age "20" gets its birthday in the same piece: "20 · born 12 Mar 2006" (and "birthday today" on the day).
-2. A second line under it, this season: "31.2 MIN · 18.4 PTS · 4.1 REB · 6.3 AST" then, apart, "FG 44.1% · 3P 36.8% · FT 81.0%", with "42 games" at its end.
-3. The source is the one the line already uses (ESPN, `scripts/sync-bios.mjs`). First choice: read the season numbers from ESPN in the browser when a player is picked, so they are today's and cost no deployment. If ESPN does not let a page read them, they are synced once a day with the rest and the line says "through 27 Dec".
-4. A field the source does not have is left out, never guessed. If ESPN has no birth date or no season numbers at all, build what it has and leave this item with a `Blocked:` line naming what is missing.
-5. Phone (390 px): the second line wraps under the first; nothing is cut.
-**Chosen in Claude chat, not yet confirmed by the owner:** which numbers are "main stats" (MIN, PTS, REB, AST); live from the browser first, a daily sync as the fallback.
-**Tests:** unit: the line's words from fixtures (all fields; no birth date; no season yet). e2e desktop and phone: the two lines for a fixture player; one `@live`.
-**Estimate:** build ~60 min · suite ~8 min
-
-#### SM-42 — One file of the players for the owner's other apps
-**In short:** Nothing changes on screen: the players' faces and background are also written to one file that BetTracker reads.
-**Batch:** A
-**Why (owner, 2026-12-28):** BetTracker's player pages need "all this information" of the line (bettracker BT-318).
-**What:** The sync scripts also write `data/players.json` at the repo's root (not in `public/`, so it is no request to the site): per player his name as searched, ESPN id, face address, number, team, birth date, first NBA season, draft (year, pick), colleges and home town, exactly what `faces.ts`, `bios.ts` and `players.ts` hold, plus `updated`. One test keeps it in step with those files. No salary in it.
-**Tests:** unit: the file matches the data files for three fixture players; a player with no college has none.
-**Estimate:** build ~25 min · suite ~8 min
