@@ -9,8 +9,6 @@ results in one line). Everything automatable is tested automatically; no manual 
 
 ## Ready
 
-From the owner's batch of 2026-12-28 (Claude chat).
-
 From the owner's batch of 2026-12-28, second message (Claude chat).
 
 ### BL-88 — "Public vs private" as one clear table per project

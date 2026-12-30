@@ -2,6 +2,20 @@
 
 Claude Code's end-of-run reports, newest first (rules: CLAUDE.md, "Feature backlog, built list and ideas").
 
+## 2026-12-30 — Batch A: BL-86, BL-87
+
+**Built:** BL-86 (v1.78.0), "Copy: build every batch" on a project with two or more batches waiting. BL-87 (v1.79.0), a line on the project's box and
+the Runner page that shows how far a chain of batches got, for a chat and for the build runner.
+**Tried first:** a throwaway repo on the PC with two tiny batches. Two helpers, one after another, each ran the full check (3 min) and pushed. Its
+remote was a folder on the PC, not GitHub, and the helpers were started by this session, not by pasting the button's message.
+**Claude Code's choices, not in the spec:** the message also names the stuck items it leaves out. The times ("built 12:40") are when GitHub says the
+report was saved (one more GitHub request, only for a repo with a chain from the last days). The runner reports no end time per batch, so its pieces
+say the version instead. A chain that built all shows that day only, one that left something 7 days. If the runner left work on the PC, the button
+copies the sentence that finishes it. A new chain line shows after a reload: the page does not ask for it by itself.
+**Other repos:** the chain rule is in CLAUDE.md of the 11 other repos too, and the daily copy check compares it.
+**Tests:** 662 unit + 147 Playwright passed, 3 skipped (the live-site ones), 6.1 min; waited 2 min for bettracker's check.
+**Blocked / ideas added:** none. **To test by hand:** nothing. **Still waiting:** Batch B (BL-88), Batch C (BL-89).
+
 ## 2026-12-28 — Only stopped batches that really need you are counted
 
 **Done** (v1.77.1), the two places BL-85's report named: "Take off the 2 that can't be built" leaves a stopped batch on the list when the runner

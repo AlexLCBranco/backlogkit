@@ -2,12 +2,12 @@
 
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 New entries name their backlog ID (see CLAUDE.md, "Feature backlog, built list and ideas").
-Suite time: last ~6.2 min (2026-12-28) · longest ~8.8 min (2026-12-23)
+Suite time: last ~6.1 min (2026-12-30) · longest ~8.8 min (2026-12-23)
 
 ## 2026-12-30
-- BL-87 — See how far a chain of batches got (v1.79.0) (took 5 min, suite 6.2 min)
+- BL-87 — See how far a chain of batches got (v1.79.0) (took 5 min, suite 6.1 min)
   While a chat (or the build runner) builds batch after batch, its project’s box and the Runner page show one line like “Chain: A built 12:40 · Q is next · R waiting”; a built one opens its report, and a stopped one says why and has the button to go on.
-- BL-86 — “Copy: build every batch” for one repo (v1.78.0) (took 9 min, suite 6.2 min)
+- BL-86 — “Copy: build every batch” for one repo (v1.78.0) (took 9 min, suite 6.1 min)
   A project with two or more batches waiting has a second copy button: its message makes one Claude Code chat build them all, one after another, each in a fresh helper with a clean memory, and stop at the first one that goes wrong.
 
 ## 2026-12-28
