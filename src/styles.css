@@ -573,12 +573,26 @@ button.run-add.is-on { color: var(--ok); }
 .both-versions .muted, .both-same, .both-ahead { font-weight: 400; color: var(--muted); }
 .both-behind { color: var(--bad); }
 .both-unread { font-weight: 400; color: var(--warn); }
-.both-lists { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 4px 24px; }
-.both-list { min-width: 0; overflow-wrap: anywhere; }
-.both-list h3 { font-size: 14px; margin: 8px 0 2px; }
-.both-list ul { margin: 0; padding-left: 18px; }
-.both-list li { margin: 4px 0; }
-.both-list p { margin: 2px 0; }
+.go-public.both-page { max-width: none; }
+.both-filters { margin: 0 0 8px; }
+.both-table { width: 100%; table-layout: fixed; border-collapse: collapse; overflow-wrap: anywhere; }
+.both-table th, .both-table td { height: 36px; padding: 6px 10px; border-top: 1px solid var(--line); text-align: left; font-weight: 400; vertical-align: middle; }
+.both-table thead th { height: 28px; border-top: none; color: var(--muted); font-size: 12.5px; }
+.both-table thead td { border-top: none; }
+.both-table .both-col { width: 24%; }
+.both-table .both-ask-col { width: 52px; }
+.both-table .both-col, .both-table .both-cell { text-align: center; }
+.both-table .both-group-name { height: 28px; padding-top: 10px; font-size: 12.5px; font-weight: 600; color: var(--accent); }
+.both-table tr:hover > :is(th[scope='row'], .both-cell, .both-ask) { background: var(--panel-2); }
+.both-yes { color: var(--ok); font-weight: 700; }
+.both-no { color: var(--muted); }
+.both-planned > :is(th, .both-cell) { color: var(--muted); }
+.both-asked { display: inline-block; margin-left: 8px; padding: 0 7px; border: 1px solid var(--accent); border-radius: 10px; color: var(--accent); font-size: 12px; white-space: nowrap; }
+.both-table .both-ask { text-align: right; }
+.both-more { width: 30px; height: 24px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: var(--text); font: inherit; line-height: 1; cursor: pointer; }
+.both-more:hover:not(:disabled), .both-more[aria-expanded='true'] { border-color: var(--accent); }
+.batch-menu.both-menu { left: auto; right: 0; min-width: 230px; }
+@media (max-width: 700px) { .both-table th, .both-table td { padding: 6px 4px; } .both-table .both-ask-col { width: 38px; } }
 .gp-sites { margin: 4px 0 0; font-size: 13px; }
 .gp-sites a { color: var(--accent); }
 .card.card-flash { border-color: var(--accent); transition: border-color 0.3s; }

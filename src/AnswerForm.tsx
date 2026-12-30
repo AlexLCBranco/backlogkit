@@ -1,4 +1,4 @@
-// The box the owner types in ("Your turn" answers, BL-16; "change this" on the Public vs private page, BL-82). Enter
+// The box the owner types in ("Your turn" answers, BL-16; "Something else…" on the Public vs private page, BL-88). Enter
 // sends, Shift+Enter is a new line (BL-70). A failed send says why and keeps the words.
 import { useRef, useState } from 'react';
 

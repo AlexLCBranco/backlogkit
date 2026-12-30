@@ -11,6 +11,8 @@ See `FEATURE_BACKLOG.md` for what is being built.
 - `api/versions.ts` (BL-82, the "Public vs private" page): the version each site of a two-site project is on, from the site's own
   `version.json`, kept 10 minutes. Which sites: the repos' `SITES.md`. `"twoSites": true` in `projects.json` marks a
   project that has two sites, also before its `SITES.md` is written.
+  A line of `SITES.md` may end with its id, `- Live scores [id: slate-live]` (BL-88): the page puts it under the id's first
+  word ("Slate"); a line without one goes under "Other".
 - `api/move.ts` (BL-11): the owner's one-click moves (idea → Next on the Ideas page, Next → Now on the board), one commit
   each on the repo's default branch. Off unless both Vercel env vars are set: `GITHUB_WRITE_TOKEN` (fine-grained, all
   repos, Contents: read and write) and `OWNER_PASSWORD` (typed once under "Owner" in the top bar, kept in that browser).

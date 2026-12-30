@@ -77,8 +77,8 @@ export interface MoveRequest {
 export interface UndoRef { repo: string; before: string; after: string; branch?: string }
 const SHA_RE = /^[0-9A-Za-z]{1,64}$/;
 export const MAX_ANSWER = 2000;
-/** BL-82: the three lists of the Public vs private page. */
-const SITE_LISTS = ['Only on the private site', 'Only on the public site', 'Different on each site'];
+/** BL-82, BL-88: the lists of the Public vs private page (src/bothSites.ts, LIST). */
+const SITE_LISTS = ['Only on the private site', 'Only on the public site', 'Different on each site', 'Planned for one site only'];
 export interface RepoUpdate { repo: string; planned?: ReturnType<typeof parseBacklog>; ideas?: ReturnType<typeof parseIdeas>; counts?: ReturnType<typeof counts> }
 export interface MoveAnswer { ok: true; message: string; newId?: string; updates: RepoUpdate[]; unassigned?: ReturnType<typeof parseIdeas>; runList?: RunEntry[]; undo?: UndoRef; warnings?: string[] }
 /** The reason names the page shows (src/board.ts, WHY_GROUPS), for the message after a reason is set. */

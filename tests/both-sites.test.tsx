@@ -7,10 +7,12 @@ import { addSiteChange } from '../lib/moves.mjs';
 import { parseSites } from '../lib/sites.mjs';
 import { VERSION_TTL_MS, loadVersions, readVersion, versionReader, versionUrl } from '../lib/versions.mjs';
 import { View } from '../src/App';
-import { compareVersions, siteGap, versionsBetween } from '../src/bothSites';
-import { parseHash } from '../src/nav';
+import { ASK, askedOf, asksFor, compareVersions, filterRows, groupOf, rowGroups, siteGap, siteRows, splitDifferent, versionsBetween } from '../src/bothSites';
+import { hrefOf, parseHash, whereTarget } from '../src/nav';
+import { saveShow } from '../src/siteFilter';
 import { mockGithub } from './fixtures';
-import { CK_BUILT, PRIVATE_URL, PUBLIC_URL, THREE_LISTS, TWO_LISTS, bothData } from './both-sites-fixtures';
+import type { Sites } from '../src/types';
+import { CK_BUILT, CK_IDEAS, CK_SITES, PRIVATE_URL, PUBLIC_URL, THREE_LISTS, TWO_LISTS, bothData } from './both-sites-fixtures';
 
 const built = parseBuiltDays(CK_BUILT);
 const both = { private: PRIVATE_URL, public: PUBLIC_URL };
@@ -18,6 +20,7 @@ const text = (v: Parameters<typeof siteGap>[1], sites: Parameters<typeof siteGap
 
 afterEach(() => {
   cleanup();
+  localStorage.clear();
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
 });
@@ -144,6 +147,84 @@ describe('"change this": the words as an idea (addSiteChange)', () => {
   });
 });
 
+describe('SITES.md ids (BL-88)', () => {
+  it('"[id: slate-live]" is cut from the line and kept beside it; a line without one has none', () => {
+    const s = parseSites(CK_SITES) as Sites;
+    expect(s.privateOnly.slice(0, 2)).toEqual(["The Slate's odds", 'The travel map']);
+    expect(s.ids).toMatchObject({ "The Slate's odds": 'slate-odds', 'The name: CalendarKit on the private site, Hoops Calendar on the public one': 'site-name' });
+    expect(s.ids!['The travel map']).toBeUndefined();
+    expect(CK_SITES.match(/\[id:/g)).toHaveLength(Object.keys(s.ids!).length);
+  });
+  it('the part of the site is the first word of the id, never guessed from the sentence', () => {
+    expect([groupOf('slate-live'), groupOf('cup'), groupOf(undefined)]).toEqual(['Slate', 'Cup', 'Other']);
+  });
+});
+
+describe('the words of each site (BL-88)', () => {
+  it('reads the ways calendarkit writes them', () => {
+    expect(splitDifferent('Back-to-backs: "B2B" with a dot on the Slate and "1/2" on the calendars on the private site, "B2B 1/2" everywhere on the public one')).toEqual({ feature: 'Back-to-backs', private: '"B2B" with a dot on the Slate and "1/2" on the calendars', public: '"B2B 1/2" everywhere' });
+    expect(splitDifferent('Pictures: always with the name on the public site, only when you switch it on on the private one')).toEqual({ feature: 'Pictures', private: 'only when you switch it on', public: 'always with the name' });
+    expect(splitDifferent("A team's calendar by month: on the public site the two teams stand one above the other in each day, on the private one side by side")).toEqual({ feature: "A team's calendar by month", private: 'side by side', public: 'the two teams stand one above the other in each day' });
+    expect(splitDifferent('A bookmark saved before 27 December: the public site shows today, the private one the day it had')).toEqual({ feature: 'A bookmark saved before 27 December', private: 'the day it had', public: 'shows today' });
+  });
+  it('anything else is not split', () => {
+    for (const l of ['The team calendar: small squares on the public one', 'It opens A on the private site, and B on the public one', 'X: a on the private site, b on the private one']) expect(splitDifferent(l)).toBeNull();
+  });
+});
+
+describe('rows, groups, counts, what can be asked (BL-88)', () => {
+  const ck = async (ideas?: string) => (await bothData(ideas)).projects.find((p) => p.repo === 'calendarkit')!;
+  it('a row per line, then the planned ones', async () => {
+    const rows = siteRows(await ck());
+    expect(rows.map((r) => [r.feature, r.private, r.public, r.group])).toEqual([
+      ["The Slate's odds", true, false, 'Slate'],
+      ['The travel map', true, false, 'Other'],
+      ['The Cup\'s "History" tab', true, false, 'Cup'],
+      ['Live scores while games are on, and the final score as soon as a game ends (the public site gets its scores once a day)', true, false, 'Slate'],
+      ['"Add to my calendar" in a game\'s menu: Google Calendar, or a file for any other calendar', false, true, 'Schedule'],
+      ['The name', 'CalendarKit', 'Hoops Calendar', 'Site'],
+      ['The team calendar: small squares on the public one', 'not the same', 'not the same', 'Other'],
+      ['You get a new button.', 'planned', false, 'Other'],
+      ['Strangers get a welcome.', false, 'planned', 'Other'],
+    ]);
+    expect(rowGroups(rows).map((g) => [g.name, g.rows.length])).toEqual([['Slate', 2], ['Cup', 1], ['Schedule', 1], ['Site', 1], ['Other', 4]]);
+    expect((['all', 'private', 'public', 'different'] as const).map((f) => filterRows(rows, f).length)).toEqual([9, 5, 2, 2]);
+  });
+  it('only the sentences that make sense for the row', async () => {
+    const rows = siteRows(await ck());
+    const asks = (kind: string, planned: boolean) => asksFor(rows.find((r) => r.kind === kind && !!r.planned === planned)!);
+    expect(asks('private', false)).toEqual([ASK.putPublic]);
+    expect(asks('public', false)).toEqual([ASK.offPublic, ASK.privateOnly]);
+    expect(asks('different', false)).toEqual([ASK.privateOnly]);
+    expect(asks('private', true)).toEqual([ASK.putPublic]);
+    expect(asks('public', true)).toEqual([ASK.privateOnly]);
+  });
+  it('"asked 28 Dec" while the idea is there, also with a reason tag; for that row only', async () => {
+    const before = siteRows(await ck());
+    for (const r of before) {
+      const { ideas } = addSiteChange({ ideasText: CK_IDEAS, backlog: null, built: null, repo: 'calendarkit', list: r.list, line: r.line, words: ASK.putPublic, date: '2026-12-28' });
+      const p = await ck(ideas.replace('(2026-12-28)', '(2026-12-28) [why: later]'));
+      expect(siteRows(p).filter((x) => askedOf(x, p.ideas)).map((x) => x.line)).toEqual([r.line]);
+      expect(askedOf(r, p.ideas)).toEqual({ text: 'asked 28 Dec', words: ASK.putPublic });
+      expect(askedOf(r, (await ck()).ideas)).toBeNull();
+    }
+  });
+});
+
+describe('the filter in the address (BL-88)', () => {
+  it('goes there and back; an unknown one is all', () => {
+    const n = parseHash('#/sites?show=calendarkit:private,rotationkit:public');
+    expect(n.show).toEqual({ calendarkit: 'private', rotationkit: 'public' });
+    expect(parseHash(hrefOf(n))).toEqual(n);
+    expect(parseHash('#/sites?show=calendarkit:odd').show).toBeUndefined();
+    expect(hrefOf({ ...n, show: { calendarkit: 'all' } })).toBe('#/sites');
+  });
+  it('the tab opens the page as it was left', () => {
+    saveShow({ calendarkit: 'different' });
+    expect(hrefOf(whereTarget(parseHash('#/'), 'sites'))).toBe('#/sites?show=calendarkit:different');
+  });
+});
+
 describe('the page', () => {
   beforeEach(() => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ versions: { calendarkit: { private: '1.218.2', public: '1.218.2' }, rotationkit: { private: null, public: null } } }))));
@@ -165,15 +246,26 @@ describe('the page', () => {
     const rot = within(document.getElementById('both-sites-rotationkit')!);
     expect((await rot.findByTestId('both-gap')).textContent).toBe("could not read the private site's version");
     expect(rot.getByTestId('both-public').textContent).toBe('Public: not live yet');
-    expect(rot.getByTestId('both-public-only').textContent).toContain('Nothing.');
-    expect(rot.getByTestId('both-different').textContent).toContain('This list is not written yet.');
+    expect(rot.getAllByTestId('both-row')).toHaveLength(2);
+    expect(rot.getByTestId('both-filter-public').textContent).toBe('Only public 0');
+    expect(rot.getByTestId('both-unwritten').textContent).toBe('What both sites have, but not the same, is not written down yet.');
     expect(document.getElementById('both-sites-listless')!.textContent).toContain('the list of what is different between them is not written yet');
     expect(document.getElementById('both-sites-broken')!.textContent).toContain('could not be read: line 2');
   });
 
-  it('"coming": the plan’s private only and public only items, not the ones for both', async () => {
+  it('the plan’s private only and public only items are grey rows, not the ones for both', async () => {
     await show();
-    expect(screen.getAllByTestId('both-coming-item').map((e) => e.textContent)).toEqual(['CK-190 You get a new button.Private only', 'CK-192 Strangers get a welcome.Public only · waiting for your OK']);
+    const grey = [...document.querySelectorAll('.both-planned')];
+    expect(grey.map((e) => e.textContent)).toEqual(['CK-190 You get a new button.planned—', 'CK-192 Strangers get a welcome. · waiting for your OK—planned']);
+  });
+
+  it('the address’s filter: only those rows, and a filter with none says so', async () => {
+    await show('#/sites?show=calendarkit:different,rotationkit:public');
+    const ck = within(document.getElementById('both-sites-calendarkit')!);
+    expect(ck.getAllByTestId('both-row')).toHaveLength(2);
+    expect(ck.getByTestId('both-filter-different').getAttribute('aria-pressed')).toBe('true');
+    expect(ck.getByTestId('both-filter-all').textContent).toBe('All 9');
+    expect(document.getElementById('both-sites-rotationkit')!.textContent).toContain('Nothing here.');
   });
 
   it('the card keeps its fold and links here; a two-site project without the file no longer says "One site"', async () => {

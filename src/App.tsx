@@ -6,7 +6,7 @@ import { POLL_MS } from './runStatus';
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { Header, type PageHistory } from './Header';
 import { PageRows } from './PageRows';
-import { hasProjects, hrefOf, navLabel, parseHash, resolveProjects, shownPlace, titleOf, type Nav } from './nav';
+import { hasProjects, hrefOf, navLabel, parseHash, resolveProjects, shownPlace, titleOf, whereTarget, type Nav } from './nav';
 import { SelectionBar, SelectionStyle, createSelectionStore, selectionText, useMarqueeSelection } from './selection';
 import type { Data, Estimate, Idea, Project } from './types';
 import { SiteVersion } from './SiteVersion';
@@ -36,6 +36,7 @@ import { ANSWER_MAX, answerLines, moreText, nothingText, type AnswerLine } from 
 import { askLines, askWhy, checkRow, codeIndex, readyText, stuckCardId, stuckGroup, stuckGroups, stuckSummary, unstickText } from './waits';
 import { MoveButton, NoticeBar, OwnerContext, OwnerControl, useOwner, useOwnerState } from './owner';
 import { saveSort, sortProjects, type SortKey } from './sort';
+import { saveShow } from './siteFilter';
 import { SiteLinks, SitesFolds, SitesTag, sitesCardId } from './Sites';
 import { estimateTotal, formatDuration, ideaMarkdown } from '../lib/lists.mjs';
 import {
@@ -1010,7 +1011,7 @@ export function View({ data: all, nav, go, now }: { data: Data; nav: Nav; go: (n
     ) : place === 'public' ? (
       <GoPublicPage data={data} onSites={(repo) => (go({ page: 'projects', p: [], q: '', sort: nav.sort }), scrollToCard(repo))} />
     ) : place === 'sites' ? (
-      <BothSitesPage data={data} sort={nav.sort} />
+      <BothSitesPage data={data} nav={nav} go={go} />
     ) : place === 'graveyard' ? (
       <GraveyardPage data={all} />
     ) : place === 'run' ? (
@@ -1036,7 +1037,10 @@ const isTrail = (x: unknown): x is Trail => !!x && typeof x === 'object' && (x a
 const currentHash = () => location.hash;
 
 export function App() {
-  const [nav, setNav] = useState(() => parseHash(location.hash));
+  const [nav, setNav] = useState(() => {
+    const n = parseHash(location.hash);
+    return n.page === 'sites' && !n.show ? whereTarget({ ...n, page: 'board' }, 'sites') : n; // BL-88: opened anew, with the filters as they were left
+  });
   const [trail, setTrail] = useState<Trail>(() => (isTrail(history.state) ? history.state : { bk: 1, idx: 0, trail: [navLabel(nav)] }));
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -1077,6 +1081,7 @@ export function App() {
       return;
     }
     if (href === currentHash()) return;
+    const stay = shown.page === 'sites' && !shown.q && parseHash(currentHash()).page === 'sites'; // BL-88: a filter half way down the page
     const idx = c.idx + 1;
     const list = [...c.trail.slice(0, idx), navLabel(shown)];
     history.replaceState({ ...c, trail: list }, ''); // the page we leave learns where → goes
@@ -1085,7 +1090,7 @@ export function App() {
     cur.current = next;
     setTrail(next);
     setNav(shown);
-    scrollTo(0, 0);
+    if (!stay) scrollTo(0, 0);
   }, []);
 
   useEffect(() => {
@@ -1114,6 +1119,7 @@ export function App() {
   useEffect(() => {
     document.title = titleOf(nav);
     saveSort(nav.sort);
+    if (nav.page === 'sites') saveShow(nav.show);
   }, [nav]);
 
   // The address always spells out what's shown: project names as the site spells them (old #/p/ZULU → ?p=zulu),

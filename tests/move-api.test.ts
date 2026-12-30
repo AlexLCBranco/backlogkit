@@ -1,4 +1,5 @@
 // BL-11: /api/move against an in-memory GitHub (repos with commits and a branch head; writes through the Git Data API).
+import { LIST } from '../src/bothSites';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BACKLOG, BUILT, IDEAS } from './fixtures';
 
@@ -267,6 +268,8 @@ describe('/api/move (BL-11)', () => {
     expect(u.message).toBe('Undone: your words are taken out of the ideas again.');
     expect(gh.file('demo', 'IDEAS.md')).toBe(IDEAS);
     expect((await POST(post({ ...req, list: 'Somewhere' }))).status).toBe(409);
+    // BL-88: every list the page names is taken.
+    for (const list of Object.values(LIST)) expect((await POST(post({ ...req, list, answer: ' ' }))).json()).resolves.toMatchObject({ error: 'Type what should change first' });
     expect((await POST(post({ ...req, answer: ' ' }))).status).toBe(409);
     expect((await POST(post(req, 'wrong'))).status).toBe(401);
     expect(gh.log('demo')).toHaveLength(3);

@@ -2,7 +2,7 @@
 // alone"; it is saved to the repo at once (api/move.ts, action "batch") and the page says what happened, with an Undo
 // (owner.tsx, NoticeBar). Dragging a card onto another batch in "Will be built next" does the same (App.tsx).
 // Locked (or moves off): the plain tag the page showed before, passed as children.
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import type { BatchChoice } from './batches';
 import { useOwner } from './owner';
 
@@ -21,11 +21,8 @@ export function dropBatch(d: typeof dragged, repo: string, letter: string | null
   return d.batch ? 'none' : null;
 }
 
-export function BatchMenu({ repo, id, current, choices, children }: { repo: string; id: string; current: string | null; choices: BatchChoice[]; children?: ReactNode }) {
-  const o = useOwner();
-  const [open, setOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const wrap = useRef<HTMLSpanElement>(null);
+/** An open menu closes on a click outside it and on Escape. */
+export function useCloseMenu(wrap: RefObject<HTMLElement | null>, open: boolean, setOpen: (v: boolean) => void) {
   useEffect(() => {
     if (!open) return;
     const away = (e: PointerEvent) => !wrap.current?.contains(e.target as Node) && setOpen(false);
@@ -36,7 +33,15 @@ export function BatchMenu({ repo, id, current, choices, children }: { repo: stri
       document.removeEventListener('pointerdown', away);
       document.removeEventListener('keydown', esc);
     };
-  }, [open]);
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+}
+
+export function BatchMenu({ repo, id, current, choices, children }: { repo: string; id: string; current: string | null; choices: BatchChoice[]; children?: ReactNode }) {
+  const o = useOwner();
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const wrap = useRef<HTMLSpanElement>(null);
+  useCloseMenu(wrap, open, setOpen);
   if (!o.unlocked) return <>{children}</>;
   const pick = async (batch: string) => {
     setBusy(true);

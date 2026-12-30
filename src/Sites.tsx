@@ -5,6 +5,7 @@ import type { MouseEvent, ReactNode } from 'react';
 import type { Project, Sites, SitesFile } from './types';
 import type { SitesChip } from './board';
 import { NavLink } from './App';
+import { whereTarget } from './nav';
 import { loadSort } from './sort';
 
 const stop = (e: MouseEvent) => e.stopPropagation(); // the card opens on a click; links and folds must not
@@ -71,7 +72,7 @@ export function SitesFolds({ p }: { p: Project }) {
     <div className="sites-folds" data-testid="sites-folds">
       <OnlyFold title="What only the private one has" lines={s.privateOnly} testId="private-only" />
       {s.publicOnly.length > 0 && <OnlyFold title="What only the public one has" lines={s.publicOnly} testId="public-only" />}
-      <NavLink to={{ page: 'sites', p: [], q: '', sort: loadSort() }} testId="sites-page-link">See both sites side by side →</NavLink>
+      <NavLink to={whereTarget({ page: 'projects', p: [], q: '', sort: loadSort() }, 'sites')} testId="sites-page-link">See both sites side by side →</NavLink>
     </div>
   );
 }

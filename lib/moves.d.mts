@@ -11,6 +11,8 @@ export const QUESTION_CHANGED: string
 export function answerBlocked(a: { backlog: string | null; id: string; answer: string; date: string; question?: string }): { backlog: string; question: string; left: number }
 export const REASONS: string[]
 export function setWhy(ideasText: string | null, ideaId: string, why: string): { ideas: string; changed: boolean }
+/** BL-88: how an idea about one line of the Public vs private page starts, up to the owner's words. */
+export function siteChangeStart(list: string, line: string): string
 export function addSiteChange(a: { ideasText: string | null; backlog: string | null; built: string | null; repo: string; list: string; line: string; words: string; date: string }): { ideas: string; id: string }
 export const LETTERS: string
 export function nextLetter(items: { batch: string | null }[], skip?: unknown): string | null

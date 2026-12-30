@@ -4,6 +4,7 @@
 // Old addresses still work: #/p/<repo> opens Home with that project, #/all opens Home.
 import { LANES, WHY_GROUPS, boardIdeas, boardItems, isWhyKey, type WhyKey } from './board';
 import { SORT_OPTIONS, loadSort, type SortKey } from './sort';
+import { loadShow, parseShow, showText, type SiteShow } from './siteFilter';
 import type { Data } from './types';
 
 export type Place = 'board' | 'run' | 'projects' | 'ideas' | 'built' | 'order' | 'public' | 'sites' | 'graveyard';
@@ -16,6 +17,8 @@ export interface Nav {
   p: string[];
   q: string;
   sort: SortKey;
+  /** Public vs private only (BL-88): each project's filter; none = every project shows all. */
+  show?: SiteShow;
 }
 
 /** The Where tabs: the site's real pages, in order (NAV_PATTERN.md's 5, plus Runner (BL-63) after Home, Going public (BL-47) and the Graveyard last, BL-44). */
@@ -51,7 +54,10 @@ export function parseHash(hash: string, rememberedSort: () => SortKey = loadSort
   if (parts[0] === 'built') return { page: 'built', p, q, sort };
   if (parts[0] === 'order') return { page: 'order', p, q, sort };
   if (parts[0] === 'public') return { page: 'public', p: [], q, sort };
-  if (parts[0] === 'sites') return { page: 'sites', p: [], q, sort };
+  if (parts[0] === 'sites') {
+    const show = parseShow(params.get('show'));
+    return { page: 'sites', p: [], q, sort, ...(show ? { show } : {}) };
+  }
   if (parts[0] === 'graveyard') return { page: 'graveyard', p: [], q, sort };
   return { page: 'board', p, q, sort }; // also the old #/all
 }
@@ -63,6 +69,7 @@ export function hrefOf(n: Nav): string {
   if (hasProjects(n.page) && n.p.length) query.push(`p=${n.p.map(encodeURIComponent).join(',')}`);
   if (n.q) query.push(`q=${encodeURIComponent(n.q)}`);
   if (n.page === 'projects') query.push(`sort=${n.sort}`);
+  if (n.page === 'sites' && showText(n.show)) query.push(`show=${showText(n.show)}`);
   return path + (query.length ? `?${query.join('&')}` : '');
 }
 
@@ -86,7 +93,8 @@ export function titleOf(n: Nav): string {
 
 /** Where a Where tab goes from here: the chosen projects come along; a search is left. */
 export function whereTarget(n: Nav, place: Place): Nav {
-  return { page: place, p: hasProjects(place) ? n.p : [], q: '', sort: n.sort };
+  const show = place !== 'sites' ? undefined : n.page === 'sites' ? n.show : loadShow(); // BL-88: back on the page, the filters are as they were left
+  return { page: place, p: hasProjects(place) ? n.p : [], q: '', sort: n.sort, ...(show ? { show } : {}) };
 }
 
 export interface Crumb {
