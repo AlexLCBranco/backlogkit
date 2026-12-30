@@ -2,6 +2,17 @@
 
 Claude Code's end-of-run reports, newest first (rules: CLAUDE.md, "Feature backlog, built list and ideas").
 
+## 2026-12-30 — Batch C: BL-89
+
+**Built** (v1.81.0): BL-89. Right under the bar the Runner page says in large type "Should end around 04:40 · about 6 h 10 min left (a guess)",
+always while a run is going. A batch with no estimate counts as its repo's usual, or is named as not counted. A finished run says when it ended.
+**Good to know:** BUILT.md's "took N min" is per item, not per batch. So a batch of 3 items with no estimate counts as one item's time: too short.
+The first guess is worked out from the guesses in the runner's report. If a batch's items changed during the run, it uses that batch's newer guess.
+**Claude Code's choices, not in the spec:** the full-check waits are shared over all batches that had their session, also those that did not wait.
+With no word from the runner for too long, or after a cut-off, there is still no end time.
+**Tests:** 679 unit + 149 Playwright passed, 3 skipped (the live-site ones), 5.6 min.
+**Blocked / ideas added:** none. **To test by hand:** nothing. **Still waiting:** no batch; BL-56 is on hold until the owner says "go".
+
 ## 2026-12-30 — Batch B: BL-88
 
 **Built** (v1.80.0): BL-88. "Public vs private" has one table per project: a row per feature, a Private and a Public column, filters with counts, and a

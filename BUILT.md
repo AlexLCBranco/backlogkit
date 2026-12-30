@@ -2,10 +2,10 @@
 
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 New entries name their backlog ID (see CLAUDE.md, "Feature backlog, built list and ideas").
-Suite time: last ~5.4 min (2026-12-30) · longest ~8.8 min (2026-12-23)
+Suite time: last ~5.6 min (2026-12-30) · longest ~8.8 min (2026-12-23)
 
 ## 2026-12-30
-- BL-89 — The runner always says when the whole run should end (v1.81.0) (took 3 min)
+- BL-89 — The runner always says when the whole run should end (v1.81.0) (took 3 min, suite 5.6 min)
   Right under the bar the Runner page says in large type “Should end around 04:40 · about 6 h 10 min left (a guess)”, also when a batch has no time estimate (it then says what it counted for it); a finished run says when it ended and how long it took.
 - BL-88 — “Public vs private” as one clear table per project (v1.80.0) (took 5 min, suite 5.4 min)
   Each project with two sites has one table: a row per feature, what the private and the public site have, and grey rows for what is planned for only one; filters with counts on top, and a “⋯” on each row saves your wish as an idea, marks the row “asked 28 Dec” and has an Undo.
