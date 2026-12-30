@@ -6,7 +6,7 @@ Names, IDs, versions and times only.
 
 Run: running
 Started: 2026-12-29T13:28:08.599Z
-Updated: 2026-12-30T01:58:15.908Z
+Updated: 2026-12-30T02:01:11.284Z
 Ended: -
 Session time limit: 180 min
 Saved every: 10 min while a batch builds
@@ -35,6 +35,6 @@ Full check: bettracker since 2026-12-30T01:57:38.020Z
 - rotationkit Batch L: RK-70 (guess 30 min, took 18 min) [not built: RK-70] → stopped: …". - **Small side effect:** the right column on Averages can now appear on slightly narrower windows, because the Heat map no longer reserves space. - `SITES.md` never mentioned the Heat map, so it…
   not pushed: 1 commit; finished: RK-70
 - statmuse-builder Batch A: SM-41, SM-42 (guess 93 min, took 33 min) [full check: waited 9 min] → built: 0.55.1
-- gauntlet Batch M: GT-151 (guess 119 min) → building: 2026-12-30T00:34:51.562Z
+- gauntlet Batch M: GT-151 (guess 119 min, took 86 min) → built
 - gauntlet Batch N: GT-152, GT-153 (guess 179 min) → waiting
 - gauntlet Batch O: GT-154 (guess 164 min) → waiting
