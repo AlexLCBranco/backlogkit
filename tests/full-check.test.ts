@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir, uptime } from 'node:os';
 import { join, resolve } from 'node:path';
 // @ts-expect-error a plain script with no types
-import { chainRule, copyProblems, runnerRule } from '../scripts/check-copies.mjs';
+import { chainRule, copyProblems, fromGitHub, runnerRule } from '../scripts/check-copies.mjs';
 
 const SCRIPT = resolve(__dirname, '../scripts/full-check.mjs');
 let dir: string;
@@ -247,6 +247,14 @@ describe('every repo’s copy is the same (BL-76)', () => {
     expect(runnerRule(`# X\r\n${own.replace(/\n/g, '\r\n')}\r\n- Next rule\r\n`)).toBe(own);
     expect(runnerRule('# X\n- Next rule\n')).toBeNull();
     expect(await copyProblems(own, async () => null, ['alpha'], 'rule')).toEqual(['alpha has no rule: copy it from backlogkit.']);
+  });
+
+  it('with no token it reads the raw address, which has no limit of 60 reads an hour; with one, the API', async () => {
+    const asked: string[] = [];
+    const fetchImpl = (async (url: string) => (asked.push(url), new Response('text'))) as unknown as typeof fetch;
+    expect(await fromGitHub('alpha', 'CLAUDE.md', { token: '', fetchImpl })).toBe('text');
+    await fromGitHub('alpha', 'CLAUDE.md', { token: 't', fetchImpl });
+    expect(asked).toEqual(['https://raw.githubusercontent.com/AlexLCBranco/alpha/main/CLAUDE.md', 'https://api.github.com/repos/AlexLCBranco/alpha/contents/CLAUDE.md?ref=main']);
   });
 
   it('BL-86: the chain message’s rule is read as one bullet too, and names the exact lines backlogkit reads (BL-87)', () => {

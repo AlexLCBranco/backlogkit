@@ -40,9 +40,10 @@ export function chainRule(claudeMd) {
 export const CHAIN_RULE = 'chain message rule in CLAUDE.md'
 export const RULE = "build runner rule in CLAUDE.md"
 
-async function fromGitHub(repo, file = COPY) {
-  const token = process.env.ALL_BUILT_TOKEN?.trim()
-  const r = await fetch(`https://api.github.com/repos/AlexLCBranco/${repo}/contents/${file}?ref=main`, {
+/** With no token the raw address is read: GitHub's API then allows only 60 reads an hour, shared with other machines. */
+export async function fromGitHub(repo, file = COPY, { token = process.env.ALL_BUILT_TOKEN?.trim(), fetchImpl = fetch } = {}) {
+  const url = token ? `https://api.github.com/repos/AlexLCBranco/${repo}/contents/${file}?ref=main` : `https://raw.githubusercontent.com/AlexLCBranco/${repo}/main/${file}`
+  const r = await fetchImpl(url, {
     headers: { accept: 'application/vnd.github.raw+json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
     signal: AbortSignal.timeout(30_000),
   })
@@ -54,8 +55,10 @@ async function fromGitHub(repo, file = COPY) {
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const problems = await copyProblems(readFileSync(new URL('./full-check.mjs', import.meta.url), 'utf8'), (repo) => fromGitHub(repo))
   const claudeMd = readFileSync(new URL('../CLAUDE.md', import.meta.url), 'utf8')
+  const theirs = new Map(COPY_REPOS.map((repo) => [repo, fromGitHub(repo, 'CLAUDE.md')])) // read once for both rules
+  for (const p of theirs.values()) p.catch(() => {}) // a failed read is named by copyProblems
   for (const [read, name] of [[runnerRule, RULE], [chainRule, CHAIN_RULE]])
-    problems.push(...(await copyProblems(read(claudeMd), async (repo) => read(await fromGitHub(repo, 'CLAUDE.md')), COPY_REPOS, name)))
+    problems.push(...(await copyProblems(read(claudeMd), async (repo) => read(await theirs.get(repo)), COPY_REPOS, name)))
   for (const p of problems) console.error(`check-copies: ${p}`)
   if (!problems.length) console.log(`check-copies: ${COPY}, the ${RULE} and the ${CHAIN_RULE} are the same in all ${COPY_REPOS.length} repos`)
   process.exitCode = problems.length ? 1 : 0
