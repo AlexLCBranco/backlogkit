@@ -2,6 +2,19 @@
 
 Claude Code's end-of-run reports, newest first (rules: CLAUDE.md, "Feature backlog, built list and ideas").
 
+## 2026-12-30 — Batch B: BL-88
+
+**Built** (v1.80.0): BL-88. "Public vs private" has one table per project: a row per feature, a Private and a Public column, filters with counts, and a
+"⋯" on each row in place of "change this". A click saves the wish as an idea, with Undo, and marks the row "asked 28 Dec".
+**Good to know:** all of calendarkit's rows are under "Other" for now. Its SITES.md does not carry the ids; they are only in its code. BacklogKit now
+reads an id at the end of a line, like "- Live scores [id: slate-live]". calendarkit's `npm run sites` has to write them.
+**Claude Code's choices, not in the spec:** that way of writing the id. A "different" line is split into each site's words only when it is written
+like "The name: A on the private site, B on the public one"; if not, the whole line stays and both cells say "not the same" (1 of calendarkit's 10).
+Planned rows are counted in the filters. A "different" row and a planned public one offer only "Make it private only" and "Something else…".
+**Tests:** 673 unit + 148 Playwright passed, 3 skipped (the live-site ones), 5.4 min. The first unit run failed on a mistake in a new test (a
+missing "await"); fixed, and the whole unit suite ran again.
+**Blocked / ideas added:** none. **To test by hand:** nothing. **Still waiting:** Batch C (BL-89).
+
 ## 2026-12-30 — Batch A: BL-86, BL-87
 
 **Built:** BL-86 (v1.78.0), "Copy: build every batch" on a project with two or more batches waiting. BL-87 (v1.79.0), a line on the project's box and

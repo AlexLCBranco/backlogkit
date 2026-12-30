@@ -2,10 +2,10 @@
 
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 New entries name their backlog ID (see CLAUDE.md, "Feature backlog, built list and ideas").
-Suite time: last ~6.1 min (2026-12-30) · longest ~8.8 min (2026-12-23)
+Suite time: last ~5.4 min (2026-12-30) · longest ~8.8 min (2026-12-23)
 
 ## 2026-12-30
-- BL-88 — “Public vs private” as one clear table per project (v1.80.0) (took 5 min, suite SUITE min)
+- BL-88 — “Public vs private” as one clear table per project (v1.80.0) (took 5 min, suite 5.4 min)
   Each project with two sites has one table: a row per feature, what the private and the public site have, and grey rows for what is planned for only one; filters with counts on top, and a “⋯” on each row saves your wish as an idea, marks the row “asked 28 Dec” and has an Undo.
 - BL-87 — See how far a chain of batches got (v1.79.0) (took 5 min, suite 6.1 min)
   While a chat (or the build runner) builds batch after batch, its project’s box and the Runner page show one line like “Chain: A built 12:40 · Q is next · R waiting”; a built one opens its report, and a stopped one says why and has the button to go on.
