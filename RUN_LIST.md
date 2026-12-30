@@ -3,27 +3,26 @@
 The batches the build runner builds, top to bottom, one new Claude Code session each.
 Picked in BacklogKit ("Will be built next" → Run list). The site writes this file; the runner only reads it.
 
-- calendarkit Batch C: CK-197
-- gauntlet Batch J: GT-147, GT-148
-- gauntlet Batch K: GT-149
-- gauntlet Batch L: GT-150
-- bettracker Batch V: BT-296
-- bettracker Batch W: BT-297, BT-298, BT-299, BT-300
-- bettracker Batch X: BT-302, BT-303, BT-304
-- bettracker Batch Y: BT-301, BT-305
-- bettracker Batch Z: BT-306, BT-307
-- bettracker BT-308
-- bettracker BT-309
-- bettracker BT-310
-- bettracker BT-311
-- bettracker BT-312
-- bettracker Batch D: BT-313, BT-314
-- bettracker Batch E: BT-315, BT-316, BT-317
-- footykit Batch A: FK-149
-- calendarkit Batch D: CK-195, CK-198
-- rotationkit Batch K: RK-69
 - rotationkit Batch L: RK-70
-- statmuse-builder Batch A: SM-41, SM-42
-- gauntlet Batch M: GT-151
-- gauntlet Batch N: GT-152, GT-153
 - gauntlet Batch O: GT-154
+- bettracker Batch F: BT-318
+- bettracker Batch G: BT-319, BT-320, BT-321, BT-322
+- bettracker Batch H: BT-323, BT-324, BT-325, BT-326
+- bettracker Batch I: BT-327, BT-328
+- bettracker Batch J: BT-329, BT-330, BT-331, BT-332
+- bettracker Batch K: BT-333, BT-334, BT-335
+- footykit Batch B: FK-150, FK-151
+- footykit Batch C: FK-152, FK-153, FK-154
+- footykit Batch D: FK-155, FK-156
+- footykit Batch E: FK-157
+- footykit Batch F: FK-158, FK-159, FK-160
+- footykit Batch G: FK-161
+- footykit Batch H: FK-162
+- calendarkit Batch B: CK-196
+- statmuse-builder Batch B: SM-43, SM-44
+- statmuse-builder Batch C: SM-45, SM-46
+- statmuse-builder Batch D: SM-47
+- gauntlet Batch Q: GT-157
+- gauntlet Batch R: GT-159, GT-160, GT-161
+- gauntlet Batch S: GT-162, GT-163
+- linkkit LK-3
