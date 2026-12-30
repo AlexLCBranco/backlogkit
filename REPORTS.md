@@ -2,6 +2,17 @@
 
 Claude Code's end-of-run reports, newest first (rules: CLAUDE.md, "Feature backlog, built list and ideas").
 
+## 2026-12-30 — Batch A: BL-90
+
+**Built** (v1.82.0): BL-90. While the site thinks a run is going, the Run list box and the Runner page keep a smaller "Start the runner" button, with
+"PC went off or the window was closed? Start it again. If a run is still going, nothing happens." No button when it is not set up on the PC.
+**Good to know:** two old gaps on the Runner page, left alone because the item says those cases stay as they are. After about 25 min without word
+the page says "start it again" but has no button there (the Run list box has one). After a cut-off its button looks like plain text.
+On a 1366×768 screen the top batch box does not fit on the first screen while a run is going; it did not before either, now it is 22 px lower.
+**Claude Code's choices, not in the spec:** with an empty run list the button is grey and says "The run list is empty.", as it does today.
+**Tests:** 679 unit + 152 Playwright passed, 3 skipped (the live-site ones), 5.4 min.
+**Blocked / ideas added:** none. **To test by hand:** nothing. **Still waiting:** no batch; BL-56 is on hold until the owner says "go".
+
 ## 2026-12-30 — Batch C: BL-89
 
 **Built** (v1.81.0): BL-89. Right under the bar the Runner page says in large type "Should end around 04:40 · about 6 h 10 min left (a guess)",
