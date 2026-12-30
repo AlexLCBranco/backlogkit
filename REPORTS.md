@@ -13,6 +13,7 @@ like "The name: A on the private site, B on the public one"; if not, the whole l
 Planned rows are counted in the filters. A "different" row and a planned public one offer only "Make it private only" and "Something else…".
 **Tests:** 673 unit + 148 Playwright passed, 3 skipped (the live-site ones), 5.4 min. The first unit run failed on a mistake in a new test (a
 missing "await"); fixed, and the whole unit suite ran again.
+GitHub's own run then failed on one new check (every row the same height): the longest line wraps with Linux's fonts. The check now skips that line.
 **Blocked / ideas added:** none. **To test by hand:** nothing. **Still waiting:** Batch C (BL-89).
 
 ## 2026-12-30 — Batch A: BL-86, BL-87

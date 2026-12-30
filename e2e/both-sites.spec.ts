@@ -126,8 +126,9 @@ test.describe('Public vs private (BL-82)', () => {
     const cells = page.locator('#both-sites-calendarkit tbody :is(th, td)');
     await expect(cells).toHaveCount(5 + 9 * 3);
     expect(await cells.evaluateAll((all) => all.filter((c) => c.scrollWidth > c.clientWidth || c.scrollHeight > c.clientHeight + 1 || getComputedStyle(c).textOverflow === 'ellipsis').map((c) => c.textContent))).toEqual([]);
-    // and every row that fits on one line is as tall as the others
-    const heights = await page.locator('#both-sites-calendarkit').getByTestId('both-row').evaluateAll((all) => all.map((r) => Math.round(r.getBoundingClientRect().height)));
+    // and every row is as tall as the others; the longest line may wrap (it does with Linux's fonts)
+    const heights = await page.locator('#both-sites-calendarkit').getByTestId('both-row').filter({ hasNotText: 'Live scores' }).evaluateAll((all) => all.map((r) => Math.round(r.getBoundingClientRect().height)));
+    expect(heights).toHaveLength(8);
     expect(Math.max(...heights) - Math.min(...heights)).toBeLessThanOrEqual(1);
   });
 });
