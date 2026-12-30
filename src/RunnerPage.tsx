@@ -186,8 +186,8 @@ export function RunnerPage({ data, now: fixed }: { data: Data; now?: Date }) {
           {longCheckSentence(status, now)} <span className="muted" data-testid="runner-long-check-note">{longCheckNote(status, now)}</span>
         </p>
       )}
-      {/* BL-65: a cut-off run comes with the button that goes on. */}
-      {p.phase === 'cut off' && data.runnerCheck?.button && (
+      {/* BL-65: a cut-off run comes with the button that goes on; so does a run with no word for too long ("start it again"). */}
+      {(p.phase === 'cut off' || p.phase === 'stale') && data.runnerCheck?.button && (
         <p className="runner-start">
           <StartButton empty={!data.runList?.entries.length} />
         </p>

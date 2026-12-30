@@ -5,6 +5,8 @@ New entries name their backlog ID (see CLAUDE.md, "Feature backlog, built list a
 Suite time: last ~5.4 min (2026-12-30) · longest ~8.8 min (2026-12-23)
 
 ## 2026-12-30
+- The Runner page always has a proper “Start the runner” button when a run stopped (v1.82.1) (took 1 min, suite 5.4 min)
+  When the runner has said nothing for too long, the page now has the button next to “start it again”; after a cut-off the button looks like a button, not like plain text.
 - BL-90 — The “Start the runner” button stays on the page while the site thinks a run is going (v1.82.0) (took 4 min, suite 5.4 min)
   After a power cut the button is there right away, on the Run list and on the Runner page, with the words “PC went off or the window was closed? Start it again. If a run is still going, nothing happens.”
 - BL-89 — The runner always says when the whole run should end (v1.81.0) (took 3 min, suite 5.6 min)

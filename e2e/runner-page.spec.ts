@@ -1,6 +1,6 @@
 // BL-63: the Runner page (#/run): the whole-run bar, one bar per batch and the end-time guess, from RUNNER_STATUS.md in
 // the /api/projects answer. Against the built site, GitHub mocked, the page's clock fixed (Playwright's clock).
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { BATCH_FILES, batchData } from '../tests/batch-fixtures';
 import { cutOffStatus, runnerStatusText, type RunnerStatus, type StatusLine } from '../lib/runner-status.mjs';
 import { runnerCheckText } from '../lib/runner-check.mjs';
@@ -45,6 +45,11 @@ async function site(page: Page, files: () => Record<string, string>, now = T) {
   return asked;
 }
 const width = async (page: Page, testId: string, n = 0) => Number(/width:\s*([\d.]+)%/.exec((await page.getByTestId(testId).nth(n).getAttribute('style')) ?? '')?.[1]);
+/** The Start link has the button's border and size: it once showed as plain text on this page. */
+const looksLikeAButton = async (start: Locator) => {
+  await expect(start).toHaveAttribute('href', 'backlogkit-runner:start');
+  expect(await start.evaluate((el) => { const s = getComputedStyle(el); return [s.borderTopWidth, s.height, s.textDecorationLine]; })).toEqual(['1px', '22px', 'none']);
+};
 const words = (page: Page) => page.getByTestId('runner-row-words');
 
 test.describe('The Runner page (BL-63)', () => {
@@ -153,12 +158,20 @@ test.describe('The Runner page (BL-63)', () => {
     expect(await end.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(20);
   });
 
-  test('no word for too long: says so, no end-time guess', async ({ page }) => {
-    await site(page, () => ({ 'RUNNER_STATUS.md': runnerStatusText(running({ timeoutMinutes: 20 })) }));
+  test('no word for too long: says so, with the Start button; no end-time guess', async ({ page }) => {
+    let c = check;
+    await site(page, () => ({ 'RUNNER_STATUS.md': runnerStatusText(running({ timeoutMinutes: 20 })), 'RUNNER_CHECK.md': c }));
     await page.goto('/#/run');
     await expect(page.getByTestId('runner-page')).toHaveAttribute('data-phase', 'stale');
     await expect(page.getByTestId('runner-said')).toHaveText('No word from the runner since 02:00. It may have been closed. If its window is gone, start it again. Last report 02:00.');
     await expect(page.getByTestId('runner-end')).toHaveCount(0);
+    const start = page.getByTestId('runner-page').getByTestId('run-start-button');
+    await looksLikeAButton(start);
+    await expect(page.getByTestId('run-start-note')).toHaveText('Works only on the PC where the runner is set up.');
+    c = runnerCheckText({ checkedAt: iso('00:44'), model: { text: 'Opus 5.5', state: 'accepted' }, listed: ['alpha'], button: false, repos: [{ repo: 'alpha', state: 'ready' }] });
+    await page.reload();
+    await expect(page.getByTestId('runner-said')).toBeVisible();
+    await expect(start).toHaveCount(0);
   });
 
   test('BL-65: a cut-off run: says when and where, with the Start button; the bar stops there; the row says how to go on', async ({ page }) => {
@@ -166,7 +179,7 @@ test.describe('The Runner page (BL-63)', () => {
     await page.goto('/#/run');
     await expect(page.getByTestId('runner-page')).toHaveAttribute('data-phase', 'cut off');
     await expect(page.getByTestId('runner-said')).toHaveText('The last run was cut off at 02:00 (the PC went off or the runner was closed) while building alpha Batch B. Start the runner to go on.');
-    await expect(page.getByTestId('runner-page').getByTestId('run-start-button')).toBeVisible();
+    await looksLikeAButton(page.getByTestId('runner-page').getByTestId('run-start-button'));
     await expect(page.getByTestId('runner-stopped')).toHaveText('The run was cut off at alpha Batch B.');
     await expect(page.getByTestId('runner-end')).toHaveCount(0);
     await expect(words(page).nth(2)).toHaveText('cut off (building since 02:00). Start the runner to go on: it builds this again first.');
