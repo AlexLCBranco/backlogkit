@@ -282,6 +282,7 @@ button.copy-order[data-copied] { color: var(--ok); border-color: #2c5a3e; }
 .batch-help { margin: -4px 0 8px; font-size: 13px; }
 .next-project { margin: 0 0 14px; }
 .next-project-head { display: flex; align-items: baseline; gap: 8px; margin: 10px 0 6px; font-size: 14px; font-weight: 400; }
+.next-project-head .copy-msg { align-self: center; }
 .batch { border: 1px solid var(--line); border-radius: 8px; margin: 0 0 8px; padding: 4px 8px 6px; }
 .batch-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 4px 2px 6px; font-size: 13.5px; }
 .batch-name { font-weight: 600; }

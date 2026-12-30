@@ -1,4 +1,5 @@
 // BL-84: the same for the build runner's rule, one bullet of CLAUDE.md's "Batches" section (runnerRule).
+// BL-86: and for the chain message's rule, the bullet after it (chainRule).
 // BL-76: scripts/full-check.mjs is the same file in every repo with a full check. This reads each repo's copy on GitHub's
 // main and fails, naming the repo, when one differs from this repo's or is missing. Runs daily (all-built workflow), or:
 // node scripts/check-copies.mjs. cartolakit is dead and has none. A new repo with a full check: copy the file there and add its name here.
@@ -31,6 +32,12 @@ export function runnerRule(claudeMd) {
   const m = /^- The build runner's sessions[^\n]*(?:\n {2}[^\n]*)*/m.exec(plain(claudeMd ?? ''))
   return m ? m[0] : null
 }
+/** BL-86: the same for the chain message's rule. */
+export function chainRule(claudeMd) {
+  const m = /^- The chain message[^\n]*(?:\n {2}[^\n]*)*/m.exec(plain(claudeMd ?? ''))
+  return m ? m[0] : null
+}
+export const CHAIN_RULE = 'chain message rule in CLAUDE.md'
 export const RULE = "build runner rule in CLAUDE.md"
 
 async function fromGitHub(repo, file = COPY) {
@@ -46,9 +53,10 @@ async function fromGitHub(repo, file = COPY) {
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const problems = await copyProblems(readFileSync(new URL('./full-check.mjs', import.meta.url), 'utf8'), (repo) => fromGitHub(repo))
-  const rule = runnerRule(readFileSync(new URL('../CLAUDE.md', import.meta.url), 'utf8'))
-  problems.push(...(await copyProblems(rule, async (repo) => runnerRule(await fromGitHub(repo, 'CLAUDE.md')), COPY_REPOS, RULE)))
+  const claudeMd = readFileSync(new URL('../CLAUDE.md', import.meta.url), 'utf8')
+  for (const [read, name] of [[runnerRule, RULE], [chainRule, CHAIN_RULE]])
+    problems.push(...(await copyProblems(read(claudeMd), async (repo) => read(await fromGitHub(repo, 'CLAUDE.md')), COPY_REPOS, name)))
   for (const p of problems) console.error(`check-copies: ${p}`)
-  if (!problems.length) console.log(`check-copies: ${COPY} and the ${RULE} are the same in all ${COPY_REPOS.length} repos`)
+  if (!problems.length) console.log(`check-copies: ${COPY}, the ${RULE} and the ${CHAIN_RULE} are the same in all ${COPY_REPOS.length} repos`)
   process.exitCode = problems.length ? 1 : 0
 }

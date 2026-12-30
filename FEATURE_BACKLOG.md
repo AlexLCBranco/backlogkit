@@ -11,20 +11,6 @@ results in one line). Everything automatable is tested automatically; no manual 
 
 From the owner's batch of 2026-12-28 (Claude chat).
 
-### BL-86 — "Copy: build every batch" for one repo
-**In short:** A repo's box gets a second copy button whose message makes one Claude Code chat build that repo's waiting batches one after another, each in a fresh helper with a clean memory.
-**Batch:** A
-**Why (owner, 2026-12-28):** "on backlogkit when i copy a build the backlog i should get the option of copying the backlog and on that message it sets up the repo to build each new batch on a new chat once the previous one finishes".
-**What:**
-1. What is true first, in plain words on the button's hover: a Claude Code chat cannot open another chat. What it can do is start a helper (a sub-agent) that has its own clean memory, which is what a new chat is for. So the copied message makes the chat a foreman that builds nothing itself.
-2. Where: next to "Copy" on a repo in "Will be built next" (`src/batches.ts`, `CopyMessage`). "Copy: build every batch" copies a message that names every batch waiting and not blocked in that repo, in order, with every ID (the BL-36 rule): "Build these batches one after another: Batch A: BT-272, BT-273. Batch Q: BT-278. For each one start a fresh sub-agent that builds exactly that batch by this repo's rules (its own full check, one push, its report) and wait for it. Build nothing yourself. After each one, read its report. Stop the chain at the first batch that was stopped, failed its check or built nothing, and tell me which and why. If main shows different batches or items than these, build nothing and tell me the difference."
-3. The "Batches" section of CLAUDE.md, the same text in every repo, gets one rule for this message: one batch per sub-agent, the foreman keeps only each report's ten lines, a `Blocked:` question is never answered by the foreman, and the chain's lines of BL-87 are written.
-4. Before shipping, try it once on a throwaway repo with two tiny batches: a sub-agent must be able to run the full check and push. If it cannot, build nothing more, leave this item with a `Blocked:` line saying exactly what failed.
-5. The build runner stays as it is; this is for when he is at the PC and wants one repo emptied from the desktop app.
-**Chosen in Claude chat, not yet confirmed by the owner:** sub-agents as the "new chat" (the only way one pasted message can do it).
-**Tests:** unit: the message for a repo with a blocked batch in the middle (left out, named as left out). e2e: the button copies it; a repo with one waiting batch has no second button.
-**Estimate:** build ~60 min · suite ~5 min
-
 ### BL-87 — See how far a chain of batches got
 **In short:** While a repo builds batch after batch, its box shows a line like "Chain: A built · Q built · R is next · S waiting".
 **Batch:** A

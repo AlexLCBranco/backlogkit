@@ -45,17 +45,19 @@ export function CopyButton({ text, label }: { text: string; label: string }) {
 /**
  * BL-25: what to type in a new Claude Code chat, shown as text on a button ("Build the backlog."). A click copies it;
  * the button says "Copied" for a moment. BL-36: `copy` is the longer text it copies (the batch and its IDs).
+ * BL-86: `help` is said first in its hover.
  */
-export function CopyMessage({ text, copy = text, repo }: { text: string; copy?: string; repo: string }) {
+export function CopyMessage({ text, copy = text, repo, help, testId = 'copy-message' }: { text: string; copy?: string; repo: string; help?: string; testId?: string }) {
   const [copied, setCopied] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
-  const label = copy === text ? `Copy “${text}”, then paste it in a new Claude Code chat in ${repo}` : `Copies: ${copy} Paste it in a new Claude Code chat in ${repo}.`;
+  const what = copy === text ? `Copy “${text}”, then paste it in a new Claude Code chat in ${repo}` : `Copies: ${copy} Paste it in a new Claude Code chat in ${repo}.`;
+  const label = help ? `${help}\n\n${what}` : what;
   return (
     <button
       type="button"
       className={`copy-msg${copied ? ' copied' : ''}`}
-      data-testid="copy-message"
+      data-testid={testId}
       data-message={copy}
       data-copied={copied || undefined}
       aria-label={label}

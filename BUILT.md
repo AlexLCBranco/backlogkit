@@ -4,6 +4,10 @@ Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never 
 New entries name their backlog ID (see CLAUDE.md, "Feature backlog, built list and ideas").
 Suite time: last ~6.2 min (2026-12-28) · longest ~8.8 min (2026-12-23)
 
+## 2026-12-30
+- BL-86 — “Copy: build every batch” for one repo (v1.78.0) (took 9 min, suite 6.2 min)
+  A project with two or more batches waiting has a second copy button: its message makes one Claude Code chat build them all, one after another, each in a fresh helper with a clean memory, and stop at the first one that goes wrong.
+
 ## 2026-12-28
 - Only stopped batches that really need you are counted (v1.77.1) (took 2 min, suite 6.2 min)
   “Take off the 2 that can't be built” leaves a stopped batch on the Run list when the runner will try it again, and the Runner page says “1 batch stopped and needs you” only when it does.

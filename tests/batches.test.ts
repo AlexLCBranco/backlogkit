@@ -1,6 +1,6 @@
 // BL-25: batches, the way Claude Code reads them (each repo's CLAUDE.md, "Batches").
 import { beforeAll, describe, expect, it } from 'vitest';
-import { batchCopy, batchesOf, batchMessage, batchName, batchPlaces, projectBatchLine, pruneStarted, readyMembers, sessionsLeft, sessionsPlan, startedText, waitReason } from '../src/batches';
+import { batchCopy, chainCopy, batchesOf, batchMessage, batchName, batchPlaces, projectBatchLine, pruneStarted, readyMembers, sessionsLeft, sessionsPlan, startedText, waitReason } from '../src/batches';
 import { codeIndex } from '../src/waits';
 import { boardItems } from '../src/board';
 import { buildOrder } from '../src/order';
@@ -186,5 +186,23 @@ describe('what the batch buttons copy (BL-36)', () => {
   it('the gauntlet case: the ready-again item is in, the blocked ones are out (BL-31)', async () => {
     const row = sessionsPlan(await batchData(GAUNTLET_FILES), 'name-asc').rows[0]!;
     expect(row.copy).toBe(`Build the backlog. BacklogKit says the top batch is Batch A: GT-14. ${END_TOP}`);
+  });
+});
+
+describe('the message that builds every waiting batch (BL-86)', () => {
+  const m = (id: string, batch: string | null, blocked = false) => ({ key: id, id, batch, blocked, title: id });
+  const TAIL = "For each one start a fresh sub-agent that builds exactly that batch by this repo's rules (its own full check, one push, its report) and wait for it. Build nothing yourself. After each one, read its report. Stop the chain at the first batch that was stopped, failed its check or built nothing, and tell me which and why. If main shows different batches or items than these, build nothing and tell me the difference.";
+  it('names every batch and ID in order; a blocked batch in the middle is left out, and said so', () => {
+    const b = batchesOf([m('BT-1', 'A'), m('BT-2', 'A'), m('BT-3', 'B', true), m('BT-4', 'Q'), m('BT-5', 'Q', true), m('BT-6', null)]);
+    expect(chainCopy(b)).toBe(
+      `Build these batches one after another: Batch A: BT-1, BT-2. Batch Q: BT-4. BT-6 (in no batch, built by itself). Left out because they are stuck: BT-3 (Batch B), BT-5 (Batch Q). ${TAIL}`,
+    );
+  });
+  it('nothing stuck: no "left out" sentence', () => {
+    expect(chainCopy(batchesOf([m('BT-272', 'A'), m('BT-273', 'A'), m('BT-278', 'Q')]))).toBe(`Build these batches one after another: Batch A: BT-272, BT-273. Batch Q: BT-278. ${TAIL}`);
+  });
+  it('fewer than two batches waiting: no message', () => {
+    expect(chainCopy([])).toBeNull();
+    expect(chainCopy(batchesOf([m('BT-1', 'A'), m('BT-2', 'B', true)]))).toBeNull();
   });
 });

@@ -12,7 +12,7 @@ import type { Data, Estimate, Idea, Project } from './types';
 import { SiteVersion } from './SiteVersion';
 import { BUILD_INFO } from './build-info';
 import { CopyButton, CopyMessage } from './CopyButton';
-import { BATCH_HELP, batchChoices, batchesOf, batchName, batchPlaces, NO_BATCH_NOTE, batchRef, projectBatchLine, type Batch } from './batches';
+import { BATCH_HELP, CHAIN_HELP, CHAIN_LABEL, chainCopy, batchChoices, batchesOf, batchName, batchPlaces, NO_BATCH_NOTE, batchRef, projectBatchLine, type Batch } from './batches';
 import { BatchMenu, dropBatch, dragged, setDragged } from './BatchMenu';
 import { BatchWarnings } from './BatchWarnings';
 import { batchProblems } from '../lib/moves.mjs';
@@ -539,11 +539,13 @@ function NextLane({ items, again, all }: { items: BoardItem[]; again: BoardItem[
         const problems = batchProblems(readyAll);
         const places = batchPlaces(batches);
         const runs = batches.filter((b) => b.open.length);
+        const chain = chainCopy(batches); // BL-86: null with fewer than two batches waiting
         const again = readyAll.filter((i) => i.readyAgain && i.id).map((i) => i.id!);
         return (
           <div key={repo} className="next-project" data-testid="next-project" data-repo={repo}>
             <h3 className="next-project-head">
               <ProjectLabel repo={repo} /> <span className="muted" data-testid="sessions-left">{projectBatchLine(batches)}</span>
+              {chain && <CopyMessage text={CHAIN_LABEL} copy={chain} repo={repo} help={CHAIN_HELP} testId="copy-chain" />}
             </h3>
             {batches.map((b) => {
               const list = b.open.filter((i) => shown.has(i.key));

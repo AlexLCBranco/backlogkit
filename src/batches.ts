@@ -96,6 +96,34 @@ export function batchesOf<T extends BatchMember & { title?: string }>(ready: T[]
   });
 }
 
+// ---- BL-86: one message that builds every waiting batch of a repo, one after another ----
+
+export const CHAIN_LABEL = 'Copy: build every batch';
+/** The button's hover: what is true first, then what the message does. */
+export const CHAIN_HELP =
+  'A Claude Code chat cannot open another chat. It can start a helper that has its own clean memory, and that is what a new chat is for. This message makes the chat a foreman: it builds nothing itself. It starts one helper for each batch, one after another, and stops at the first batch that goes wrong.';
+
+/** "Batch A: GT-14, GT-21", or "BD-9 (in no batch, built by itself)". */
+const chainPart = (b: Batch<BatchMember & { title?: string }>) => (b.letter ? `Batch ${b.letter}: ${idList(b.open)}` : `${idList(b.open)} (in no batch, built by itself)`);
+
+/**
+ * BL-86: the message that builds every waiting batch of a repo, each in a fresh sub-agent. It names each batch and its
+ * IDs (the BL-36 rule); stuck items are left out, and named as left out. null = fewer than two batches wait.
+ */
+export function chainCopy(batches: Batch<BatchMember & { title?: string }>[]): string | null {
+  const waiting = batches.filter((b) => b.open.length);
+  if (waiting.length < 2) return null;
+  const stuck = batches.flatMap((b) => {
+    const left = b.items.filter((i) => !builds(i));
+    return left.length ? [`${idList(left)}${b.letter ? ` (Batch ${b.letter})` : ''}`] : [];
+  });
+  return [
+    `Build these batches one after another: ${waiting.map(chainPart).join('. ')}.`,
+    stuck.length && `Left out because they are stuck: ${stuck.join(', ')}.`,
+    "For each one start a fresh sub-agent that builds exactly that batch by this repo's rules (its own full check, one push, its report) and wait for it. Build nothing yourself. After each one, read its report. Stop the chain at the first batch that was stopped, failed its check or built nothing, and tell me which and why. If main shows different batches or items than these, build nothing and tell me the difference.",
+  ].filter(Boolean).join(' ');
+}
+
 /** How many chats are left: batches with at least one item that is not blocked. */
 export const sessionsLeft = (batches: Batch[]) => batches.filter((b) => b.open.length).length;
 

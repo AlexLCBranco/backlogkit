@@ -1,6 +1,6 @@
 // BL-25: batches on the home page and the Build order page, against the built site with GitHub mocked.
 import { expect, test, type Page } from '@playwright/test';
-import { GAUNTLET_FILES, batchData } from '../tests/batch-fixtures';
+import { BATCH_FILES, GAUNTLET_FILES, batchData } from '../tests/batch-fixtures';
 
 const live = !!process.env.LIVE_URL;
 const clipboard = async (page: Page) => (await page.evaluate(() => navigator.clipboard.readText())).replace(/\r\n/g, '\n');
@@ -51,6 +51,22 @@ test.describe('batches (BL-25)', () => {
     expect(await clipboard(page)).toBe('Build Batch B. BacklogKit says Batch B is AL-4. If you read different items on main, build nothing and tell me the difference.');
     await heads.nth(2).getByTestId('copy-message').click();
     expect(await clipboard(page)).toBe('Build AL-5. BacklogKit says AL-5 is built alone (no batch). If you read different items on main, build nothing and tell me the difference.');
+  });
+
+  test('BL-86: "Copy: build every batch" copies one message for all of them; a repo with one waiting batch has no such button', async ({ page }) => {
+    const only = { 'FEATURE_BACKLOG.md': '## Ready\n\n### EP-1 — One\n**In short:** One.\n**Batch:** A\nText.\n' };
+    const data = await batchData({ ...BATCH_FILES, epsilon: only });
+    await page.route('**/api/projects', (r) => r.fulfill({ json: data }));
+    await page.goto('/');
+    const repo = (r: string) => page.getByTestId('lane-next').locator(`[data-testid="next-project"][data-repo="${r}"]`);
+    const button = repo('alpha').getByTestId('copy-chain');
+    await expect(button).toHaveText('Copy: build every batch');
+    await expect(button).toHaveAttribute('title', /^A Claude Code chat cannot open another chat\. It can start a helper/);
+    await button.click();
+    await expect(button).toHaveText('Copied');
+    expect(await clipboard(page)).toMatch(/^Build these batches one after another: Batch A: AL-1, AL-2\. Batch B: AL-4\. AL-5 \(in no batch, built by itself\)\. Left out because they are stuck: AL-3 \(Batch B\)\. For each one start a fresh sub-agent /);
+    await expect(repo('epsilon').getByTestId('copy-message')).toHaveCount(1);
+    await expect(repo('epsilon').getByTestId('copy-chain')).toHaveCount(0);
   });
 
   test('a stuck Ready item shows its batch; the Build order page tags Ready items and not Held ones', async ({ page }) => {
