@@ -25,7 +25,7 @@ const running = (updated = 1): RunnerStatus => ({
     { entry: e(null, 'AL-5'), state: 'waiting', detail: null },
   ],
 });
-const check = (ready: boolean, at: string) => runnerCheckText({ checkedAt: at, model: { text: 'Opus 5.5', state: 'accepted' }, listed: ['alpha'], button: true, repos: [{ repo: 'alpha', state: ready ? 'ready' : 'dirty' }] });
+const check = (ready: boolean, at: string, button = true) => runnerCheckText({ checkedAt: at, model: { text: 'Opus 5.5', state: 'accepted' }, listed: ['alpha'], button, repos: [{ repo: 'alpha', state: ready ? 'ready' : 'dirty' }] });
 
 /** The site, owner unlocked; `files()` is read on every /api/projects request, which are counted. */
 async function site(page: Page, files: () => Record<string, string>) {
@@ -44,13 +44,18 @@ const row = (page: Page, n: number) => box(page).getByTestId('run-entry').nth(n)
 test.describe('The runner’s run in the Run list box (BL-62)', () => {
   test.skip(live, 'local only');
 
-  test('running: big plain words instead of "If you start…" and Start; a mark per line; done and building lines can’t be moved', async ({ page }) => {
+  test('running: big plain words instead of "If you start…"; a mark per line; done and building lines can’t be moved', async ({ page }) => {
     const s = running();
     await site(page, () => ({ 'RUNNER_STATUS.md': runnerStatusText(s), 'RUNNER_CHECK.md': check(true, ago(31)) }));
     await page.goto('/');
     await expect(box(page).getByTestId('run-status')).toHaveText(`The runner is working: batch 2 of 3 · alpha Batch B · started ${hm(s.updatedAt)}. Last report ${hm(s.updatedAt)}.`);
     await expect(box(page).getByTestId('run-now')).toHaveCount(0);
-    await expect(box(page).getByTestId('run-start-button')).toHaveCount(0);
+    // BL-90: a power cut leaves this same report behind, so the button (BL-59's link) stays, with its own words
+    const start = box(page).getByTestId('run-start-button');
+    await expect(start).toHaveText('Start the runner');
+    await expect(start).toHaveAttribute('href', 'backlogkit-runner:start');
+    await expect(box(page).getByTestId('run-start-note')).toHaveText('PC went off or the window was closed? Start it again. If a run is still going, nothing happens.');
+    expect((await start.boundingBox())!.height).toBeLessThan(22); // smaller than when no run is going
     await expect(box(page).getByTestId('run-edits-later')).toHaveText('The runner read this list when it started: changes here count from its next run.');
     await expect(box(page).getByTestId('run-mark')).toHaveText(['✓ built (v1.4.0)', `▶ building now (since ${hm(s.updatedAt)})`]);
     for (const n of [0, 1]) for (const b of ['run-up', 'run-down', 'run-remove']) await expect(row(page, n).getByTestId(b)).toBeDisabled();
@@ -58,6 +63,24 @@ test.describe('The runner’s run in the Run list box (BL-62)', () => {
     await expect(row(page, 2).getByTestId('run-mark')).toHaveCount(0); // waiting: no mark
     await expect(row(page, 2).getByTestId('run-up')).toBeEnabled();
     await expect(row(page, 2).getByTestId('run-remove')).toBeEnabled();
+  });
+
+  test('BL-90: running, but the button is not set up on the PC: no button', async ({ page }) => {
+    await site(page, () => ({ 'RUNNER_STATUS.md': runnerStatusText(running()), 'RUNNER_CHECK.md': check(true, ago(31), false) }));
+    await page.goto('/');
+    await expect(box(page).getByTestId('run-working')).toBeVisible();
+    await expect(box(page).getByTestId('run-start-button')).toHaveCount(0);
+    await expect(box(page).getByTestId('run-start-note')).toHaveCount(0);
+  });
+
+  // Not at 1366×768: while a run is going the box is taller than that screen, also without the button.
+  test('BL-90: at 1909×898 the top batch box is still on the first screen while running, with the button', async ({ page }) => {
+    await site(page, () => ({ 'RUNNER_STATUS.md': runnerStatusText(running()), 'RUNNER_CHECK.md': check(true, ago(31)) }));
+    await page.setViewportSize({ width: 1909, height: 898 });
+    await page.goto('/');
+    await expect(box(page).getByTestId('run-start-button')).toBeVisible();
+    const b = (await page.getByTestId('lane-next').getByTestId('next-project').first().getByTestId('batch').first().boundingBox())!;
+    expect(b.y + b.height).toBeLessThanOrEqual(898 - (process.platform === 'win32' ? 16 : 0)); // Linux fonts: see BL-57's test
   });
 
   test('BL-81: while running, a repo’s ✕ leaves the lines the runner holds; after the run a stopped line the runner tries again stays', async ({ page }) => {
@@ -89,6 +112,7 @@ test.describe('The runner’s run in the Run list box (BL-62)', () => {
     await page.goto('/');
     await expect(box(page).getByTestId('run-status')).toHaveText(`No word from the runner since ${hm(s.updatedAt)}. It may have been closed. If its window is gone, start it again.`);
     await expect(box(page).getByTestId('run-start-button')).toBeVisible();
+    await expect(box(page).getByTestId('run-start-note')).toHaveText('Works only on the PC where the runner is set up.');
     await expect(box(page).getByTestId('run-now')).toBeVisible();
     await expect(row(page, 1).getByTestId('run-mark')).toHaveText('▶ building at the last report');
     await expect(row(page, 1).getByTestId('run-remove')).toBeEnabled();

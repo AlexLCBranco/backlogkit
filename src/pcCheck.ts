@@ -13,6 +13,8 @@ export const START_LINK = 'backlogkit-runner:start';
 export const INSTALL_COMMAND = 'scripts\\build-runner.cmd --install-button';
 export const START_ONLY_HERE = 'Works only on the PC where the runner is set up.';
 export const START_ASKED = "Asked your PC to start the runner. Your browser asks first: choose Open. A window opens on the PC. This page can't see whether it started.";
+/** BL-90: the words with the button while the runner's last report says it is working (it may have been cut off since). */
+export const START_AGAIN = 'PC went off or the window was closed? Start it again. If a run is still going, nothing happens.';
 export const START_EMPTY = 'The run list is empty.';
 export const START_HOW = `Want a Start button here? Run ${INSTALL_COMMAND} once on your PC.`;
 

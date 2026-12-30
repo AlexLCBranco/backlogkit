@@ -174,6 +174,12 @@ export function RunnerPage({ data, now: fixed }: { data: Data; now?: Date }) {
           {lifeSentence(status, now)} <span className="muted" data-testid="runner-life-note">{lifeNote(status)}</span>
         </p>
       )}
+      {/* BL-90: the last report may be from before a power cut: the button stays while the run seems to be going. */}
+      {p.phase === 'running' && data.runnerCheck?.button && (
+        <p className="runner-start">
+          <StartButton empty={!data.runList?.entries.length} again />
+        </p>
+      )}
       {/* BL-78: a full check that holds up the others for a long time is named. */}
       {longCheckSentence(status, now) && (
         <p className="runner-long-check" data-testid="runner-long-check">

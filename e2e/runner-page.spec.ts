@@ -111,6 +111,22 @@ test.describe('The Runner page (BL-63)', () => {
     expect(asked.n).toBeLessThanOrEqual(11);
   });
 
+  test('BL-90: running: the Start button stays, for after a power cut; no button when it is not set up on the PC', async ({ page }) => {
+    let c = check;
+    await site(page, () => ({ 'RUNNER_STATUS.md': runnerStatusText(running()), 'RUNNER_CHECK.md': c }));
+    await page.goto('/#/run');
+    await expect(page.getByTestId('runner-page')).toHaveAttribute('data-phase', 'running');
+    const start = page.getByTestId('runner-page').getByTestId('run-start-button');
+    await expect(start).toHaveText('Start the runner');
+    await expect(start).toHaveAttribute('href', 'backlogkit-runner:start');
+    await expect(page.getByTestId('run-start-note')).toHaveText('PC went off or the window was closed? Start it again. If a run is still going, nothing happens.');
+    expect(await start.evaluate((el) => getComputedStyle(el).borderTopWidth)).toBe('1px'); // looks like a button, not like text
+    c = runnerCheckText({ checkedAt: iso('00:44'), model: { text: 'Opus 5.5', state: 'accepted' }, listed: ['alpha'], button: false, repos: [{ repo: 'alpha', state: 'ready' }] });
+    await page.reload();
+    await expect(page.getByTestId('runner-said')).toBeVisible();
+    await expect(start).toHaveCount(0);
+  });
+
   test('over its guess: the bar waits at 95% in the warning colour and says by how much; it is not an error', async ({ page }) => {
     await site(page, () => ({ 'RUNNER_STATUS.md': runnerStatusText(running()) }), new Date(at('03:14').getTime() + 10_000));
     await page.goto('/#/run');

@@ -7,7 +7,7 @@ import { useOwner, type UndoRef } from './owner';
 import { Info } from './SessionsToRun';
 import { CopyButton } from './CopyButton';
 import { ItemsButton, ItemsPanel, useOpenItems } from './ItemsInfo';
-import { CHECK_COMMAND, INSTALL_COMMAND, PC_NOT_LIVE, START_ASKED, START_EMPTY, START_HOW, START_LINK, START_ONLY_HERE, pcLines } from './pcCheck';
+import { CHECK_COMMAND, INSTALL_COMMAND, PC_NOT_LIVE, START_AGAIN, START_ASKED, START_EMPTY, START_HOW, START_LINK, START_ONLY_HERE, pcLines } from './pcCheck';
 import type { Data } from './types';
 import type { SortKey } from './sort';
 import { codeIndex } from './waits';
@@ -242,7 +242,7 @@ export function RunListBox() {
       <div className="run-now-row">
       {/* BL-57: what a double-click would build now, from the same views as the entries below. */}
       {running && status ? (
-        // BL-62: while the runner reports it is working, its words replace "If you start the runner now…" and Start.
+        // BL-62: while the runner reports it is working, its words replace "If you start the runner now…".
         <p className="run-now run-working" data-testid="run-working" title="The runner's last report, not live">
           <span data-testid="run-status">{runningSentence(status)}</span>{' '}
           {/* BL-66: what is being built, for how long, and when Claude last did a step (from the runner's 10-min saves). */}
@@ -252,6 +252,8 @@ export function RunListBox() {
             </span>
           )}{' '}
           <SeeBars />
+          {/* BL-90: the report may be from before a power cut: the button stays. A second start does nothing (the run lock, BL-59). */}
+          {data.runnerCheck?.button && <StartButton empty={!list.length} again />}
         </p>
       ) : (
       <p className={`run-now${views.some((v) => v.state === 'ready' || freedBy.has(v.key)) ? '' : ' run-now-none'}`}>
@@ -428,13 +430,15 @@ function OldStop({ last, line }: { last: LastStop; line: StatusLine }) {
   );
 }
 
-/** BL-59: "Start the runner": a plain link to the PC's link type (the browser asks Open? first). Greyed out on an empty list. */
-export function StartButton({ empty }: { empty: boolean }) {
+/** BL-59: "Start the runner": a plain link to the PC's link type (the browser asks Open? first). Greyed out on an empty list.
+ * again (BL-90): the smaller one shown while a run seems to be going. */
+export function StartButton({ empty, again = false }: { empty: boolean; again?: boolean }) {
   const [asked, setAsked] = useState(false);
+  const look = `move run-start-btn${again ? ' run-start-again' : ''}`;
   if (empty)
     return (
       <>
-        <button type="button" className="move run-start-btn" data-testid="run-start-button" disabled title={START_EMPTY}>
+        <button type="button" className={look} data-testid="run-start-button" disabled title={START_EMPTY}>
           Start the runner
         </button>
         <span className="muted run-start-note" data-testid="run-start-note">{START_EMPTY}</span>
@@ -442,10 +446,10 @@ export function StartButton({ empty }: { empty: boolean }) {
     );
   return (
     <>
-      <a className="move run-start-btn" data-testid="run-start-button" href={START_LINK} title={START_ONLY_HERE} onClick={() => setAsked(true)}>
+      <a className={look} data-testid="run-start-button" href={START_LINK} title={START_ONLY_HERE} onClick={() => setAsked(true)}>
         Start the runner
       </a>
-      <span className="muted run-start-note" data-testid="run-start-note" role="status">{asked ? START_ASKED : START_ONLY_HERE}</span>
+      <span className="muted run-start-note" data-testid="run-start-note" role="status">{asked ? START_ASKED : again ? START_AGAIN : START_ONLY_HERE}</span>
     </>
   );
 }

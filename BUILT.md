@@ -5,6 +5,8 @@ New entries name their backlog ID (see CLAUDE.md, "Feature backlog, built list a
 Suite time: last ~5.6 min (2026-12-30) · longest ~8.8 min (2026-12-23)
 
 ## 2026-12-30
+- BL-90 — The “Start the runner” button stays on the page while the site thinks a run is going (v1.82.0) (took 4 min, suite 5.6 min)
+  After a power cut the button is there right away, on the Run list and on the Runner page, with the words “PC went off or the window was closed? Start it again. If a run is still going, nothing happens.”
 - BL-89 — The runner always says when the whole run should end (v1.81.0) (took 3 min, suite 5.6 min)
   Right under the bar the Runner page says in large type “Should end around 04:40 · about 6 h 10 min left (a guess)”, also when a batch has no time estimate (it then says what it counted for it); a finished run says when it ended and how long it took.
 - BL-88 — “Public vs private” as one clear table per project (v1.80.0) (took 5 min, suite 5.4 min)
