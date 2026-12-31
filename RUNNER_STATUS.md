@@ -6,7 +6,7 @@ Names, IDs, versions and times only.
 
 Run: running
 Started: 2026-12-31T06:28:24.464Z
-Updated: 2026-12-31T12:28:33.647Z
+Updated: 2026-12-31T12:29:53.345Z
 Ended: -
 Session time limit: 180 min
 Saved every: 10 min while a batch builds
@@ -21,7 +21,7 @@ Last sign of life: 2026-12-31T12:14:04.668Z
 - bettracker Batch F: BT-351 (guess 95 min, took 1 min) [not built: BT-351] → stopped: …E_BACKLOG.md` and pushed it. The app is unchanged and still at v0.390.0. I didn't run the full check, since only the list changed. **Needs your attention** - Build CK-201 first (CalendarKit, Batch B…
 - footykit Batch A: FK-163 (guess none, took 25 min) → built: 0.170.0
 - footykit Batch B: FK-164 (guess none, took 1 min) [not built: FK-164] → stopped: …K-201 ships. - **Checks:** the list and version checks passed. I didn't run the full check because no app code changed. - **Pushed:** only the backlog and `REPORTS.md`, so there is no new version to…
-- calendarkit Batch A: CK-199, CK-200 (guess none) → building: 2026-12-31T11:08:27.179Z
+- calendarkit Batch A: CK-199, CK-200 (guess none, took 82 min) [left out: CK-200, blocked] → built: 1.234.0
 - calendarkit Batch B: CK-201 (guess none) → waiting
 - rotationkit Batch A: RK-71 (guess none) → waiting
 - statmuse-builder Batch A: SM-48, SM-49 (guess none) → waiting
