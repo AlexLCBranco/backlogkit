@@ -6,17 +6,16 @@ Names, IDs, versions and times only.
 
 Run: running
 Started: 2026-12-31T06:28:24.464Z
-Updated: 2026-12-31T08:35:37.408Z
+Updated: 2026-12-31T08:42:53.712Z
 Ended: -
 Session time limit: 180 min
 Saved every: 10 min while a batch builds
 Last sign of life: 2026-12-31T08:35:11.820Z
-Full check: bettracker since 2026-12-31T08:32:55.604Z
 
 - gauntlet Batch Q: GT-157 (guess 194 min, took 0 min) → skipped: It is stuck: GT-157 waits for TK-21, which is in no project.
 - bettracker Batch A: BT-336, BT-337, BT-338 (guess 108 min, took 61 min) → built: 0.380.0
 - bettracker Batch B: BT-339, BT-340, BT-341 (guess 108 min, took 35 min) → built: 0.383.0
-- bettracker Batch C: BT-342, BT-343, BT-344 (guess 158 min) → building: 2026-12-31T08:05:31.131Z
+- bettracker Batch C: BT-342, BT-343, BT-344 (guess 158 min, took 38 min) [left out: BT-343, not built; BT-344, not built] → built: 0.384.0
 - bettracker Batch D: BT-345, BT-346, BT-347 (guess 128 min) → waiting
 - bettracker Batch E: BT-348, BT-349, BT-350 (guess 68 min) → waiting
 - bettracker Batch F: BT-351 (guess 95 min) → waiting
