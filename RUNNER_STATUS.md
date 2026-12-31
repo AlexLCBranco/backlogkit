@@ -6,7 +6,7 @@ Names, IDs, versions and times only.
 
 Run: running
 Started: 2026-12-31T06:28:24.464Z
-Updated: 2026-12-31T10:41:32.800Z
+Updated: 2026-12-31T10:42:18.138Z
 Ended: -
 Session time limit: 180 min
 Saved every: 10 min while a batch builds
@@ -18,7 +18,7 @@ Last sign of life: 2026-12-31T10:41:32.800Z
 - bettracker Batch C: BT-342, BT-343, BT-344 (guess 158 min, took 38 min) [left out: BT-343, not built; BT-344, not built] → built: 0.384.0
 - bettracker Batch D: BT-345, BT-346, BT-347 (guess 128 min, took 67 min) → built: 0.387.0
 - bettracker Batch E: BT-348, BT-349, BT-350 (guess 68 min, took 51 min) → built: 0.390.0
-- bettracker Batch F: BT-351 (guess 95 min) → building: 2026-12-31T10:41:32.800Z
+- bettracker Batch F: BT-351 (guess 95 min, took 1 min) [not built: BT-351] → stopped: …E_BACKLOG.md` and pushed it. The app is unchanged and still at v0.390.0. I didn't run the full check, since only the list changed. **Needs your attention** - Build CK-201 first (CalendarKit, Batch B…
 - footykit Batch A: FK-163 (guess none) → waiting
 - footykit Batch B: FK-164 (guess none) → waiting
 - calendarkit Batch A: CK-199, CK-200 (guess none) → waiting
