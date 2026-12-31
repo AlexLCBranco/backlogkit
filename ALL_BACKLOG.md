@@ -8,18 +8,20 @@ Planned items only, by repo.
 
 ### Ready
 
-#### BL-89 — The runner always says when the whole run should end
-**In short:** The Runner page always shows an end time for the whole run, also when one batch has no time estimate.
-**Batch:** C
-**Why (owner, 2026-12-28, picture of the Runner page: "3 of 17 batches done · about 21%", then "No guess: selfchat Batch A has no time estimate."):** "i need a estimate end time for the whole runner session in here".
+#### BL-91 — Smaller screens and split screen
+**In short:** Every page of BacklogKit stays usable on the owner's smaller monitor and in a half-screen window.
+**Batch:** A
+**Why (owner, 2026-12-31, Claude chat, "we gotta fix the view of all our websites on smaller screens and split screens man its fucking terrible", "i started using a smaller monitor and our fucking shit loses a lot of value", and, when the first items only covered five sites, "it should go fro all my apps"):** the sites were drawn for one big window (about 1900 x 870). CalendarKit goes first (CK-201) and writes the rules down; this is the same pass here.
 **What:**
-1. Where: `src/runProgress.ts` and `src/RunnerPage.tsx`. Today one batch with no estimate replaces the whole line with "No guess: …".
-2. New line, always there while a run is going, in large type right under the bar: "Should end around 04:40 · about 6 h 10 min left (a guess)". It adds the guesses of the batch being built (what is left of it by the clock) and of every waiting batch, plus the full-check waits already seen in this run, averaged, per waiting batch.
-3. A batch with no estimate is counted with the average of what that repo's batches really took in `BUILT.md` (the "took N min" numbers, last 10). The line then ends with "counting selfchat Batch A as 45 min, its repo's usual". A repo with no measured batch at all: the line says "at least" in front and ends with "not counting selfchat Batch A: no time known".
-4. A batch building past its guess moves the end time with the clock, never back.
-5. When the run is over the same place says "Ended 04:52 · took 7 h 02 min (the first guess was 6 h 30)".
-**Tests:** unit: every case above from fixtures (all guessed; one missing with repo history; one missing without; a batch over its guess; ended). e2e: the line is on the Runner page while a run is going.
-**Estimate:** build ~45 min · suite ~5 min
+1. Blocked until CalendarKit's CK-201 is built: read its `docs/NARROW.md` on that repo's `main` and follow its rules and its order of what gives way.
+2. The size that comes first and must look right, not only pass: his smaller monitor, 1280 x 1024 at 100% scale, a full browser window of about 1280 x 890 (measure it). Then half of his big screen (960 wide), half of the small one (640 wide), and his big window (about 1900 x 870), which must not get worse.
+3. At each: no sideways scroll of the page, no text over other text, every control reachable.
+4. Tables and lists drop columns in a set order and never wrap a row into two.
+5. Owner's standing rule (2026-12-31): "a public version of any of his sites must work on every screen size, because it is public; a private site only has to fit the screens he uses". If this repo has a public version, that one is walked from 360 px to 2560 px wide (the sizes of CalendarKit's CK-202).
+6. An automated walk with the repo's own browser test tool opens every page at those sizes and fails on sideways overflow or overlapping boxes, in the full check, so he does not test it by hand.
+7. The report shows each page at 1280 x 890 and lists what each one drops at each width.
+**Tests:** the overflow walk at the sizes above.
+**Estimate:** build ~60 to 120 min · suite as the repo's full check
 
 ### Held (needs the owner's "go"; never built from "build the backlog")
 
@@ -37,189 +39,59 @@ Tests (automatic): the runner writes the file's lines for built, skipped, stoppe
 
 ### Ready
 
-#### BT-318 — A player's page shows his face and who he is
-**In short:** A player's page in Players & teams starts with his face, number, team, age, year in the league, draft pick, college and home town.
-**Batch:** F
-Blocked: waits for statmuse-builder SM-42
-**Why (owner, 2026-12-28, pictures of Acuff's page with no face and of StatMuse Builder's line "SAC · 20 · Rookie · Draft 2026, pick 7 · Arkansas 2025-26 · Detroit, MI" with his picture and #5):** "these player pages gotta have their face man i need all this information of the second image in there".
+#### BT-343 — "STAT CHANGED": the scorer corrected a number after the bet
+**In short:** A bet whose starting number was true when it was placed and was corrected later gets a STAT CHANGED chip, the corrected need, and its own line in "Bad information".
+**Batch:** C
+**Why (owner, 2026-12-31, note 18, in the chat: "another situation that will happoen eventually is stats being changed mid game or post game so lets say sengun has 6 assists at halftime and i bet on 3 more assists b ut then i check in the beginning of the 3rd and he has 5 this should be logged somehow cause im logging the bet as 3 more ass when in reality he needs 4 ass now"):** nothing marks it today.
 **What:**
-1. Where: `src/components/WhoTab.tsx`, the head of a player's page (NBA players only).
-2. The data is StatMuse Builder's, never a second copy kept by hand: its `data/players.json` (SM-42) read on the server from that repo's `main` on GitHub, kept a day, sent to the page with the player. No request to a Vercel site.
-3. Shown: his picture and number at the left of his name; under the name the same line as StatMuse Builder's, with its links (team, draft, college season).
-4. Which player: the page's own name through the joined names and nicknames (`whoOf`, `src/lib/nicknames.ts`). No sure match, or a name two players share: no face and no line, never a guess.
-5. The file unreadable: the page as today, nothing said.
-**Tests:** unit: the match (full name, joined name, nickname, shared name → none). e2e: a player's page shows the face and line from a fixture file; an unknown name shows neither.
+1. Needs BT-342, which stores what the box score said when the bet was saved.
+2. When that stored number agreed with what he typed, and the box score later gives another number for the same point of the game: the app sets a "STAT CHANGED" chip by itself and the line reads "had 6, corrected to 5 · needs 4 now". The bet's text stays as he logged it ("3 more ass"); the result follows the corrected number, which is what the book pays on.
+3. When nothing was stored (the bet was logged late) the app cannot tell this from wrong info: "Stat changed…" in the ⋯ menu sets it by hand, with the old and the new number.
+4. After the game: when a correction would flip a bet that is already settled, the row says "A stat correction changes this: box score now says 9" with "Use it" and "Keep", the way BT-257 offers a number. Nothing is changed silently.
+5. Analytics, "Bad information": a second line "Stat changed" with the same numbers as "Wrong info". These bets are out of the judgment numbers under the same switch.
+**Tests:** unit: stored number equal then different = stat changed, stored number already different = wrong info, nothing stored = neither. e2e: a fixture whose box score changes from 6 to 5 after the save puts the chip and the corrected need on the row.
 **Estimate:** build ~45 min · suite ~3 min
 
-A batch from the owner (2026-12-29, Claude chat, 27 numbered notes with pictures of his live apps; the bettracker ones are below, each with its number in that list). His words are in quotes. Pictures are not in the repo: what they showed is written in each item. Choices he made in the chat are written as decided; what Claude chat chose alone is under "Chosen in Claude chat, not yet confirmed by the owner".
-
-#### BT-323 — Hover "At stake" / "If all win": every bet behind the number
-**In short:** Pointing at the day's "At stake" or "If all win" in the panel lists every bet in it, small, and for "If all win" what each one adds.
-**Batch:** H
-**Why (owner, 2026-12-29, note 7, picture of "At stake 5u H$ 5.000,00 · If all win +9,05u +H$ 9.046,44"):** "hovering over the units should get me a popup with every bet like with the individual bet buttons in that section but with all the bets for the day so they have to be smaller and in the if they all win imma need something there to cause i think that counts double dutch wins too so a breakdown of what needs to happen sounds redundant but i think its worth it".
+#### BT-344 — Cash-outs: one above the stake is banked, one below is covered from a banked win
+**In short:** A cash-out for more than the stake goes to Banked like a win; one for less can take the missing part from a banked win, which then reads even.
+**Batch:** C
+**Why (owner, 2026-12-31, note 19, "positive cash outs should be banked like this one and i need ideas on how to handle negative cash outs that go below 1 unit", then "when i had situations like that i discounted that amount from a banked win so lets say i have a banked win of 1,5 and i had a cash out at 0,9 so i transfer that 0,1 from the banked thing to the cash outed thing and now i have just a banked thing at 1,4"):** the picture showed six Maxey rows cashed out at 1,15u on 1u ("Even-ish cash-out · 1,15u"), none of them banked.
 **What:**
-1. Where: the two lines of `src/components/DayRail.tsx`, in the panel's own pop-up (`MarkPopups`, a new kind; never a second pop-up system).
-2. "At stake": one short line per bet the number counts (pick, odds, stake), smaller than the "1 bet" pop-up's blocks, grouped by game. A click opens the bet.
-3. "If all win": the same lines, each with what it adds to the number, and the lines always add up to the number shown (picked and added by the figure's own function, as BT-214).
-4. Dutches: under each dutch, in words, which case the number counts (for example "both sides win: +2,10u" or "its normal win: +0,62u"). The builder reads how `ifAllWin` counts a dutch today and writes that; if it counts every split winning, the pop-up's first line says so: "Dutches are counted with every side winning."
-5. One list per kind of money, as the lines are.
-**Tests:** unit: the lines add up to both numbers, with a dutch, a rollover and a ladder in the day. e2e: the pop-up opens on both lines; a click opens the bet.
-**Estimate:** build ~60 min · suite ~4 min
+1. Above the stake: a cash-out that returns more than the stake follows the bet's bank rules exactly like a win (its "Bank it if it wins" tick, the Settings rule for bets under 1.80): the cash-out money sits in Banked at its real figure ("1.15") and waits for a closer. The row keeps its Even-ish wording and woulda won / lost.
+2. Below the stake: the cash-out row has a button "Cover from banked". It lists the banked wins; he picks one; that banked win drops by the missing part (1,50 → 1,40) and the cash-out reads "Even · covered 0,1u".
+3. Both rows keep the trail: the banked win says "1.50 → 1.40 · covered Maxey 2 4q pts cash-out" and the cash-out names the banked win it took from. One Undo reverses both.
+4. The record: a covered cash-out counts as even, not as a loss. The banked win stays a banked win at its new figure, and that figure is what the conversion numbers and "needs" use.
+5. Money: nothing is created or lost. The day of the cash-out no longer shows the −0,1u, and the banked win is 0,1u smaller.
+**Chosen in Claude chat, not yet confirmed by the owner:** a banked win cannot be taken below 1u (such a banked win is not offered, or only for the part that leaves it at 1u); when nothing can cover it, the cash-out stays a small loss as today.
+**Tests:** unit: the transfer and its undo, the floor, the day totals before and after. e2e: a 0,9u cash-out covered from a 1,50 banked win gives "Even · covered 0,1u" and a banked win at 1.40.
+**Estimate:** build ~50 min · suite ~3 min
 
-#### BT-324 — Sport chips say shown or hidden with a mark
-**In short:** The "NBA" and "Football" chips over the panel's games get a green check when that sport's games are shown and a red cross when they are hidden.
-**Batch:** H
-**Why (owner, 2026-12-29, note 10, picture of "GAMES (NBA) (Football)"):** "gimme a green v check if the games of that league are selected and the negative equivalent if they arent selected".
-**What:** Where: the sport chips of the panel (`useHiddenSports`, `shownGames`). A shown sport's chip starts with a green "✓", a hidden one with a red "✕" and its name dimmed. The click and what it hides stay as today (games with no bet only). The chip's hover says "NBA games are shown. Click to hide the ones with no bet." / the reverse.
-**Tests:** e2e: both states of a chip, and the mark flips with the click.
-**Estimate:** build ~15 min · suite ~2 min
-
-#### BT-325 — Busy-stretch chip: which game it is, on the chip's corner
-**In short:** The purple "3in4" chip in the panel gets a small number on its top right corner: 2 means tonight is the 2nd game of the stretch.
-**Batch:** H
-**Why (owner, 2026-12-29, note 15, picture of the purple "3in4" chip):** "i gotta know what number the game is inside of this it has to say 1st 2nd 3rd 4th shit like that gimme some design options for this thing". Four looks were drawn in chat ("3in4·2nd", "2/3 in 4", dots, "2nd of 3in4"); he asked for another: "i was thinking the number on the top right corner of the chip somehow it cant make the chip insanely bigger man". Of three corner looks he picked the filled round badge: "im leaning E but the number has to be a little smaller".
+#### BT-351 — Narrow windows and split screen
+**In short:** Every page of bettracker stays usable in a half-screen window.
+**Batch:** F
+Blocked: waits for calendarkit CK-201. Checked 2026-12-31: CK-201 is still planned and its `docs/NARROW.md`, which has the sizes and rules to follow here, is not on that repo's `main`. Nothing to answer: it can be built once CK-201 ships.
+**Why (owner, 2026-12-31, notes 21 and 22, "we gotta fix the view of all our websites on smaller screens and split screens man its fucking terrible", "focus on calendarkit for those cause smaller screens really fuck with it we gotta find the right balance"):** CalendarKit goes first (CK-201) and writes the rules down; this item is the same pass here.
 **What:**
-1. Where: `stretchLook` (`src/components/markLooks.tsx`), the chip of the "Tonight" list and of a team's games pop-up; the position is this game's place among the stretch's dates (`src/lib/teamNights.ts`).
-2. A filled round badge rides the chip's top right corner: light purple (the chip's text colour) with the chip's dark background colour as its digit. The chip's own width and text do not change; the badge sticks out a few pixels up and to the right and never covers the chip's text.
-3. Its digit is clearly smaller than the chip's text, and never under 7px: draw it at 7px first, at the owner's size (about 1900 x 870). The size is one constant, so he can ask for another in one line.
-4. Longer stretches ("4in6", "5in7") the same way, with 4 or 5.
-5. The chip's pop-up and hover say it in words too: "2nd of 3 games in 4 days".
-6. A team's line that is scaled down because its chips do not fit counts the badge in its width.
-7. CalendarKit is not changed: its chips already write the position in words ("3in4·2nd"). The owner knows this look is the panel's only.
-**Tests:** unit: the position for the 1st, 2nd and last game, and for a merged stretch. e2e: the badge's digit, that the chip's width is unchanged, and the hover's words.
-**Estimate:** build ~35 min · suite ~3 min
-
-#### BT-326 — Tonight panel: which meeting of the season, and his bets on the earlier ones
-**In short:** Each NBA game in the panel gets a "G2/2" chip; a dot on it means he bet an earlier meeting, and pointing at it lists those meetings with his bets.
-**Batch:** H
-**Why (owner, 2026-12-29, note 6, picture of the Slate card's "↗ G2/2" button):** "i need a way of seeing the bets i made on earlier games of the same matchup happening like the pacers are playing the clippers today i vaguely remember betting on the pacers ml so instead of having to seacrh manually it should appear next to the games on bettracker somehow similarly with this button maybe". Of three places offered he took the chip in the panel plus a line in the bet window (BT-327): "im fine with that".
-**What:**
-1. Where: a game's line in the "Tonight" list, from the schedule already loaded (the whole season): no new request.
-2. The chip "G2/2": this game's number among the two teams' meetings this season, and how many there are. The rule for what counts as a meeting is CalendarKit's season-series chip (its private build): copy it, change it there first.
-3. A small dot on the chip when he has a bet, of any kind of money, on an earlier meeting this season.
-4. Its pop-up (the panel's own, `MarkPopups`): the earlier meetings, newest first, each with its date and final score, and under it his bets on that game as the "1 bet" pop-up draws them (`GameBets`: pick, odds, stake, how it ended). A click on a bet opens it. A meeting he did not bet on is one line with date and score. Later meetings are listed with their dates.
-5. A bet is on a meeting by the game's teams and day (`watchKey`), however it was typed. A ladder or rollover is its rung on that game.
-6. NBA only. The chip follows the same rules as the other marks: one line height, a name goes short before a chip is cut.
-**Chosen in Claude chat, not yet confirmed by the owner:** this season's meetings only.
-**Tests:** unit: the game's number and the earlier meetings from a fixture schedule; which bets are on a meeting. e2e: a game with an earlier bet shows the dot and the bet in the pop-up; one without shows the chip only.
-**Estimate:** build ~75 min · suite ~4 min
-
-#### BT-327 — Bet window: "You bet this matchup before"
-**In short:** Once the game is typed in the bet window, a line under it names the bets he made on earlier meetings of the same two teams.
-**Batch:** I
-**Why (owner, 2026-12-29, note 6):** as BT-326; this is the second place he agreed to ("im fine with that"), so the reminder is there at the moment he places the bet.
-**What:**
-1. Where: under the Game box of the bet form and of the dutch form, and of each leg row whose game differs.
-2. When the game is an NBA game found on the schedule and BT-326's rule finds bets on an earlier meeting this season: "You bet this matchup before: Pacers ML · won · 12 Dec", newest first, three at most, then "and 2 more". Each is a link that opens that bet in a new tab.
-3. No earlier bet, or a game not found: no line, no room kept.
-4. It reads the bets already loaded: no request.
-**Tests:** unit: the line's words for one, three and five earlier bets. e2e: typing a game with an earlier bet shows the line; another game shows none.
-**Estimate:** build ~35 min · suite ~3 min
-
-#### BT-328 — Bet window: bet text from the selection, league from the game
-**In short:** A solo's Bet text fills itself with the selection, and League fills itself with "NBA" or the football competition of the game.
-**Batch:** I
-**Why (owner, 2026-12-29, note 23, picture of the form: Sport "Soccer", Game "example", Market "4q pts", Selection "bronson 4 4q pts", Bet text and League empty):** "the bet text should be pre filled with the selection text and the league should be filled automatically by whatever game it is right can the website handle those".
-**What:**
-1. Bet text, Solo: an empty Bet text shows and saves the Selection's text, as a combination's already follows its legs (`autoText`, `withAutoText` in `src/lib/form.ts`, BT-266): it follows the selection until he types his own, and a saved text that only repeats the selection is read as empty again. The box's label says "Bet text (from the selection, until you type your own)".
-2. League, NBA: a game found on the NBA schedule fills "NBA".
-3. League, football: today it is filled only from the matches he starred in footykit's My Slate (`leagueOfGame`, `src/lib/league.ts`). It is filled from any match in footykit's data whose two teams are both found, starred or not. That needs footykit's `snapshot.json` without a star: it is asked for once, only when a bet window is open on a football bet, never on a page load (BT-191's rule for the panel does not move).
-4. The rules of BT-301 stay: never guessed (a game not found, or found in two competitions: empty), a League typed or emptied by hand stays, never for the games a saved bet was opened with.
-5. A mission's League condition reads these as it reads a typed one.
-**Tests:** unit: a solo's text follows and stops following; "NBA" for a found game; a football match not starred; a game in two competitions gives none. e2e: both boxes fill for an NBA solo; an unknown game leaves League empty.
-**Estimate:** build ~50 min · suite ~4 min
-
-#### BT-329 — Analytics: TV games, NBA only
-**In short:** Analytics' Overview gets a "TV game" breakdown for NBA bets: how he does on national TV games and on the others.
-**Batch:** J
-**Why (owner, 2026-12-29, note 11):** "is stats for tv games on analytics they should be those are for nba only situations cause every soccer game is essentially a tv game its really not but like way too complicated to track so whatever". Checked in Claude chat: no breakdown reads the "TV game" tick today.
-**What:**
-1. A breakdown "TV game" beside the others of the Overview (`DIMENSIONS` in `src/lib/analytics.ts`), from the bet's "TV game" tick (`nationalTv`): rows "TV game" and "Not a TV game".
-2. NBA bets only: bets of other sports are in no row, and the table's title says "NBA only".
-3. A dutch, rollover or ladder is "TV game" when all its games are, "Not a TV game" when none is, "Mixed" otherwise.
-4. Its rows open the bets, and `?tv=` filters the Bets page, as the Watched breakdown does.
-**Tests:** unit: the rows for a solo, a dutch on one TV game, a chain on a TV game and another. e2e: the breakdown shows and a row opens its bets.
-**Estimate:** build ~35 min · suite ~3 min
-
-#### BT-330 — Dutches: every number of splits on its own
-**In short:** The Dutches tab gets a "Splits" switch (All · 2 · 3 · 4 …) that the whole tab follows, and its table has one row per number of splits.
-**Batch:** J
-**Why (owner, 2026-12-29, note 14, picture of a dutch tagged "×3" with its three splits):** "3 split dutches should be logged separatedly from 2 split dutches on analytics like x split dutches should each have their own category or something". Checked in Claude chat: the tab already has a "By number of splits" table with rows 2, 3 and "4+"; what is missing is seeing the rest of the tab for one number.
-**What:**
-1. A switch "Splits" beside "Dutch type" on the Dutches tab: All, then one button per number of splits he has dutches with. Every tile and table of the tab then counts those dutches only, with the other switches (type, pregame or live) still applying.
-2. The "By number of splits" table has one row per number (2, 3, 4, 5 …), no "4+" row.
-3. The switch is a step of ← → like the others, and the rows' links carry it.
-**Tests:** unit: the tab's figures for 3 splits only; rows for 4 and 5 apart. e2e: the switch changes the tiles; a row opens its dutches.
-**Estimate:** build ~40 min · suite ~3 min
-
-#### BT-331 — Analytics: second night of a back-to-back, NBA only
-**In short:** Analytics' Overview gets a "Back-to-back" breakdown: his bets on a side playing its second night in a row, and against one.
-**Batch:** J
-**Why (owner, 2026-12-29, note 25):** "are stats like like bets made on teams/ players on the second leg of a b2b or against teams on the second leg of a b2b in analytics of bettracker is that possible to get". Checked in Claude chat: the schedule already says each team's back-to-backs (`src/lib/teamNights.ts`); a player's team on a given night is in the saved box score (BT-247).
-**What:**
-1. A breakdown "Back-to-back (NBA only)": rows "His side on its 2nd night", "Against a side on its 2nd night", "Both sides on their 2nd night", "Neither", "No side" (a pick on the game as a whole, like a game total) and "Not known".
-2. The pick's side: a team pick is that team; a player's pick is the team he played for that night, read from the game's saved box score. No box score yet, or a name two players share: "Not known", never a guess.
-3. A back-to-back is the schedule's own (`teamNights`), so it is CalendarKit's rule.
-4. Counted per bet as the other breakdowns; a combination, dutch or chain whose picks fall in different rows is "Mixed", and (as "Part of game" does for mixed bets) its legs are then counted each under its own row in a second table, "Leg record by back-to-back", their money in no row.
-5. The rows open the bets.
-**Chosen in Claude chat, not yet confirmed by the owner:** only the second night has rows (he asked for the second leg); the first night of a back-to-back is under "Neither".
-**Tests:** unit: a team pick, a player pick with a box score, one without, a game total, a mixed combination. e2e: the breakdown shows and a row opens its bets.
-**Estimate:** build ~90 min · suite ~4 min
-
-#### BT-332 — Analytics: find any stat, and jump inside Overview
-**In short:** Analytics gets a search box that finds any table or number on any tab and takes him there, and Overview gets a row of chips that jump to each breakdown.
-**Batch:** J
-**Why (owner, 2026-12-29, note 12, picture of the Analytics page with its seven tabs and the Overview's first screen):** "the analytics page should be grouped better i shouldnt have to scroll down overview to find the stat that i want there should at least be a search box here". Offered in chat: the search box plus jump chips, with the sections left in today's order; his answer: "ok as is i think".
-**What:**
-1. A search box in the Analytics header, beside the period switch: typing lists every tile, table and breakdown of every tab whose name has the words typed ("TV", "splits", "label", "watched"), each with its tab's name. Picking one opens its tab, scrolls it into view and flashes it once. Esc clears.
-2. What can be found is one list kept beside the page's sections, so a new section is found without being added twice; a test fails when a section of the page is not in it. Build this item last in the batch, so BT-329 to BT-331 are in it.
-3. Overview: under the tabs, a row of small chips, one per breakdown, that stays in view while the page scrolls; a click scrolls to that breakdown.
-4. The sections keep today's order and grouping.
-5. Both are steps of ← → like any click on the page.
-**Tests:** unit: the search's matches, and that every section is in the list. e2e: "splits" finds the Dutches table and lands on it; a chip scrolls to its breakdown.
-**Estimate:** build ~75 min · suite ~4 min
-
-#### BT-333 — "Spot": a short, reusable why on every pick
-**In short:** Every pick can carry a "Spot", a short tag from his own list saying the kind of situation it was (like "opponent missing key players"), set in one click.
-**Batch:** K
-**Why (owner, 2026-12-29, note 26):** "easy quicker descriptions on bettracker could work and would facilitate analytics cause theres a lot of situations that happen a lot like teams missing a lot of players vs decent team and i get the decent teams ml that type of bet has been killing ladders and i want shit like that to appear on analytics". His example: "2 ladders died because i involved a blazers ml against the nets and the wizards both teams without some key players and then another ladder died because i involved a rockets ml against the thunder without basically all their fucking key players so i wanted to showcase the percentages around these and other types of bets that happen a lot".
-**What:**
-1. `spot` on the leg, a solo's too (as `league` and `had` are): one short text. It says the situation only ("opponent missing key players"); the market is the bet's own and is never typed again.
-2. His list: every spot he has used, kept with the app's other lists. The app never makes one up and never sets one by itself: bettracker has no injury data, so a spot is always his pick.
-3. The forms: one "Spot" box on a solo, on each leg row and on a dutch (one for the whole dutch, as League), opening with his most used spots as one-click chips; typing a new one adds it to the list.
-4. Bets already made: "Set spot…" in a row's menu, on a leg's menu, and in the bar of ticked rows (the same spot on all of them, one undo step).
-5. Shown as a small grey chip after the pick on the row, the legs and the cards.
-6. Carried by "Copy from a bet", by a leg copied by hand and by a planned pick placed; an "×2" pair shares it. Read by no total or money figure.
-7. Renaming a spot renames it on every pick; two spots can be joined into one.
-**Chosen in Claude chat, not yet confirmed by the owner:** the word "Spot" (he said "i was thinking concept but idk"; it is one label, kept in one place so it can be renamed); one spot per pick, not several.
-**Tests:** unit: set, rename and join; what is carried by a copy. e2e: set one in the form with a chip, on an old bet from the row's menu, and on three ticked rows.
+1. Blocked until CalendarKit's CK-201 is built: read its `docs/NARROW.md` on that repo's `main` and follow the same rules and sizes (this site is private: the owner's screens only, by his standing rule written in that file).
+2. Every page at those sizes: no sideways scroll of the page, no text over other text, no control out of reach. The Bets table keeps its alignment (owner's rule): columns drop in a set order, they do not wrap.
+3. A Playwright check walks every page at those widths and fails on sideways overflow or overlapping boxes, so it is not tested by hand.
+4. The report lists, page by page, what was hidden or moved at each width, for the owner to disagree with.
+**Tests:** e2e: the overflow walk at the three widths, in the full check.
 **Estimate:** build ~90 min · suite ~5 min
 
-#### BT-334 — Analytics: his record by spot
-**In short:** Analytics gets a "Spots" section: for each spot and market, his record, the win rate the odds needed, the money, the last 30 days and how many ladders died on it.
-**Batch:** K
-**Why (owner, 2026-12-29, notes 26 and 27):** as BT-333: "i wanted to showcase the percentages around these and other types of bets that happen a lot".
+#### BT-353 — The bet form reads "2h" by itself, and takes the result of the same pick already settled
+**In short:** Typing or duplicating "Maxey 3 2h ass" sets Part of game to 2H, and a pick you already settled in that game comes in with its result; a dutch has a result box on each split.
+**Why (owner, 2026-12-31, Claude Code chat, "the website should figure that out by itself man"):** he duplicated a won bet, "Maxey 3 2h ass" (76ers vs Suns, 30/12), for a mission. The form opened on Full game though the pick and the market ("2h ass") both say 2h, and on Pending though the same form says "You already won Maxey 3 2h ass in this game". The app has both answers already: `guessPart` (`src/lib/part.ts`) reads "2h", but only "Fix old bets" and `readPick` use it; the form reads only an "@2h" ending.
 **What:**
-1. A "Spots" tab in Analytics (and in BT-332's search): one row per spot and market ("Moneyline · opponent missing key players"), with a line per spot adding its markets up.
-2. Counted per pick, since a ladder dies on one leg: picks, won, lost, win rate, average odds, the win rate those odds need to break even, and the same record over the last 30 days. Net money only for the bets where that pick was the whole bet (a solo), as "Leg record by market" does; said so under the table.
-3. "Ladders died on it": the ladders whose losing pick had that spot. A click lists them.
-4. Every number opens the picks it counts (`BetsPopup`), so the lines always make the number.
-5. Small counts are dimmed as elsewhere (`SmallSample`).
-**Tests:** unit: a spot on a solo, in a combination and on the leg that killed a ladder; the 30 days; break-even. e2e: the tab's rows and the list behind a number.
-**Estimate:** build ~80 min · suite ~4 min
-
-#### BT-335 — A loud warning on a spot he keeps losing
-**In short:** The record box in the panel and the bet window say in red when he keeps losing a spot: "You are 1–7 on this in the last 30 days at average odds 1.20. You fall for it every time. STOP."
-**Batch:** K
-**Why (owner, 2026-12-29, note 27, picture of the panel's record box: "Dutch ass / pts · NBA · First bet on this market", then "Jokic · NBA · 6 bets · 1–5 · 16.7% · H$ -3,5u" with five result squares):** "this last one would help these make mroe sense like yo ur 1-7 on these type of bets in the last 30 days even though the odds are 1,2 u fall for it every time STOP".
-**What:**
-1. The record box (`src/components/MarketRecord.tsx`) gets a line for the pick's spot beside its market and player lines, in the same style: "Opponent missing key players · last 30 days · 8 picks · 1–7 · 12.5%" with the result squares; a click lists the picks.
-2. The line is red, with the sentence above under it, when in the last 30 days the spot has at least 5 settled picks and a win rate under what their average odds need to break even (at 1.20: 83%). The sentence's numbers are the spot's own.
-3. The same red sentence shows in the bet window as soon as that spot is picked on a new bet. It never stops the save.
-4. On the spot and market together when that pair alone meets the rule; otherwise on the spot.
-**Chosen in Claude chat, not yet confirmed by the owner:** the rule for "bad" (5 settled picks in 30 days, win rate under break-even).
-**Tests:** unit: the rule at 4 and 5 picks, above and under break-even. e2e: the red line in the panel and in the bet window; the bet still saves.
-**Estimate:** build ~50 min · suite ~4 min
+1. Part of game, in the bet window (a Solo and each leg of a combination), the rung form and the dutch form: while it was not clicked by hand and is on Full game, it follows `guessPart` of the selection and the market. A click on any part wins, Full game too. The words stay in the selection. Text that names two parts sets nothing. An "@" ending goes on as it is.
+2. The rules that hang on the part follow from it (a 2H is live, BT-254).
+3. Opening a saved bet to edit it changes nothing by itself: those stay with "Fix old bets".
+4. Result, for a new bet or a duplicate: when a settled bet is on the very same pick (same `key` of `readPick`: player, stat, line, part, game, day) and the Result box was not touched, it takes that result (won, lost or void) and what happened, and says so on a line: "Won: from your other bet on this pick". Changing the box by hand wins. Never from a cash-out, a half, or an early lead's win, as in BT-336. When two settled bets on the pick disagree, nothing is filled in.
+5. "Duplicate" keeps the original's dates when the original is settled (today it puts both on today, so the night no longer matches and the same pick is not found).
+6. The dutch window ("Log dutch as bets") has a Result box on every split, for any dutch and not only one copied into a ladder (BT-198 has the box: `ResultSelect` in `src/components/DutchFormModal.tsx`). It opens on Pending, or filled in by point 4 split by split. "Duplicate dutch" of a settled dutch brings each split's result, what happened, and its dates.
+**The rule behind it (owner, same chat, on the dutch window having no result box: "this is primarily a bet logging app man whenever im logging shit the shit probably already happened"):** a bet being logged has probably been played already. Every window that makes a bet lets him set the date and the result there, with no second step to settle it.
+**Chosen by Claude, not yet confirmed by the owner:** the details of points 4 and 5 (what is never filled in, and the line that says where it came from).
+**Tests:** unit: "3 2h ass" gives 2H, a part clicked by hand stays, two parts give none; the result fill, and none from a cash-out or two that disagree. e2e: duplicating a won "2h" bet of a past night opens on 2H, Won and that night's dates; a duplicated settled dutch (one split won, one lost) saves settled, with no click after; a new dutch with both splits set to Lost saves as lost.
 
 ### Held (needs the owner's "go"; never built from "build the backlog")
 
@@ -242,6 +114,59 @@ A batch from the owner (2026-12-29, Claude chat, 27 numbered notes with pictures
 3. Saving makes a new mission. The bets put on or taken off by hand and the claim are not copied; the old mission is not touched.
 **Tests:** e2e: "Again" on a 7-day mission that ended yesterday opens the form on today to today + 6 with the same boxes; Save gives two missions.
 **Estimate:** build ~20 min · suite ~3 min
+
+## boardkit
+
+### Ready
+
+#### BD-12 — Smaller screens and split screen
+**In short:** Every page of Boardkit stays usable on the owner's smaller monitor and in a half-screen window.
+**Batch:** A
+**Why (owner, 2026-12-31, Claude chat, "we gotta fix the view of all our websites on smaller screens and split screens man its fucking terrible", "i started using a smaller monitor and our fucking shit loses a lot of value", and, when the first items only covered five sites, "it should go fro all my apps"):** the sites were drawn for one big window (about 1900 x 870). CalendarKit goes first (CK-201) and writes the rules down; this is the same pass here.
+**What:**
+1. Blocked until CalendarKit's CK-201 is built: read its `docs/NARROW.md` on that repo's `main` and follow its rules and its order of what gives way.
+2. The size that comes first and must look right, not only pass: his smaller monitor, 1280 x 1024 at 100% scale, a full browser window of about 1280 x 890 (measure it). Then half of his big screen (960 wide), half of the small one (640 wide), and his big window (about 1900 x 870), which must not get worse.
+3. At each: no sideways scroll of the page, no text over other text, every control reachable.
+4. The standalone site only: the board inside the gauntlet's whiteboard is sized there and does not change.
+5. Owner's standing rule (2026-12-31): "a public version of any of his sites must work on every screen size, because it is public; a private site only has to fit the screens he uses". If this repo has a public version, that one is walked from 360 px to 2560 px wide (the sizes of CalendarKit's CK-202).
+6. An automated walk with the repo's own browser test tool opens every page at those sizes and fails on sideways overflow or overlapping boxes, in the full check, so he does not test it by hand.
+7. The report shows each page at 1280 x 890 and lists what each one drops at each width.
+**Tests:** the overflow walk at the sizes above.
+**Estimate:** build ~60 to 120 min · suite as the repo's full check
+
+## calendarkit
+
+### Ready
+
+#### CK-200 — Hoops Calendar: the B2B badge at the private site's size
+**In short:** The public site's "B2B 1/2" / "B2B 2/2" badge takes the size of the private site's badge.
+**Batch:** A
+Blocked: what should make the public badge smaller? It already has the private badge's text size (11 px), padding and height (in the same cell of the month: 18.8 px, the private one 19.3); it only looks bigger because it is wider, 97 px against 74, and that is the word "B2B" (picture: `docs/design/ck200-now.png`). Pick one: (a) drop "B2B" in the calendar cells, so it says "2/2 · AH ✈" exactly like the private site; (b) keep the words and drop "· AH" there (it stays in the hover); (c) keep all the words in smaller text, about 8.5 px instead of 11, to be as wide as the private one?
+**Sites:** public only
+**Why (owner, 2026-12-31, note 23, "these public hoops calendar b2b labels are way too big make them like on the private version lets see how they look"):** the picture showed a Hoops Calendar cell with a large yellow pill "B2B 2/2 · AA ✈" beside small chips ("4d", "+1").
+**What:**
+1. Where: the public badge of CK-131.
+2. It gets the private badge's height, text size and padding. The words stay the public ones ("B2B 1/2" outlined, "B2B 2/2" filled) and "· AA ✈" stays.
+3. If the words do not fit the private badge's box in a calendar cell, the badge may be wider, never taller.
+4. The private site and the gauntlet do not change. The report shows a before and after picture, since he wants to "see how they look".
+**Tests:** e2e (public config): the badge's height equals the private badge's height on the same cell.
+**Estimate:** build ~15 min · suite as the repo's full check
+
+#### CK-202 — Hoops Calendar works on every screen size
+**In short:** The public site is usable at any window size, from a phone to a wide monitor.
+**Batch:** C
+**Sites:** public only
+**Why (owner, 2026-12-31, "calendarkit public version should target all screens cause its public and that should be a standing rule for public versions of our websites"):** until now the public site followed the private one's layout, drawn for one big window.
+**What:**
+1. After CK-201 (its `docs/NARROW.md` and its walk are the base).
+2. Every public tab holds from 360 px wide up to 2560, with no fixed breakpoints left untested: the walk runs at 360, 390, 430, 600, 768, 1024, 1280, 1366, 1536, 1920 and 2560 wide, at heights 640 and 870.
+3. Same bar as CK-201: no sideways scroll, no text over other text, every control reachable; plus, under 768 wide, anything that only shows on hover also opens on a tap (pop-ups pin on tap, CK-88) and every tap target is at least 40 px.
+4. This is the "phone version" step of `GO_PUBLIC.md` brought forward for layout only: the reduced phone feature set written there still decides what a phone shows; this item makes whatever is shown fit. Tick or reword that step in `GO_PUBLIC.md` to say so.
+5. Nothing changes on the private site.
+6. The report shows each tab at 390, 768 and 1366 wide.
+**Chosen in Claude chat, not yet confirmed by the owner:** "all screens" read as 360 px to 2560 px, phones included; the list of widths; the 40 px tap target.
+**Tests:** e2e (public config): the overflow walk at every width above.
+**Estimate:** build ~180 min · suite as the repo's full check
 
 ## cartolakit
 
@@ -352,48 +277,45 @@ From the owner, 2026-12-09, after trying v0.21.0 on his PC: "looks ugly as fuck"
   - Bigger places on the pitch, less empty field.
 - Tests: no player name is cut at 1920×1080 and at 1366×768; at least ten players show per list at 1920×1080 without scrolling; every existing Playwright test still passes.
 
+## excalidraw-slideshow
+
+### Ready
+
+#### ES-2 — Smaller screens and split screen
+**In short:** Every page of Excalidraw Slideshow stays usable on the owner's smaller monitor and in a half-screen window.
+**Batch:** A
+**Why (owner, 2026-12-31, Claude chat, "we gotta fix the view of all our websites on smaller screens and split screens man its fucking terrible", "i started using a smaller monitor and our fucking shit loses a lot of value", and, when the first items only covered five sites, "it should go fro all my apps"):** the sites were drawn for one big window (about 1900 x 870). CalendarKit goes first (CK-201) and writes the rules down; this is the same pass here.
+**What:**
+1. Blocked until CalendarKit's CK-201 is built: read its `docs/NARROW.md` on that repo's `main` and follow its rules and its order of what gives way.
+2. The size that comes first and must look right, not only pass: his smaller monitor, 1280 x 1024 at 100% scale, a full browser window of about 1280 x 890 (measure it). Then half of his big screen (960 wide), half of the small one (640 wide), and his big window (about 1900 x 870), which must not get worse.
+3. At each: no sideways scroll of the page, no text over other text, every control reachable.
+4. A slide always fits the window whole, at any of these sizes; the controls never cover it.
+5. Owner's standing rule (2026-12-31): "a public version of any of his sites must work on every screen size, because it is public; a private site only has to fit the screens he uses". If this repo has a public version, that one is walked from 360 px to 2560 px wide (the sizes of CalendarKit's CK-202).
+6. An automated walk with the repo's own browser test tool opens every page at those sizes and fails on sideways overflow or overlapping boxes, in the full check, so he does not test it by hand.
+7. The report shows each page at 1280 x 890 and lists what each one drops at each width.
+**Tests:** the overflow walk at the sizes above.
+**Estimate:** build ~60 to 120 min · suite as the repo's full check
+
 ## footykit
 
 ### Ready
 
-#### FK-156 — Slate: a note for the whole day
-**In short:** The Slate gets one note box for the day as a whole, beside the matches' own.
-**Batch:** D
-**Why (owner, 2026-12-29, note 8):** from CalendarKit; model CK-182.
-**What:** As CK-182: one box per day, saved with the notes, shown with them and hidden with them, in the Notes page (FK-155) and in the export (FK-154).
-**Tests:** e2e: a day's note stays on that day only and is back after a reload.
-**Estimate:** build ~30 min · suite ~10 min
+#### FK-164 — Narrow windows and split screen
+**In short:** Every page of FootyKit stays usable in a half-screen window.
+**Batch:** B
+Blocked: waits for calendarkit CK-201
+**Why (owner, 2026-12-31, notes 21 and 22, "we gotta fix the view of all our websites on smaller screens and split screens man its fucking terrible", "focus on calendarkit for those"):** CalendarKit goes first (CK-201) and writes the rules down; this item is the same pass here.
+**What:**
+1. Blocked until CalendarKit's CK-201 is built: read its `docs/NARROW.md` on that repo's `main` and follow the same rules and sizes (this site is private: the owner's screens only, by his standing rule written in that file).
+2. Every page: no sideways scroll, no text over other text, every control reachable.
+3. A Playwright walk at those widths fails on sideways overflow or overlapping boxes, in the full check.
+4. The report lists what each page drops at each width.
+**Tests:** e2e: the overflow walk.
+**Estimate:** build ~90 min · suite as the repo's full check
 
 ## gauntlet
 
 ### Ready
-
-#### GT-154 — Bracket widget: the NBA playoffs and the NBA Cup, clickable
-**In short:** A new widget drops a bracket on the board, filled with the NBA playoffs as they stand or with the NBA Cup, and a click on a team sends it to the next round.
-**Batch:** O
-Blocked: waits for linkkit LK-3. Linkkit's bracket cannot draw the play-in's second game (checked 2026-12-30 on its v0.0.120, point 6 below): every place after the first round takes only the winner of one fixed earlier match, never a loser, and a loser put there is replaced by the winner when the map loads; a match cannot send its winner to one game and its loser to another; and no team can start in a later round, as seeds 1 to 6 do. It also has no home-court mark on a row (point 3).
-**Why (owner, 2026-12-28, picture of CalendarKit's "if the season ended today" bracket):** "i need playable brackets like that for the gauntlet too thats one of the things that linkkit does well maybe look into that". Which sports: "nba with the playoffs and the cup and soccer with the cups and tennis in general cause its a tournament style system".
-**What:**
-1. No new bracket is written. Linkkit's bracket (its map kind `bracket`: a click on a player makes them the winner of their match, a hover lights the path, the "Rounds" menu, pinned rounds) is what is drawn; this widget only fills one in.
-2. "Bracket" in the widget picker asks which: "NBA playoffs" or "NBA Cup". Football cups come with GT-155; a bracket typed by hand is Linkkit's own, as today.
-3. NBA playoffs: seeded from CalendarKit's own picture (its `PlayoffPicture` rules) for the board's day (a free board: today), play-in included, home court marked. NBA Cup: this season's knockout round from CalendarKit's Cup bracket, the games already played filled in with their winners.
-4. A click on a team advances it; a click on it again takes that back, and whatever hung on it further on. The play-in resolves into seeds 7 and 8 as he picks.
-5. It is seeded once, when placed, and is his from then on: standings that move never wipe his picks. Its small menu has "Reset to the seeds" (asks first) and says which day it was seeded from. Two copies are two separate what-ifs.
-6. If Linkkit's bracket cannot draw the play-in's second game (the loser of 7 v 8 against the winner of 9 v 10) as it is, build nothing fake: leave this item with a `Blocked:` line saying exactly what Linkkit lacks.
-**Chosen in Claude chat, not yet confirmed by the owner:** picks only, no series score (4–2) to type.
-**Tests:** unit: the seeds for a fixture day; a pick and its undo. e2e: place both kinds, advance a team to the final, undo, reset; a second copy keeps its own picks.
-**Estimate:** build ~120 min · suite ~44 min
-
-#### GT-155 — Bracket widget: football cups
-**In short:** The Bracket widget can also be filled with a football cup from footykit.
-**Batch:** O
-Blocked: waits for footykit FK-149, gauntlet GT-154
-**Why (owner, 2026-12-28):** "soccer with the cups".
-**What:** The picker's list of GT-154 gets the cups footykit hands over (FK-149), each with the rounds already played filled in. Two-legged ties are one match in the bracket, its aggregate in the hover. Everything else is GT-154's.
-**Tests:** e2e: place a cup from a fixture, advance a team, reset.
-**Estimate:** build ~45 min · suite ~44 min
-
-From the tenniskit plan (2026-12-29, Claude chat; the owner's answers are in tenniskit TK-20 and TK-21). TennisKit is private and runs only on the owner's PC (`http://localhost:4270`), with no Vercel: these three items cost the site no requests.
 
 #### GT-157 — A board for every tennis tournament
 **In short:** A "Board" button next to a tournament in the Tennis Slate opens that tournament's own board: its draw, its matches of the day, and room to write.
@@ -430,6 +352,50 @@ Blocked: waits for tenniskit TK-21, gauntlet GT-157
 **Estimate:** build ~120 min · suite ~44 min
 
 A batch from the owner (2026-12-29, Claude chat, 27 numbered notes with pictures of his live apps; the gauntlet ones are below, each with its number in that list). His words are in quotes. Pictures are not in the repo.
+
+A batch from the owner (2026-12-31, Claude chat, 24 numbered notes with pictures of his live apps; the gauntlet ones are below, each with its number in that list). His words are in quotes. Pictures are not in the repo: what they showed is written in each item. Choices he made in the chat are written as decided; what Claude chat chose alone is under "Chosen in Claude chat, not yet confirmed by the owner" in the item.
+
+#### GT-164 — Slate card bets: the last-five squares open their games
+**In short:** Each number square under "Last 5" on a Slate card's bets opens that game on Hoops Junkie.
+**Batch:** R
+**Why (owner, 2026-12-31, note 12, "these number squares should be clickable and direct me to the respective game on hoops junkie"):** the picture showed a Slate card's "Your bets": "Brunson 8 ass / Hart 8 ass · 1.82", then "Last 5 assists (needs 8+)" with the squares 12, 4, 7, 5, 7 for Brunson and 8, 4, 9, 3, 6 for Hart, coloured hit or miss; the squares do nothing.
+**What:**
+1. Where: `src/slate/PickLinks.tsx`, the squares of the last five games.
+2. Each square is a link to that game's Hoops Junkie page, in a new tab, built the way the Slate's own "↗" builds it for a game. Hover: the date and the opponent ("Dec 27 · @ ATL").
+3. A game with no Hoops Junkie page (an older season) opens its NBA.com page, the Slate's rule.
+4. A drag that starts on a square still moves the widget.
+**Tests:** e2e: a click on a square opens the right address; a drag from it moves the widget and opens nothing.
+**Estimate:** build ~20 min · suite as the repo's full check
+
+#### GT-165 — Combined Slate: football is the small cards three across again, with bets, eyes and the note
+**In short:** In the NBA + Football Slate the football matches are FootyKit's small cards three across (not lines), each with your bets on it, the eyes and its note.
+**Batch:** S
+**Why (owner, 2026-12-31, notes 5 and 9, "WHERE ARE THEY EYES FOR THE FOOTBALL GAMES" and "this is what the combined slate should look like use the extra space with the smaller soccer cells to put something gimme some options"; of three drawings he picked C):** the picture showed the NBA cards three across with their note boxes and, under "SLATE · 29-12 · Football", the football matches as small cards three across. Today the combined Slate draws football as one line per match (GT-151, `src/slate/sport/FootyLine.tsx`), with a pencil for the note and no eyes.
+**What:**
+1. Blocked until FootyKit's FK-163 is built and pinned here: it gives the small card its eyes, its bets place and its one-line note.
+2. The combined Slate's football block draws FootyKit's small cards, three across, under the NBA cards, the same cards as the Football Slate widget. The lines of GT-151 go; what a line showed on hover (each side's last games, the stadium) is on the card already.
+3. Bets: each card gets the owner's bets on that match from bettracker, read the way the NBA cards' "Your bets" reads them (`src/slate/CardBets.tsx`, `src/bets/gameBets.ts`), as short lines with the result ("Brighton G ×2 · won", "Brighton 2h G · lost").
+4. Eyes and note: the card's own (FK-163), saved where FootyKit saves them, so they are the same on the FootyKit site.
+5. A Slate already on a page changes to the cards by itself; its width stays, its height follows the cards.
+**Chosen in Claude chat, not yet confirmed by the owner:** the reading that the combined Slate should go back from lines to cards (he said the picture "is what the combined slate should look like" and did not correct this reading when it was stated in the chat).
+**Tests:** e2e: a combined Slate shows football cards three across; a match with two fixture bets shows both lines; the eyes save a mark; the old line component is gone.
+**Estimate:** build ~60 min · suite as the repo's full check
+
+#### GT-166 — Smaller screens and split screen
+**In short:** Every page of the gauntlet stays usable on the owner's smaller monitor and in a half-screen window.
+**Batch:** T
+**Why (owner, 2026-12-31, Claude chat, "we gotta fix the view of all our websites on smaller screens and split screens man its fucking terrible", "i started using a smaller monitor and our fucking shit loses a lot of value", and, when the first items only covered five sites, "it should go fro all my apps"):** the sites were drawn for one big window (about 1900 x 870). CalendarKit goes first (CK-201) and writes the rules down; this is the same pass here.
+**What:**
+1. Blocked until CalendarKit's CK-201 is built: read its `docs/NARROW.md` on that repo's `main` and follow its rules and its order of what gives way.
+2. The size that comes first and must look right, not only pass: his smaller monitor, 1280 x 1024 at 100% scale, a full browser window of about 1280 x 890 (measure it). Then half of his big screen (960 wide), half of the small one (640 wide), and his big window (about 1900 x 870), which must not get worse.
+3. At each: no sideways scroll of the page, no text over other text, every control reachable.
+4. The whiteboard: the top bar, the tool bar, the style panel, the page list and every menu and pop-up fit and never cover each other at 1280 x 890; a panel that cannot fit folds to a button. Widgets on a page keep the size he gave them: this item does not resize what is on a board.
+5. The other pages (Library, the home page, widget pickers) follow the same bar.
+6. Owner's standing rule (2026-12-31): "a public version of any of his sites must work on every screen size, because it is public; a private site only has to fit the screens he uses". If this repo has a public version, that one is walked from 360 px to 2560 px wide (the sizes of CalendarKit's CK-202).
+7. An automated walk with the repo's own browser test tool opens every page at those sizes and fails on sideways overflow or overlapping boxes, in the full check, so he does not test it by hand.
+8. The report shows each page at 1280 x 890 and lists what each one drops at each width.
+**Tests:** the overflow walk at the sizes above.
+**Estimate:** build ~60 to 120 min · suite as the repo's full check
 
 ### Held (needs the owner's "go"; never built from "build the backlog")
 
@@ -494,32 +460,86 @@ answering, don't build: put a `Blocked:` note with this question.
 **What:** on game boards only, keep a small tally in the browser: per widget kind, how many times it was added, how many were deleted within a minute, and which size it was left at; per board, which kinds it ended with. No service, no request, nothing leaves the PC; it is inside the backup. One plain page under the main menu, "What I use on game boards", lists the counts. Used later to lay out I-22.
 **Tests:** unit: the tally from a saved run of adds and deletes. e2e: add and delete widgets on a game board, the page shows the counts; nothing is counted on the main whiteboard; no network request is made by it.
 
-## rotationkit
+## halftime-timer
 
 ### Ready
 
-#### RK-68 — Tonight's game while it is played
-**In short:** A game in progress shows each player's stretches on the floor so far, refreshed about once a minute while you have it open.
-**Batch:** J
-**Sites:** private only
-**Answered (2026-12-30):** the code is built and live (v0.45.0), but the NBA's feed refuses Vercel's server (HTTP 403 on 2026-12-29 01:53 UTC, while the owner's PC got the same two files), so the live site shows no live game. The same page works when the site runs on the owner's PC (seen with NOP @ TOR on 2026-12-28). Should the live game be read by your own PC (it has to be on, and it only works there), or should the live game be taken out again? → First test if the browser can fetch the NBA files directly instead of the Vercel server. If yes, do that. If no, remove the live game.
+#### HT-4 — Smaller screens and split screen
+**In short:** Every page of the halftime timer stays usable on the owner's smaller monitor and in a half-screen window.
+**Batch:** A
+**Why (owner, 2026-12-31, Claude chat, "we gotta fix the view of all our websites on smaller screens and split screens man its fucking terrible", "i started using a smaller monitor and our fucking shit loses a lot of value", and, when the first items only covered five sites, "it should go fro all my apps"):** the sites were drawn for one big window (about 1900 x 870). CalendarKit goes first (CK-201) and writes the rules down; this is the same pass here.
 **What:**
-1. Today the data comes from a job that runs hourly on game nights, so a live game is up to an hour behind. This adds a live read for the one game on screen.
-2. A small server function on this site reads that game's play-by-play from the NBA's feed and answers the stints so far, built by the same code as the finished games (`stintsPbp.ts`), nothing else. The browser asks it once a minute only while a live game's page (or the page of a player whose team is playing) is open and its tab is in view; never in the background, never for finished games.
-3. The page says "LIVE · Q3 4:12 · updated 20 s ago" in red beside the score, the bars grow, and the player on the floor now has his open stint drawn to the current clock. When the game ends the page goes back to the stored data once the job has it, and says "final, full data in up to an hour" until then.
-4. Vercel budget, measured before it ships: the requests one watched game costs (expected about one a minute, so a few hundred a game). Say the number in the report. If one game costs more than 500, stop and ask the owner.
-5. The feed not answering: the last good stints stay, with "live data stopped at Q3 4:12".
-**Chosen in Claude chat, not yet confirmed by the owner:** once a minute; the 500-request stop.
-**Tests:** unit: stints from a half-played fixture play-by-play equal the first half of the finished one. e2e with a stubbed function: the LIVE line, a bar that grows between two answers, no request when the tab is hidden.
-**Estimate:** build ~150 min · suite ~6 min
+1. Blocked until CalendarKit's CK-201 is built: read its `docs/NARROW.md` on that repo's `main` and follow its rules and its order of what gives way.
+2. The size that comes first and must look right, not only pass: his smaller monitor, 1280 x 1024 at 100% scale, a full browser window of about 1280 x 890 (measure it). Then half of his big screen (960 wide), half of the small one (640 wide), and his big window (about 1900 x 870), which must not get worse.
+3. At each: no sideways scroll of the page, no text over other text, every control reachable.
+4. Owner's standing rule (2026-12-31): "a public version of any of his sites must work on every screen size, because it is public; a private site only has to fit the screens he uses". If this repo has a public version, that one is walked from 360 px to 2560 px wide (the sizes of CalendarKit's CK-202).
+5. An automated walk with the repo's own browser test tool opens every page at those sizes and fails on sideways overflow or overlapping boxes, in the full check, so he does not test it by hand.
+6. The report shows each page at 1280 x 890 and lists what each one drops at each width.
+**Tests:** the overflow walk at the sizes above.
+**Estimate:** build ~60 to 120 min · suite as the repo's full check
 
-From the owner's batch of 2026-12-28 (Claude chat).
+## linkkit
 
-#### RK-70 — The Heat map is removed
-**In short:** A team's Averages page has two views, "Typical stints" and "Game by game"; the Heat map is gone.
-**Batch:** L
-**Sites:** both
-**Why (owner, 2026-12-28, picture of Miami's Heat map):** "is heat map useful for something that im not seeing", then "delete it then fuck heat maps".
-**What:** `src/components/TeamView.tsx`: the "Heat map" button and view go, with their code, styles and tests (`chartLayout.ts`'s `fit` only if nothing else uses it). An old address that asks for the heat map opens "Typical stints". `PROJECT.md` and `SITES.md` are brought in line.
-**Tests:** e2e (desktop and phone): two buttons; an old heat-map address lands on Typical stints.
-**Estimate:** build ~20 min · suite ~10 min
+### Ready
+
+#### LK-4 — Smaller screens and split screen
+**In short:** Every page of Linkkit stays usable on the owner's smaller monitor and in a half-screen window.
+**Batch:** A
+**Why (owner, 2026-12-31, Claude chat, "we gotta fix the view of all our websites on smaller screens and split screens man its fucking terrible", "i started using a smaller monitor and our fucking shit loses a lot of value", and, when the first items only covered five sites, "it should go fro all my apps"):** the sites were drawn for one big window (about 1900 x 870). CalendarKit goes first (CK-201) and writes the rules down; this is the same pass here.
+**What:**
+1. Blocked until CalendarKit's CK-201 is built: read its `docs/NARROW.md` on that repo's `main` and follow its rules and its order of what gives way.
+2. The size that comes first and must look right, not only pass: his smaller monitor, 1280 x 1024 at 100% scale, a full browser window of about 1280 x 890 (measure it). Then half of his big screen (960 wide), half of the small one (640 wide), and his big window (about 1900 x 870), which must not get worse.
+3. At each: no sideways scroll of the page, no text over other text, every control reachable.
+4. The standalone site only: the widget inside the gauntlet's whiteboard is sized there and does not change.
+5. Owner's standing rule (2026-12-31): "a public version of any of his sites must work on every screen size, because it is public; a private site only has to fit the screens he uses". If this repo has a public version, that one is walked from 360 px to 2560 px wide (the sizes of CalendarKit's CK-202).
+6. An automated walk with the repo's own browser test tool opens every page at those sizes and fails on sideways overflow or overlapping boxes, in the full check, so he does not test it by hand.
+7. The report shows each page at 1280 x 890 and lists what each one drops at each width.
+**Tests:** the overflow walk at the sizes above.
+**Estimate:** build ~60 to 120 min · suite as the repo's full check
+
+## selfchat
+
+### Approved
+
+#### SC-65 — Smaller screens and split screen
+Approved by the owner 2026-12-31 (Claude chat): "we gotta fix the view of all our websites on smaller screens and split screens", "i started using a smaller monitor and our fucking shit loses a lot of value", "it should go fro all my apps". SelfChat must already adapt to any window size (owner, 2026-12-07): this item checks it and fixes what fails. Size that comes first: his smaller monitor, 1280 x 1024 at 100% scale, a full browser window of about 1280 x 890 (measure it); then 960 and 640 wide (half screens) and his big window (about 1900 x 870). At each: no sideways scroll, no text over other text, every control reachable, in every chat kind (plain, Backlog, Bets, the to-do chat) with the lists and bars they add. Read CalendarKit's `docs/NARROW.md` (written by its CK-201) for the order in which things give way, once it exists. An automated test walks the sizes and fails on overflow or overlap. Must not make the app slower (SC-36).
+
+## statmuse-builder
+
+### Ready
+
+#### SM-48 — Player header: does he have kids
+**In short:** A player's header hover gets "Kids: yes / no / ?" that the owner sets once, and a link that searches it.
+**Batch:** A
+**Why (owner, 2026-12-31, note 7, "INFORMATION IF A PLAYER HAS A KID OR NOT", then "statmuse builder somewhere"; "sure" to the mark and the link together):** no free feed says it, so the builder cannot fill it in the way it fills age, draft and college.
+**What:**
+1. Where: the second level of the header (the hover), by the header's three-levels rule: not on the line itself.
+2. A row "Kids" with three small choices: "yes", "no", "?" (the start value). One click saves it for that player, in the browser with the builder's other saved things, and it is part of the builder's export if there is one.
+3. Beside it a link "search ↗" that opens a Google search for "<player's full name> children" in a new tab. It is always there, also after an answer.
+4. Nothing is fetched and nothing is guessed: a player never marked shows "?".
+**Tests:** e2e: mark a player "yes", reload, the hover shows "Kids: yes"; the link holds the player's name.
+**Estimate:** build ~25 min · suite as the repo's full check
+
+#### SM-49 — Draft link: ESPN's page of that draft
+**In short:** The header's draft link opens ESPN's list of that year's draft; Basketball-Reference stays as a smaller link in the hover.
+**Batch:** A
+**Why (owner, 2026-12-31, note 14, "theres gotta be a better view draft websiteto put here than basketball reference"; shown ESPN, NBA.com, Tankathon and RealGM as links, he said "espn i guess"):** the picture showed a player's header with "Draft 2026, pick 7 (SAC) ↗"; the link is `draftUrl` in `src/domain/bio.ts`, Basketball-Reference's page of the year.
+**What:**
+1. `draftUrl(year)` becomes `https://www.espn.com/nba/draft/rounds/_/season/<year>`. Before shipping, open it for 2026 and for an old year (2003): if ESPN has no page for old years, those years keep Basketball-Reference and the report says from which year.
+2. In the hover's Draft row, a second, smaller link "career stats of this class ↗" to Basketball-Reference's page of that year (today's address), which shows each pick's NBA career numbers.
+3. The link texts follow: "Every pick of the 2023 draft" (ESPN).
+**Chosen in Claude chat, not yet confirmed by the owner:** keeping Basketball-Reference as the second link (said in the chat, he did not answer it).
+**Tests:** unit: `draftUrl(2023)` and the second link's address (`bio.test.ts` changes with it).
+**Estimate:** build ~15 min · suite as the repo's full check
+
+#### SM-50 — Narrow windows and split screen
+**In short:** The builder stays usable in a half-screen window.
+**Batch:** B
+**Why (owner, 2026-12-31, notes 21 and 22, "we gotta fix the view of all our websites on smaller screens and split screens man its fucking terrible", "focus on calendarkit for those"):** CalendarKit goes first (CK-201) and writes the rules down; this item is the same pass here.
+**What:**
+1. Blocked until CalendarKit's CK-201 is built: read its `docs/NARROW.md` on that repo's `main` and follow the same rules and sizes (this site is private: the owner's screens only, by his standing rule written in that file).
+2. Every tab: no sideways scroll, no text over other text, every control reachable; the header keeps its three levels.
+3. A Playwright walk at those widths fails on sideways overflow or overlapping boxes, in the full check.
+4. The report lists what each tab drops at each width.
+**Tests:** e2e: the overflow walk.
+**Estimate:** build ~60 min · suite as the repo's full check
