@@ -4,15 +4,24 @@ What the build runner on the PC last reported. The runner writes this file (when
 every 10 min while a batch builds, when a batch ends, when the run ends); BacklogKit shows it in the Run list box.
 Names, IDs, versions and times only.
 
-Run: ended
-Started: 2026-12-31T18:14:10.356Z
-Updated: 2026-12-31T22:44:17.589Z
-Ended: 2026-12-31T22:44:17.589Z
+Run: running
+Started: 2026-12-31T22:48:22.417Z
+Updated: 2026-12-31T22:48:22.418Z
+Ended: -
 Session time limit: 180 min
 Saved every: 10 min while a batch builds
-Last sign of life: 2026-12-31T22:39:51.235Z
 
-- bettracker Batch G: BT-354, BT-355 (guess none, took 45 min) → built: 0.394.0
-- bettracker Batch H: BT-356, BT-357 (guess none, took 25 min) → built: 0.396.0
-- bettracker Batch C: BT-343, BT-344 (guess 98 min, took 35 min) [full check: waited 19 min] → built: 0.398.0
-- bettracker Batch F: BT-351 (guess 95 min, took 145 min) → built: 0.399.0
+- tenniskit Batch A: TK-22 (guess none) → waiting
+- bettracker Batch I: BT-358, BT-359, BT-360, BT-361 (guess none) → waiting
+- footykit Batch B: FK-164 (guess none) → waiting
+- selfchat SC-65 (guess none) → waiting
+- calendarkit Batch C: CK-202 (guess none) → waiting
+- statmuse-builder Batch B: SM-50 (guess none) → waiting
+- halftime-timer Batch A: HT-4 (guess none) → waiting
+- gauntlet Batch Q: GT-157 (guess 194 min) → waiting
+- gauntlet Batch R: GT-164 (guess none) → waiting
+- gauntlet Batch S: GT-165 (guess none) → waiting
+- gauntlet Batch T: GT-166 (guess none) → waiting
+- linkkit Batch A: LK-4 (guess none) → waiting
+- excalidraw-slideshow Batch A: ES-2 (guess none) → waiting
+- boardkit Batch A: BD-12 (guess none) → waiting
