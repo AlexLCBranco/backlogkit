@@ -4,14 +4,14 @@ What the build runner on the PC last reported. The runner writes this file (when
 every 10 min while a batch builds, when a batch ends, when the run ends); BacklogKit shows it in the Run list box.
 Names, IDs, versions and times only.
 
-Run: running
+Run: cut off
+Cut off: 2026-12-31T18:09:20.353Z
 Started: 2026-12-31T06:28:24.464Z
-Updated: 2026-12-31T18:09:20.353Z
+Updated: 2026-12-31T18:13:47.842Z
 Ended: -
 Session time limit: 180 min
 Saved every: 10 min while a batch builds
 Last sign of life: 2026-12-31T18:09:10.257Z
-Full check: statmuse-builder since 2026-12-31T18:09:09.316Z
 
 - gauntlet Batch Q: GT-157 (guess 194 min, took 0 min) → skipped: It is stuck: GT-157 waits for TK-21, which is in no project.
 - bettracker Batch A: BT-336, BT-337, BT-338 (guess 108 min, took 61 min) → built: 0.380.0
@@ -26,6 +26,6 @@ Full check: statmuse-builder since 2026-12-31T18:09:09.316Z
 - calendarkit Batch B: CK-201 (guess none, took 161 min) → built: 1.235.0
 - rotationkit Batch A: RK-71 (guess none, took 135 min) → built: 0.49.0
 - statmuse-builder Batch A: SM-48, SM-49 (guess none, took 22 min) → built: 0.62.0
-- statmuse-builder Batch B: SM-50 (guess none) → building: 2026-12-31T17:49:15.213Z
-- gauntlet Batch R: GT-164 (guess none) → waiting
-- gauntlet Batch S: GT-165 (guess none) → waiting
+- statmuse-builder Batch B: SM-50 (guess none) → cut off: 2026-12-31T17:49:15.213Z
+- gauntlet Batch R: GT-164 (guess none) → not reached
+- gauntlet Batch S: GT-165 (guess none) → not reached
