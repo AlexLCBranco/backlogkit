@@ -6,7 +6,7 @@ Names, IDs, versions and times only.
 
 Run: running
 Started: 2026-12-31T06:28:24.464Z
-Updated: 2026-12-31T09:43:19.132Z
+Updated: 2026-12-31T09:49:50.466Z
 Ended: -
 Session time limit: 180 min
 Saved every: 10 min while a batch builds
@@ -16,7 +16,7 @@ Last sign of life: 2026-12-31T09:42:57.169Z
 - bettracker Batch A: BT-336, BT-337, BT-338 (guess 108 min, took 61 min) → built: 0.380.0
 - bettracker Batch B: BT-339, BT-340, BT-341 (guess 108 min, took 35 min) → built: 0.383.0
 - bettracker Batch C: BT-342, BT-343, BT-344 (guess 158 min, took 38 min) [left out: BT-343, not built; BT-344, not built] → built: 0.384.0
-- bettracker Batch D: BT-345, BT-346, BT-347 (guess 128 min) → building: 2026-12-31T08:43:10.231Z
+- bettracker Batch D: BT-345, BT-346, BT-347 (guess 128 min, took 67 min) → built: 0.387.0
 - bettracker Batch E: BT-348, BT-349, BT-350 (guess 68 min) → waiting
 - bettracker Batch F: BT-351 (guess 95 min) → waiting
 - footykit Batch A: FK-163 (guess none) → waiting
