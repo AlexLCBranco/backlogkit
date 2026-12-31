@@ -4,19 +4,26 @@ What the build runner on the PC last reported. The runner writes this file (when
 every 10 min while a batch builds, when a batch ends, when the run ends); BacklogKit shows it in the Run list box.
 Names, IDs, versions and times only.
 
-Run: ended
-Started: 2026-12-30T21:50:39.607Z
-Updated: 2026-12-31T03:06:26.927Z
-Ended: 2026-12-31T03:06:26.927Z
+Run: running
+Started: 2026-12-31T06:28:24.464Z
+Updated: 2026-12-31T06:28:24.465Z
+Ended: -
 Session time limit: 180 min
 Saved every: 10 min while a batch builds
-Last sign of life: 2026-12-31T03:05:46.945Z
 
-- bettracker Batch H: BT-323, BT-324, BT-325, BT-326 (guess 189 min, took 76 min) → built: 0.368.0
-- bettracker Batch I: BT-327, BT-328 (guess 89 min, took 54 min) → built: 0.370.0
-- bettracker Batch J: BT-329, BT-330, BT-331, BT-332 (guess 244 min, took 40 min) → built: 0.374.0
-- bettracker Batch K: BT-333, BT-334, BT-335 (guess 225 min, took 75 min) [left out: BT-334, not built; BT-335, not built] → built: 0.375.0
-- rotationkit Batch J: RK-68 (guess 156 min, took 0 min) → stopped: Could not pull main: hint: Diverging branches can't be fast-forwarded, you need to either: hint: hint: git merge --no-ff hint: hint: or: hint: hint: git rebase hint: hint: Disable this message with "…
-- rotationkit Batch L: RK-70 (guess 30 min) → not reached: rotationkit stopped at rotationkit · Batch J · RK-68.
-- gauntlet Batch O: GT-155 (guess 89 min, took 71 min) → built
-- gauntlet Batch Q: GT-157 (guess 194 min, took 0 min) → skipped: It is stuck: GT-157 waits for TK-21, which is in no project.
+- gauntlet Batch Q: GT-157 (guess 194 min) → waiting
+- bettracker Batch A: BT-336, BT-337, BT-338 (guess 108 min) → waiting
+- bettracker Batch B: BT-339, BT-340, BT-341 (guess 108 min) → waiting
+- bettracker Batch C: BT-342, BT-343, BT-344 (guess 158 min) → waiting
+- bettracker Batch D: BT-345, BT-346, BT-347 (guess 128 min) → waiting
+- bettracker Batch E: BT-348, BT-349, BT-350 (guess 68 min) → waiting
+- bettracker Batch F: BT-351 (guess 95 min) → waiting
+- footykit Batch A: FK-163 (guess none) → waiting
+- footykit Batch B: FK-164 (guess none) → waiting
+- calendarkit Batch A: CK-199, CK-200 (guess none) → waiting
+- calendarkit Batch B: CK-201 (guess none) → waiting
+- rotationkit Batch A: RK-71 (guess none) → waiting
+- statmuse-builder Batch A: SM-48, SM-49 (guess none) → waiting
+- statmuse-builder Batch B: SM-50 (guess none) → waiting
+- gauntlet Batch R: GT-164 (guess none) → waiting
+- gauntlet Batch S: GT-165 (guess none) → waiting
