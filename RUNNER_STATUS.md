@@ -6,13 +6,14 @@ Names, IDs, versions and times only.
 
 Run: running
 Started: 2026-12-31T22:48:22.417Z
-Updated: 2026-12-31T22:48:28.709Z
+Updated: 2026-12-31T22:48:47.256Z
 Ended: -
 Session time limit: 180 min
 Saved every: 10 min while a batch builds
+Last sign of life: 2026-12-31T22:48:47.256Z
 
 - tenniskit Batch A: TK-22 (guess none, took 0 min) → skipped: tenniskit: no folder in the runner's config
-- bettracker Batch I: BT-358, BT-359, BT-360, BT-361 (guess none) → waiting
+- bettracker Batch I: BT-358, BT-359, BT-360, BT-361 (guess none) → building: 2026-12-31T22:48:47.256Z
 - footykit Batch B: FK-164 (guess none) → waiting
 - selfchat SC-65 (guess none) → waiting
 - calendarkit Batch C: CK-202 (guess none) → waiting
