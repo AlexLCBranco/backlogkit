@@ -6,11 +6,11 @@ Names, IDs, versions and times only.
 
 Run: running
 Started: 2026-12-31T06:28:24.464Z
-Updated: 2026-12-31T15:11:18.996Z
+Updated: 2026-12-31T15:11:36.982Z
 Ended: -
 Session time limit: 180 min
 Saved every: 10 min while a batch builds
-Last sign of life: 2026-12-31T14:56:55.698Z
+Last sign of life: 2026-12-31T15:11:36.982Z
 
 - gauntlet Batch Q: GT-157 (guess 194 min, took 0 min) → skipped: It is stuck: GT-157 waits for TK-21, which is in no project.
 - bettracker Batch A: BT-336, BT-337, BT-338 (guess 108 min, took 61 min) → built: 0.380.0
@@ -23,7 +23,7 @@ Last sign of life: 2026-12-31T14:56:55.698Z
 - footykit Batch B: FK-164 (guess none, took 1 min) [not built: FK-164] → stopped: …K-201 ships. - **Checks:** the list and version checks passed. I didn't run the full check because no app code changed. - **Pushed:** only the backlog and `REPORTS.md`, so there is no new version to…
 - calendarkit Batch A: CK-199, CK-200 (guess none, took 82 min) [left out: CK-200, blocked] → built: 1.234.0
 - calendarkit Batch B: CK-201 (guess none, took 161 min) → built: 1.235.0
-- rotationkit Batch A: RK-71 (guess none) → waiting
+- rotationkit Batch A: RK-71 (guess none) → building: 2026-12-31T15:11:36.982Z
 - statmuse-builder Batch A: SM-48, SM-49 (guess none) → waiting
 - statmuse-builder Batch B: SM-50 (guess none) → waiting
 - gauntlet Batch R: GT-164 (guess none) → waiting
