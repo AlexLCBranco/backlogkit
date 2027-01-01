@@ -2,7 +2,7 @@
 // alone"; it is saved to the repo at once (api/move.ts, action "batch") and the page says what happened, with an Undo
 // (owner.tsx, NoticeBar). Dragging a card onto another batch in "Will be built next" does the same (App.tsx).
 // Locked (or moves off): the plain tag the page showed before, passed as children.
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import type { BatchChoice } from './batches';
 import { useOwner } from './owner';
 
@@ -36,12 +36,29 @@ export function useCloseMenu(wrap: RefObject<HTMLElement | null>, open: boolean,
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
+/** BL-91: an open menu that would stick out at the window's right side moves left, so all of it can be clicked. */
+export function useInWindow(wrap: RefObject<HTMLElement | null>, open: boolean) {
+  useLayoutEffect(() => {
+    const menu = open ? wrap.current?.querySelector<HTMLElement>('.batch-menu') : null;
+    if (!menu) return;
+    const fit = () => {
+      menu.style.translate = '';
+      const over = menu.getBoundingClientRect().right + 8 - document.documentElement.clientWidth;
+      if (over > 0) menu.style.translate = `${-over}px`;
+    };
+    fit();
+    window.addEventListener('resize', fit);
+    return () => window.removeEventListener('resize', fit);
+  }, [wrap, open]);
+}
+
 export function BatchMenu({ repo, id, current, choices, children }: { repo: string; id: string; current: string | null; choices: BatchChoice[]; children?: ReactNode }) {
   const o = useOwner();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const wrap = useRef<HTMLSpanElement>(null);
   useCloseMenu(wrap, open, setOpen);
+  useInWindow(wrap, open);
   if (!o.unlocked) return <>{children}</>;
   const pick = async (batch: string) => {
     setBusy(true);

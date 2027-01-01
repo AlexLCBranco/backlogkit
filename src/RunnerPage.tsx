@@ -115,7 +115,7 @@ function Row({ r, n, line, last, data, open, toggle }: { last: LastStop | null; 
         {line && <ItemsButton open={open} toggle={toggle} panelId={panelId} />}
       </span>
       <Bar fill={r.fill} kind={kind} testId="runner-row-bar" label={r.name} />
-      <span className="runner-words" data-testid="runner-row-words">{r.words}</span>
+      <span className="runner-words" data-testid="runner-row-words" title={r.words}>{r.words}</span>
       {line && open && <ItemsPanel id={panelId} data={data} repo={line.entry.repo} ids={toldIds(line)} />}
       {/* BL-83, BL-84: the batch's items changed since the pick, or some were left out. */}
       {line && lineNotes(line).map((t) => <p key={t} className="runner-note" data-testid="runner-row-note">{t}</p>)}

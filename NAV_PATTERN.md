@@ -40,7 +40,7 @@ Applies to: footykit, calendarkit, rotationkit, statmuse-builder, backlogkit, ha
 
 ### 4. Narrow screens (phones)
 - rotationkit and statmuse-builder are used on the phone, so this must work there; the others are desktop-first but must not break.
-- Below ~700 px: the Where tabs become icons with their label under them (still all visible), the breadcrumb shows only its last two parts, and search becomes an icon button. Nothing is moved into a hidden "hamburger" menu.
+- Below ~900 px: the Where tabs become icons with their label under them (still all visible) and search becomes an icon button; the header keeps its two lines (BL-91). Below ~560 px (phones) the breadcrumb gets a line of its own and shows only its last two parts. Nothing is moved into a hidden "hamburger" menu.
 
 ### 5. Quality bar (every page, every app)
 - Fast: any click that changes the page (tab, chip, switch, breadcrumb jump) updates the screen in under 100 ms for data already loaded. No spinners for loaded data.

@@ -1,0 +1,100 @@
+/* BL-91: smaller windows. The rules, and what each page gives up at each step: docs/NARROW.md.
+   Small monitor: under 1540 px. Half a big screen: under 1200. Half a small screen: under 760 (phones too, unless said).
+   First the empty space goes, then the second-rank things (to a hover or a click), then columns. A row stays one row. */
+
+@media (max-width: 1539px) {
+  /* pages without chips: no empty line under the header */
+  .nv-prows:has(> .nv-prows-line:empty) { margin-bottom: 0; }
+  .nv-prows-line:empty { min-height: 6px; }
+  /* the empty strip at the right of these pages goes to their rows */
+  .ideas-page, .order-page, .runner-page { max-width: none; }
+  .runner-page { padding: 0; margin: 4px 0; }
+  .runner-row { grid-template-columns: 18px minmax(160px, 1fr) minmax(80px, 160px) minmax(0, 1.3fr); }
+  /* the version has a strip of its own at the bottom, so it never lies on a row */
+  .site-version { left: 0; right: 0; bottom: 0; height: 18px; line-height: 18px; padding-right: 8px; text-align: right; background: var(--bg); opacity: 1; z-index: 5; }
+}
+
+@media (max-width: 1199px) {
+  /* the heading above already names the project, and the button says "Add to run list" */
+  .batch .bitem summary > .tag { display: none; }
+  .batch-head .run-add + .run-off { display: none; }
+  /* "Run these": what a batch frees is in the opened row */
+  .your-turn .started-tick { min-width: 0; }
+  .your-turn .session-main > details:not([open]) > summary > .session-unblocks { display: none; }
+  .your-turn .session-main > details:not([open]) > summary > .session-ids { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .your-turn .session-main > details:not([open]) > summary > .row-why { flex-shrink: 100; }
+  .batch-head { gap: 6px; }
+
+  /* the run list: a line is one row; its words wrap in their own cell, its buttons stay at the end */
+  .run-entries { padding-left: 0; list-style: none; counter-reset: run-line; }
+  .run-entry { display: flex; align-items: center; counter-increment: run-line; }
+  .run-entry::before { content: counter(run-line) '.'; flex: none; width: 20px; margin-right: 4px; text-align: right; color: var(--muted); }
+  .run-entry > * { flex: none; }
+  .run-entry > .run-label { max-width: 66%; }
+  .run-entry > :is(.run-state, .run-mark, .run-old-stop) { flex: 0 1 auto; min-width: 50px; }
+  .run-entry > :is(.run-built, .run-mark-built) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .run-built + .run-mark-built { display: none; } /* it says "built" twice */
+  .run-old-stop:not([open]) summary { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .run-entry:has(> .items-box, > .run-old-stop[open]) { flex-wrap: wrap; }
+  .run-entry > .items-box, .run-entry > .run-old-stop[open] { flex: 1 1 100%; }
+
+  /* build order: the number, the title, then the project and its batch, always on one row */
+  .order-main { flex-wrap: nowrap; }
+  .order-main > * { flex: none; }
+  .order-main > .order-title { flex: 0 1 auto; min-width: 0; }
+
+  /* last sessions: the long lists of codes end in "…"; a click shows the whole row */
+  .report:not([open]) summary { overflow: hidden; }
+  .report:not([open]) summary > :is(.session-ids, .report-still, .report-heading) { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .report[open] summary { flex-wrap: wrap; white-space: normal; overflow: visible; }
+  .report[open] summary > * { flex: 0 1 auto; min-width: 0; }
+}
+
+@media (max-width: 759px) {
+  .nv-prow-label { display: none; }
+  .big-search input { font-size: 15px; }
+  .big-search input::placeholder { text-overflow: ellipsis; }
+  .lane { padding: 2px 10px 10px; }
+
+  /* an idea: its buttons on the first line, its words under them as wide as the page */
+  .idea-main .idea-text { order: 1; flex: 1 1 100%; }
+  .idea-main .copy { margin-left: auto; }
+  ul.idea-list li { margin: 10px 0; }
+
+  /* "Run these": so are the time and the number of items */
+  .your-turn .session-main > details:not([open]) > summary > :is(.estimate, .muted) { display: none; }
+
+  /* a batch that is not the first: its place is where it stands */
+  .batch:not(.batch-top) .batch-when { display: none; }
+
+  /* the run list: the version of a built line is in its hover */
+  .run-entry .run-ver { display: none; }
+  .run-list { padding: 6px 8px; }
+  .run-entry { font-size: 13px; }
+  .run-entry > * { margin-right: 4px; }
+
+  /* only ticks in the two columns: they need no room */
+  .both-table:not(:has(.both-says)) .both-col { width: 62px; }
+  .both-table .both-ask-col { width: 44px; }
+  .both-table th, .both-table td { padding: 6px; }
+}
+
+/* half of a small screen, not a phone: the runner's rows keep one line; only the batch being built has a bar */
+@media (min-width: 560px) and (max-width: 759px) {
+  .batch-head { flex-wrap: nowrap; }
+  .batch-head > * { flex: none; }
+  .batch-head > .batch-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  .runner-row { grid-template-columns: 18px fit-content(62%) minmax(0, 1fr); }
+  .runner-row .runner-bar { display: none; }
+  .runner-row:is([data-kind='building'], [data-in-line]) .runner-bar { display: block; order: 1; grid-column: 2 / -1; }
+  .runner-row > :is(.items-box, .runner-note, .runner-stop) { order: 2; }
+  .runner-row[data-kind='built'] .runner-words { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .runner-end { font-size: 18px; }
+}
+
+/* phones: a run list line may take more rows again (there is no room for one) */
+@media (max-width: 559px) {
+  .run-entry { flex-wrap: wrap; }
+  .run-entry > :is(.run-label, .run-state, .run-mark, .run-old-stop) { max-width: 100%; }
+}

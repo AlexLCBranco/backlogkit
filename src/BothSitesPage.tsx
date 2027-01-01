@@ -46,7 +46,7 @@ function Site({ name, href, version }: { name: 'Private' | 'Public'; href: strin
 function CellView({ cell, site }: { cell: Cell; site: 'private' | 'public' }) {
   const says = `${cell ? 'On' : 'Not on'} the ${site} site`;
   return (
-    <td className="both-cell" data-testid={`both-cell-${site}`}>
+    <td className={`both-cell${typeof cell === 'string' ? ' both-says' : ''}`} data-testid={`both-cell-${site}`}>
       {typeof cell === 'string' ? cell : <span role="img" className={cell ? 'both-yes' : 'both-no'} aria-label={says} title={says}>{cell ? '✓' : '—'}</span>}
     </td>
   );

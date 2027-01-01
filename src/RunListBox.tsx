@@ -118,8 +118,8 @@ function StateBadge({ v, after }: { v: RunEntryView; after?: number }) {
     );
   if (v.state === 'built')
     return (
-      <span className="run-state run-built" data-testid="run-state">
-        built ✓{v.version ? ` (v${v.version})` : ''}
+      <span className="run-state run-built" data-testid="run-state" title={v.version ? `Built in v${v.version}` : undefined}>
+        built ✓{v.version && <span className="run-ver"> (v{v.version})</span>}
       </span>
     );
   return (
@@ -397,7 +397,7 @@ function RunMark({ m, stale }: { m: LineMark | null; stale: boolean }) {
   const text = stale && m.building ? 'building at the last report' : m.text;
   const kind = m.inLine && !stale ? 'in-line' : m.building ? 'building' : m.mark === '✓' ? 'built' : m.mark === '■' ? 'stopped' : m.mark === '✗' ? 'cut-off' : 'skipped';
   return (
-    <span className={`run-mark run-mark-${kind}`} data-testid="run-mark" data-mark={kind} title={m.title}>
+    <span className={`run-mark run-mark-${kind}`} data-testid="run-mark" data-mark={kind} title={m.title || text}>
       {m.mark} {text}
     </span>
   );

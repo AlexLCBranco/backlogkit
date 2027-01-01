@@ -581,7 +581,7 @@ function NextLane({ items, again, all, data, now }: { items: BoardItem[]; again:
                   }}
                 >
                   <div className="batch-head" data-testid="batch-head">
-                    <span className="batch-name">{batchName(b)}</span>
+                    <span className="batch-name" title={batchName(b)}>{batchName(b)}</span>
                     <span className="batch-when" data-testid="batch-place">{places.get(b.key)}</span>
                     <CopyMessage text={b.message} copy={b.copy} repo={repo} />
                     <RunListAdd repo={repo} letter={b.letter} firstId={b.items[0]?.id ?? null} />

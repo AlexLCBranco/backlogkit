@@ -4,6 +4,10 @@ Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never 
 New entries name their backlog ID (see CLAUDE.md, "Feature backlog, built list and ideas").
 Suite time: last ~5.2 min (2026-12-30) · longest ~8.8 min (2026-12-23)
 
+## 2027-01-01
+- BL-91 — Smaller screens and split screen (v1.83.0) (took 42 min)
+  Every page fits your 1280 x 1024 monitor and half of either screen: nothing sideways, nothing cut, the header two lines, and each line of the run list stays one row. What each page drops is in `docs/NARROW.md`.
+
 ## 2026-12-30
 - The Runner page always has a proper “Start the runner” button when a run stopped (v1.82.1) (took 1 min, suite 5.2 min)
   When the runner has said nothing for too long, the page now has the button next to “start it again”; after a cut-off the button looks like a button, not like plain text.

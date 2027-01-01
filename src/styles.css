@@ -681,7 +681,7 @@ button.run-add.is-on { color: var(--ok); }
 .runner-name { overflow-wrap: anywhere; }
 .runner-how { margin-top: 16px; font-size: 13px; }
 .run-see-bars { color: var(--link); white-space: nowrap; }
-@media (max-width: 640px) {
+@media (max-width: 559px) {
   .runner-row { grid-template-columns: 18px 1fr; }
   .runner-row .runner-bar, .runner-row .runner-words, .runner-row .runner-note, .runner-row .runner-stop { grid-column: 1 / -1; }
 }
