@@ -6,16 +6,16 @@ Names, IDs, versions and times only.
 
 Run: running
 Started: 2026-12-31T22:48:22.417Z
-Updated: 2027-01-01T01:47:31.307Z
+Updated: 2027-01-01T01:56:02.856Z
 Ended: -
 Session time limit: 180 min
 Saved every: 10 min while a batch builds
-Last sign of life: 2027-01-01T01:47:29.523Z
-Full check: bettracker since 2027-01-01T01:45:51.089Z
+Last sign of life: 2027-01-01T01:55:57.498Z
+Full check: footykit since 2027-01-01T01:55:54.959Z
 
 - tenniskit Batch A: TK-22 (guess none, took 0 min) → skipped: tenniskit: no folder in the runner's config
 - bettracker Batch I: BT-358, BT-359, BT-360, BT-361 (guess none, took 98 min) → built: 0.403.0
-- footykit Batch B: FK-164 (guess none) [full check: waiting since 2027-01-01T01:47:26.675Z; bettracker has it] → building: 2027-01-01T00:26:39.379Z
+- footykit Batch B: FK-164 (guess none) [full check: waited 8 min] → building: 2027-01-01T00:26:39.379Z
 - selfchat SC-65 (guess none) → waiting
 - calendarkit Batch C: CK-202 (guess none) → waiting
 - statmuse-builder Batch B: SM-50 (guess none) → waiting
