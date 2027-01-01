@@ -2,6 +2,19 @@
 
 Claude Code's end-of-run reports, newest first (rules: CLAUDE.md, "Feature backlog, built list and ideas").
 
+## 2027-01-01 — Batch A: BL-91
+
+**Built** (v1.83.0): BL-91. Every page fits the 1280 x 1024 monitor, half of the big screen (960) and half of the small one (640): nothing sideways,
+nothing cut or on top of something else, the header two lines. CalendarKit's CK-201 had shipped (v1.235.0), so its rules were followed.
+**Pictures** (made-up test data): every page at 1280 x 890 in `docs/design/bl91-1280x890.png`, at 640 in `docs/design/bl91-640x870.png`.
+**What each page drops** (whole table: `docs/NARROW.md`): at 1280 only empty space. At 960 the project's name on each item of a batch (the heading has it),
+the second "built" on a run list line, and what a batch frees in "Run these" (click the row). At 640 also the bars of batches that are not being built, the version of
+a built run list line (hover), the time in "Run these" (click), and the tab names go under their icons.
+**Claude Code's choices, not in the spec:** under 1540 px the version has a thin strip of its own at the bottom, so it covers nothing. Sentences still take as
+many lines as they need; only a row's buttons and labels stay on one row. No public version exists, so phones were not walked.
+**Tests:** 679 unit + 178 Playwright passed, 3 skipped (the live-site ones), 6.3 min. 26 are new; the 6 of them tried on the old site all failed there.
+**Blocked / ideas added:** none. **To test by hand:** nothing. **Still waiting:** no batch; BL-56 is on hold until the owner says "go".
+
 ## 2026-12-30 — Runner page: the two Start button gaps
 
 **Built** (v1.82.1): the two gaps named in the report of BL-90, on the owner's word. When the runner has said nothing for too long, the Runner page

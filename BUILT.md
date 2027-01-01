@@ -2,10 +2,10 @@
 
 Shipped work only, newest first. Planned work is in `FEATURE_BACKLOG.md`, never here.
 New entries name their backlog ID (see CLAUDE.md, "Feature backlog, built list and ideas").
-Suite time: last ~5.2 min (2026-12-30) · longest ~8.8 min (2026-12-23)
+Suite time: last ~6.3 min (2027-01-01) · longest ~8.8 min (2026-12-23)
 
 ## 2027-01-01
-- BL-91 — Smaller screens and split screen (v1.83.0) (took 42 min)
+- BL-91 — Smaller screens and split screen (v1.83.0) (took 42 min, suite 6.3 min)
   Every page fits your 1280 x 1024 monitor and half of either screen: nothing sideways, nothing cut, the header two lines, and each line of the run list stays one row. What each page drops is in `docs/NARROW.md`.
 
 ## 2026-12-30
