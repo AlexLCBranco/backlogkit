@@ -6,7 +6,7 @@ Names, IDs, versions and times only.
 
 Run: running
 Started: 2027-01-01T20:21:37.305Z
-Updated: 2027-01-01T23:40:28.183Z
+Updated: 2027-01-01T23:40:49.782Z
 Ended: -
 Session time limit: 180 min
 Saved every: 10 min while a batch builds
@@ -17,7 +17,7 @@ Last sign of life: 2027-01-01T23:40:19.658Z
 - excalidraw-slideshow Batch A: ES-2 (guess none, took 0 min) → skipped: excalidraw-slideshow: no folder in the runner's config
 - bettracker Batch A: BT-362, BT-363, BT-364, BT-365 (guess 113 min, took 73 min) → built: 0.409.0
 - bettracker Batch B: BT-366, BT-367, BT-368 (guess 93 min, took 55 min) → built: 0.412.0
-- bettracker Batch C: BT-369, BT-370, BT-371 (guess 98 min) → building: 2027-01-01T22:30:21.147Z
+- bettracker Batch C: BT-369, BT-370, BT-371 (guess 98 min, took 71 min) → built: 0.414.0
 - bettracker Batch D: BT-372, BT-373 (guess 78 min) → waiting
 - footykit Batch A: FK-165 (guess 70 min) → waiting
 - selfchat SC-66 (guess none) → waiting
