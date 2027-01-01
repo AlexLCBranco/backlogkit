@@ -6,7 +6,7 @@ Names, IDs, versions and times only.
 
 Run: running
 Started: 2027-01-01T20:21:37.305Z
-Updated: 2027-01-01T22:25:14.038Z
+Updated: 2027-01-01T22:30:05.074Z
 Ended: -
 Session time limit: 180 min
 Saved every: 10 min while a batch builds
@@ -16,7 +16,7 @@ Last sign of life: 2027-01-01T22:25:12.859Z
 - gauntlet Batch Q: GT-157 (guess 194 min, took 0 min) → skipped: It is stuck: GT-157 waits for TK-21, which is in no project.
 - excalidraw-slideshow Batch A: ES-2 (guess none, took 0 min) → skipped: excalidraw-slideshow: no folder in the runner's config
 - bettracker Batch A: BT-362, BT-363, BT-364, BT-365 (guess 113 min, took 73 min) → built: 0.409.0
-- bettracker Batch B: BT-366, BT-367, BT-368 (guess 93 min) → building: 2027-01-01T21:35:07.190Z
+- bettracker Batch B: BT-366, BT-367, BT-368 (guess 93 min, took 55 min) → built: 0.412.0
 - bettracker Batch C: BT-369, BT-370, BT-371 (guess 98 min) → waiting
 - bettracker Batch D: BT-372, BT-373 (guess 78 min) → waiting
 - footykit Batch A: FK-165 (guess 70 min) → waiting
