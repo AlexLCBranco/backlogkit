@@ -6,12 +6,12 @@ Names, IDs, versions and times only.
 
 Run: running
 Started: 2027-01-01T20:21:37.305Z
-Updated: 2027-01-01T20:21:37.305Z
+Updated: 2027-01-01T20:21:41.912Z
 Ended: -
 Session time limit: 180 min
 Saved every: 10 min while a batch builds
 
-- tenniskit Batch A: TK-22 (guess none) → waiting
+- tenniskit Batch A: TK-22 (guess none, took 0 min) → skipped: tenniskit: no folder in the runner's config
 - gauntlet Batch Q: GT-157 (guess 194 min) → waiting
 - excalidraw-slideshow Batch A: ES-2 (guess none) → waiting
 - bettracker Batch A: BT-362, BT-363, BT-364, BT-365 (guess 113 min) → waiting
