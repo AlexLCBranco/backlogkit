@@ -6,14 +6,14 @@ Names, IDs, versions and times only.
 
 Run: running
 Started: 2027-01-01T20:21:37.305Z
-Updated: 2027-01-01T20:21:57.916Z
+Updated: 2027-01-01T20:22:02.625Z
 Ended: -
 Session time limit: 180 min
 Saved every: 10 min while a batch builds
 
 - tenniskit Batch A: TK-22 (guess none, took 0 min) → skipped: tenniskit: no folder in the runner's config
 - gauntlet Batch Q: GT-157 (guess 194 min, took 0 min) → skipped: It is stuck: GT-157 waits for TK-21, which is in no project.
-- excalidraw-slideshow Batch A: ES-2 (guess none) → waiting
+- excalidraw-slideshow Batch A: ES-2 (guess none, took 0 min) → skipped: excalidraw-slideshow: no folder in the runner's config
 - bettracker Batch A: BT-362, BT-363, BT-364, BT-365 (guess 113 min) → waiting
 - bettracker Batch B: BT-366, BT-367, BT-368 (guess 93 min) → waiting
 - bettracker Batch C: BT-369, BT-370, BT-371 (guess 98 min) → waiting
