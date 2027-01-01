@@ -6,12 +6,11 @@ Names, IDs, versions and times only.
 
 Run: running
 Started: 2026-12-31T22:48:22.417Z
-Updated: 2027-01-01T11:39:00.122Z
+Updated: 2027-01-01T11:48:02.425Z
 Ended: -
 Session time limit: 180 min
 Saved every: 10 min while a batch builds
 Last sign of life: 2027-01-01T11:38:51.059Z
-Full check: linkkit since 2027-01-01T11:32:07.009Z
 
 - tenniskit Batch A: TK-22 (guess none, took 0 min) → skipped: tenniskit: no folder in the runner's config
 - bettracker Batch I: BT-358, BT-359, BT-360, BT-361 (guess none, took 98 min) → built: 0.403.0
@@ -24,6 +23,6 @@ Full check: linkkit since 2027-01-01T11:32:07.009Z
 - gauntlet Batch R: GT-164 (guess none, took 61 min) → built
 - gauntlet Batch S: GT-165 (guess none, took 69 min) → built
 - gauntlet Batch T: GT-166 (guess none, took 110 min) → built
-- linkkit Batch A: LK-4 (guess none) → building: 2027-01-01T11:08:54.609Z
+- linkkit Batch A: LK-4 (guess none, took 39 min) → built: 0.0.122
 - excalidraw-slideshow Batch A: ES-2 (guess none) → waiting
 - boardkit Batch A: BD-12 (guess none) → waiting
