@@ -6,11 +6,12 @@ Names, IDs, versions and times only.
 
 Run: running
 Started: 2027-01-02T09:43:08.474Z
-Updated: 2027-01-02T09:43:34.603Z
+Updated: 2027-01-02T09:53:39.255Z
 Ended: -
 Session time limit: 180 min
 Saved every: 10 min while a batch builds
-Last sign of life: 2027-01-02T09:43:34.603Z
+Last sign of life: 2027-01-02T09:53:19.831Z
+Full check: bettracker since 2027-01-02T09:53:17.082Z
 
 - tenniskit Batch A: TK-23 (guess none, took 0 min) → skipped: tenniskit: no folder in the runner's config
 - tenniskit Batch B: TK-24 (guess none, took 0 min) → skipped: tenniskit: no folder in the runner's config
