@@ -6,12 +6,11 @@ Names, IDs, versions and times only.
 
 Run: running
 Started: 2027-01-02T09:43:08.474Z
-Updated: 2027-01-02T14:09:48.684Z
+Updated: 2027-01-02T14:19:17.163Z
 Ended: -
 Session time limit: 180 min
 Saved every: 10 min while a batch builds
 Last sign of life: 2027-01-02T14:09:44.859Z
-Full check: footykit since 2027-01-02T14:06:21.487Z
 
 - tenniskit Batch A: TK-23 (guess none, took 0 min) → skipped: tenniskit: no folder in the runner's config
 - tenniskit Batch B: TK-24 (guess none, took 0 min) → skipped: tenniskit: no folder in the runner's config
@@ -21,7 +20,7 @@ Full check: footykit since 2027-01-02T14:06:21.487Z
 - footykit Batch B: FK-169, FK-170 (guess 70 min, took 43 min) → built: 0.177.0
 - footykit Batch C: FK-171 (guess 30 min, took 16 min) → built: 0.178.0
 - footykit Batch D: FK-172 (guess 30 min, took 23 min) → built: 0.179.0
-- footykit Batch E: FK-173, FK-174 (guess 60 min) → building: 2027-01-02T13:49:43.848Z
+- footykit Batch E: FK-173, FK-174 (guess 60 min, took 30 min) → built: 0.181.0
 - footykit Batch F: FK-175, FK-176, FK-178 (guess 140 min) → waiting
 - footykit Batch G: FK-177 (guess 100 min) → waiting
 - footykit FK-179 (guess none) → waiting
