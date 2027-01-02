@@ -4,9 +4,10 @@ What the build runner on the PC last reported. The runner writes this file (when
 every 10 min while a batch builds, when a batch ends, when the run ends); BacklogKit shows it in the Run list box.
 Names, IDs, versions and times only.
 
-Run: running
+Run: cut off
+Cut off: 2027-01-02T00:28:27.230Z
 Started: 2027-01-01T20:21:37.305Z
-Updated: 2027-01-02T00:28:27.230Z
+Updated: 2027-01-02T00:43:11.323Z
 Ended: -
 Session time limit: 180 min
 Saved every: 10 min while a batch builds
@@ -19,8 +20,8 @@ Last sign of life: 2027-01-02T00:28:27.230Z
 - bettracker Batch B: BT-366, BT-367, BT-368 (guess 93 min, took 55 min) → built: 0.412.0
 - bettracker Batch C: BT-369, BT-370, BT-371 (guess 98 min, took 71 min) → built: 0.414.0
 - bettracker Batch D: BT-372, BT-373 (guess 78 min, took 47 min) → built: 0.416.0
-- footykit Batch A: FK-165 (guess 70 min) → building: 2027-01-02T00:28:27.230Z
-- selfchat SC-66 (guess none) → waiting
-- calendarkit Batch B: CK-203, CK-204, CK-205, CK-207 (guess 190 min) → waiting
-- rotationkit Batch A: RK-72, RK-73 (guess 85 min) → waiting
-- statmuse-builder Batch A: SM-51, SM-52, SM-53 (guess 125 min) → waiting
+- footykit Batch A: FK-165 (guess 70 min) → cut off: 2027-01-02T00:28:27.230Z
+- selfchat SC-66 (guess none) → not reached
+- calendarkit Batch B: CK-203, CK-204, CK-205, CK-207 (guess 190 min) → not reached
+- rotationkit Batch A: RK-72, RK-73 (guess 85 min) → not reached
+- statmuse-builder Batch A: SM-51, SM-52, SM-53 (guess 125 min) → not reached
