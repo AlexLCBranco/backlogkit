@@ -6,11 +6,11 @@ Names, IDs, versions and times only.
 
 Run: running
 Started: 2027-01-02T09:43:08.474Z
-Updated: 2027-01-02T19:58:10.601Z
+Updated: 2027-01-02T19:58:27.979Z
 Ended: -
 Session time limit: 180 min
 Saved every: 10 min while a batch builds
-Last sign of life: 2027-01-02T19:49:14.095Z
+Last sign of life: 2027-01-02T19:58:27.979Z
 
 - tenniskit Batch A: TK-23 (guess none, took 0 min) → skipped: tenniskit: no folder in the runner's config
 - tenniskit Batch B: TK-24 (guess none, took 0 min) → skipped: tenniskit: no folder in the runner's config
@@ -26,7 +26,7 @@ Last sign of life: 2027-01-02T19:49:14.095Z
 - footykit FK-179 (guess none, took 59 min) → built: 0.186.0
 - calendarkit Batch A: CK-200 (guess none, took 66 min) → built: 1.238.0
 - calendarkit Batch B: CK-203, CK-205, CK-206, CK-207, CK-208, CK-209, CK-210 (guess 240 min, took 139 min) [left out: CK-203, blocked; CK-207, not built; CK-208, not built; CK-209, not built; CK-210, not built] → built: 1.240.0
-- calendarkit Batch C: CK-211, CK-212, CK-214 (guess 115 min) → waiting
+- calendarkit Batch C: CK-211, CK-212, CK-214 (guess 115 min) → building: 2027-01-02T19:58:27.979Z
 - rotationkit Batch A: RK-74, RK-75, RK-76 (guess 70 min) → waiting
 - rotationkit Batch B: RK-77, RK-78 (guess 80 min) → waiting
 - statmuse-builder Batch B: SM-55, SM-56, SM-57, SM-58 (guess 150 min) → waiting
