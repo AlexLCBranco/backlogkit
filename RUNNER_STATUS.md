@@ -6,14 +6,15 @@ Names, IDs, versions and times only.
 
 Run: running
 Started: 2027-01-02T09:43:08.474Z
-Updated: 2027-01-02T09:43:18.117Z
+Updated: 2027-01-02T09:43:34.603Z
 Ended: -
 Session time limit: 180 min
 Saved every: 10 min while a batch builds
+Last sign of life: 2027-01-02T09:43:34.603Z
 
 - tenniskit Batch A: TK-23 (guess none, took 0 min) → skipped: tenniskit: no folder in the runner's config
 - tenniskit Batch B: TK-24 (guess none, took 0 min) → skipped: tenniskit: no folder in the runner's config
-- bettracker Batch A: BT-377, BT-378, BT-379 (guess 75 min) → waiting
+- bettracker Batch A: BT-377, BT-378, BT-379 (guess 75 min) → building: 2027-01-02T09:43:34.603Z
 - bettracker Batch B: BT-380, BT-381, BT-382 (guess 170 min) → waiting
 - footykit Batch A: FK-166, FK-167, FK-168 (guess 105 min) → waiting
 - footykit Batch B: FK-169, FK-170 (guess 70 min) → waiting
