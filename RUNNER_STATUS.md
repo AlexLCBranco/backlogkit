@@ -6,12 +6,11 @@ Names, IDs, versions and times only.
 
 Run: running
 Started: 2027-01-01T20:21:37.305Z
-Updated: 2027-01-02T00:21:12.944Z
+Updated: 2027-01-02T00:28:11.902Z
 Ended: -
 Session time limit: 180 min
 Saved every: 10 min while a batch builds
 Last sign of life: 2027-01-02T00:06:25.806Z
-Full check: bettracker since 2027-01-02T00:19:32.172Z
 
 - tenniskit Batch A: TK-22 (guess none, took 0 min) → skipped: tenniskit: no folder in the runner's config
 - gauntlet Batch Q: GT-157 (guess 194 min, took 0 min) → skipped: It is stuck: GT-157 waits for TK-21, which is in no project.
@@ -19,7 +18,7 @@ Full check: bettracker since 2027-01-02T00:19:32.172Z
 - bettracker Batch A: BT-362, BT-363, BT-364, BT-365 (guess 113 min, took 73 min) → built: 0.409.0
 - bettracker Batch B: BT-366, BT-367, BT-368 (guess 93 min, took 55 min) → built: 0.412.0
 - bettracker Batch C: BT-369, BT-370, BT-371 (guess 98 min, took 71 min) → built: 0.414.0
-- bettracker Batch D: BT-372, BT-373 (guess 78 min) → building: 2027-01-01T23:41:06.245Z
+- bettracker Batch D: BT-372, BT-373 (guess 78 min, took 47 min) → built: 0.416.0
 - footykit Batch A: FK-165 (guess 70 min) → waiting
 - selfchat SC-66 (guess none) → waiting
 - calendarkit Batch B: CK-203, CK-204, CK-205, CK-207 (guess 190 min) → waiting
